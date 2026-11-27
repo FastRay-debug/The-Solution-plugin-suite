@@ -85,8 +85,8 @@ every part keeps real 3D depth. Press E and the live faceplate fades into these 
 > 3 knobs in a column in the middle between the two windows.** Exactly **two large round windows**: the **left window is empty
 > dark glass** (a hologram will be shown inside it later) and the **right window is an analog VU meter with a cream face and a
 > black needle.** Along the bottom edge: **one long narrow dark meter slot in the middle**, and **6 chrome toggle switches**:
-> 2 on the far left, 2 left of the meter slot... no: **2 just left of the meter slot and 2 just right of it, and 1 at each far
-> end.** Nothing else on the panel: no extra knobs, no screens, no buttons. All knob pointers point straight up.
+> 1 at the far left end, 2 just left of the meter slot, 2 just right of the meter slot, and 1 at the far right end. Nothing else
+> on the panel: no extra knobs, no screens, no buttons. All knob pointers point straight up.
 
 **Why the layout matters:** I turn each painted knob into a real working control, put the live globe inside the left window,
 and drive the VU needle and the meter slot with the audio. If Gemini adds or drops a knob, it won't line up. Count them: 9 knobs,
