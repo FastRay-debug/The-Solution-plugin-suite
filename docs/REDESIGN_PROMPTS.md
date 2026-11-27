@@ -75,8 +75,22 @@ every part keeps real 3D depth. Press E and the live faceplate fades into these 
 
 | File | Prompt |
 |---|---|
-| `bunker_iso_assembled.png` | The complete Bunker unit fully assembled and closed, exactly like the reference but with every part together: hugger-orange chassis, smoked-glass lid, the faceplate on top with chrome knobs, two round gauge windows and toggle switches. |
-| `bunker_iso_faceplate.png` | Only the faceplate panel of the Bunker on its own, floating: carbon-fibre panel with chrome side handles, orange trim, chrome knobs, two round gauge windows (one with an orange holographic globe, one with an analog VU needle), toggle switches. |
+| `bunker_iso_assembled.png` | **This is the plugin's main face**, so the top panel must have exactly the layout below. The complete Bunker unit fully assembled and closed, exactly like the reference: hugger-orange chassis, smoked-glass lid, and on top the faceplate with this exact layout: **[FACEPLATE LAYOUT]**. |
+| `bunker_iso_faceplate.png` | Only the faceplate panel of the Bunker on its own, floating, same angle as the assembled image: carbon-fibre panel with chrome side handles and orange trim, with this exact layout: **[FACEPLATE LAYOUT]**. |
+
+**[FACEPLATE LAYOUT]**: paste this wherever it appears above.
+
+> Exactly **9 chrome knobs**, each a separate round knob with a clear white pointer line, a thin empty dark ring around each knob,
+> and a blank space above each knob for a label: **3 knobs in a column on the left edge, 3 knobs in a column on the right edge,
+> 3 knobs in a column in the middle between the two windows.** Exactly **two large round windows**: the **left window is empty
+> dark glass** (a hologram will be shown inside it later) and the **right window is an analog VU meter with a cream face and a
+> black needle.** Along the bottom edge: **one long narrow dark meter slot in the middle**, and **6 chrome toggle switches**:
+> 2 on the far left, 2 left of the meter slot... no: **2 just left of the meter slot and 2 just right of it, and 1 at each far
+> end.** Nothing else on the panel: no extra knobs, no screens, no buttons. All knob pointers point straight up.
+
+**Why the layout matters:** I turn each painted knob into a real working control, put the live globe inside the left window,
+and drive the VU needle and the meter slot with the audio. If Gemini adds or drops a knob, it won't line up. Count them: 9 knobs,
+2 round windows, 1 meter slot, 6 switches.
 | `bunker_iso_lid.png` | Only the lid on its own: brushed gunmetal frame with an orange pinstripe and two hood-scoop vents, a large clear smoked-glass window in the middle that you can see straight through to the green background. |
 | `bunker_iso_card_input.png` | Only one small upright circuit card on its own (INPUT STAGE): black PCB, gold edge connector, a chrome input transformer, glowing cyan traces. Standing upright as if plugged into a slot. |
 | `bunker_iso_card_sub.png` | Only one small upright circuit card on its own (SUB SYNTH): black PCB, gold edge connector, a big orange-glowing chip and a copper coil, amber traces. Standing upright. |
