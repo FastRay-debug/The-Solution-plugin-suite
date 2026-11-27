@@ -809,6 +809,7 @@
     #plate.ink-dark .knob-lbl, #plate.ink-dark .ptog:not(.btn) b { color: #2a1d0e; text-shadow: 0 1px 0 rgba(255,255,255,0.45), 0 -1px 0 rgba(0,0,0,0.25); font-weight: 600; }
     #plate.ink-tag .knob-lbl, #plate.ink-tag .ptog:not(.btn) b { background: rgba(8,8,10,0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 3px; padding: 0 calc(var(--s) * 6px); line-height: 1.4; }
     #plate [data-win].float #vp { background: transparent; box-shadow: none; }
+    #plate [data-win].float.opaque #vp { background: radial-gradient(circle at 45% 40%, #1b2430, #06080b 75%); box-shadow: inset 0 0 18px rgba(0,0,0,0.9); }
     #plate [data-win].float #vp::after { background: none; box-shadow: none; }
     #plate [data-win].rect #vp { border-radius: 10px; }
     #plate [data-win].rect #vp::after { border-radius: 10px; }
@@ -2310,7 +2311,7 @@
     const ISO_FACE = { bunker: 'bunker_iso' };
     PLATES.bunker_iso = { w: 1376, h: 768, iso: true, src: '/modules/bunker_iso_assembled.webp', globe: 0xff9a2e, float: true,
       knobs: [[644, 402, 27], [659, 486, 27], [672, 569, 27], [911, 330, 24], [921, 407, 24], [929, 484, 24], [1145, 266, 22], [1155, 334, 22], [1165, 402, 22]],
-      window: [784, 420, 72], vu: { circle: [1017, 350, 64], face: 'creamRound' }, strip: [868, 543, 998, 571], stripRot: -10,
+      window: [784, 420, 72], vu: { circle: [1017, 350, 64], face: 'creamRound' }, strip: [868, 520, 997, 585], stripQuad: [[868, 557], [996, 520], [870, 585], [997, 546]],
       xbtn: [118, 302],
       toggles: [[679, 640, 'A/B', '#abBtnTop', 'lever', 30, 52], [750, 612, 'Δ', '#deltaBtnTop', 'lever', 30, 52], [824, 587, 'MOTION', '#motionBtn', 'lever', 30, 52],
                 [1050, 512, 'FLY', '#flyBtn', 'lever', 30, 52], [1116, 489, 'BINAURAL', '#binauralBtn', 'lever', 30, 52], [1177, 467, 'PANELS', 'panels', 'lever', 30, 52]] };
@@ -2420,12 +2421,18 @@
       win.style.left = cx * k + 'px'; win.style.top = cy * k + 'px'; const vp = document.getElementById('vp');
       const base = 2 * cr * k, big = Math.min(map.h * k * 0.98, (main.clientWidth - 16), base * 1.9);   // hover: the globe grows to fill the faceplate's height
       if (rw && !globeBig) { vp.style.width = (rw[2] - rw[0]) * k + 'px'; vp.style.height = (rw[3] - rw[1]) * k + 'px'; } else vp.style.width = vp.style.height = (globeBig ? big : base) + 'px';
-      win.classList.toggle('rect', !!rw && !globeBig); win.classList.toggle('zoomed', globeBig);
+      win.classList.toggle('rect', !!rw && !globeBig); win.classList.toggle('opaque', !!map.opaqueWindow); win.classList.toggle('zoomed', globeBig);
       if (globeBig) { win.style.top = Math.max(big / 2 + 2, Math.min(map.h * k - big / 2 - 2, cy * k)) + 'px'; }
       const [x0, y0, x1, y1] = map.strip, st = pl.querySelector('[data-strip]');
       st.classList.toggle('thin', (y1 - y0) * k < 40); st.style.transform = map.stripRot ? 'translate(-50%, -50%) rotate(' + map.stripRot + 'deg)' : '';
       const tg = pl.querySelector('[data-tach]'); if (tg && map.tach) { const [tx, ty, trr] = map.tach; tg.style.left = tx * k + 'px'; tg.style.top = ty * k + 'px'; tg.style.width = tg.style.height = 2 * trr * k + 'px'; }
-      st.style.left = (x0 + x1) / 2 * k + 'px'; st.style.top = (y0 + y1) / 2 * k + 'px'; st.style.width = (x1 - x0) * k + 'px'; st.style.height = (y1 - y0) * k + 'px';
+      if (map.stripQuad) {                 // fit the meter exactly into the painted slot (follows its perspective)
+        const [TL, TR, BL] = map.stripQuad, wv = [TR[0] - TL[0], TR[1] - TL[1]], hv = [BL[0] - TL[0], BL[1] - TL[1]], wl = Math.hypot(...wv), hl = Math.hypot(...hv);
+        Object.assign(st.style, { left: TL[0] * k + 'px', top: TL[1] * k + 'px', width: wl * k + 'px', height: hl * k + 'px', transformOrigin: '0 0',
+          transform: `matrix(${wv[0] / wl}, ${wv[1] / wl}, ${hv[0] / hl}, ${hv[1] / hl}, 0, 0)` });
+        st.classList.add('quad');
+      } else { st.classList.remove('quad'); st.style.transformOrigin = '';
+      st.style.left = (x0 + x1) / 2 * k + 'px'; st.style.top = (y0 + y1) / 2 * k + 'px'; st.style.width = (x1 - x0) * k + 'px'; st.style.height = (y1 - y0) * k + 'px'; }
       const vuc = pl.querySelector('[data-vu]');
       if (vuc && map.vu) { const v = map.vu, r = v.rect || [v.circle[0] - v.circle[2], v.circle[1] - v.circle[2], v.circle[0] + v.circle[2], v.circle[1] + v.circle[2]];
         vuc.style.left = (r[0] + r[2]) / 2 * k + 'px'; vuc.style.top = (r[1] + r[3]) / 2 * k + 'px'; vuc.style.width = (r[2] - r[0]) * k + 'px'; vuc.style.height = (r[3] - r[1]) * k + 'px';
@@ -2747,9 +2754,12 @@
     function mirrorPlate(base) {
       const m = PLATES[base], W = m.w, mx = (p) => [W - p[0], ...p.slice(1)];
       const r = JSON.parse(JSON.stringify(m)); r.mirrored = true; r.srcOrig = null;
-      r.knobs = m.knobs.map(mx); r.window = mx(m.window); r.vu = { ...m.vu, circle: mx(m.vu.circle) };
+      // keep every control where you expect it: left column stays left, globe stays in the left window, switches stay in order
+      const K = m.knobs; r.knobs = [K[6], K[7], K[8], K[3], K[4], K[5], K[0], K[1], K[2]].map(mx);
+      r.window = mx(m.vu.circle); r.vu = { ...m.vu, circle: mx(m.window) }; r.opaqueWindow = true;
       r.strip = [W - m.strip[2], m.strip[1], W - m.strip[0], m.strip[3]]; r.stripRot = -(m.stripRot || 0);
-      r.toggles = m.toggles.map(mx); if (m.xbtn) r.xbtn = mx(m.xbtn); r.engrave = m.engrave ? [W - m.engrave[0], m.engrave[1], -m.engrave[2], m.engrave[3]] : [W - 780, 524, 11, 150];
+      if (m.stripQuad) { const [TL, TR, BL, BR] = m.stripQuad; r.stripQuad = [[W - TR[0], TR[1]], [W - TL[0], TL[1]], [W - BR[0], BR[1]], [W - BL[0], BL[1]]]; }
+      r.toggles = m.toggles.map((t, i) => { const src = m.toggles[m.toggles.length - 1 - i]; return [m.w - src[0], src[1], t[2], t[3], t[4], t[5], t[6]]; }); if (m.xbtn) r.xbtn = mx(m.xbtn); r.engrave = m.engrave ? [W - m.engrave[0], m.engrave[1], -m.engrave[2], m.engrave[3]] : [W - 780, 524, 11, 150];
       if (m.heat) r.heat = mx(m.heat);
       return new Promise(res => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const x = c.getContext('2d');
         x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(img, 0, 0); r.src = c.toDataURL('image/webp', 0.94); PLATES[base + '_r'] = r; res(r); }; img.src = m.srcOrig || m.src; });
