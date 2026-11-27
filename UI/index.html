@@ -586,6 +586,17 @@
       opacity: 0; pointer-events: none; transition: opacity 0.15s ease; transition-delay: 0ms; z-index: 30;
     }
     [data-tip]:hover::after { opacity: 1; transition-delay: 600ms; }
+    [data-tip]::after { display: none !important; }          /* replaced by #tipBox below (the CSS version got clipped inside the top bar) */
+    #tipBox { position: fixed; z-index: 3000; pointer-events: none; max-width: min(360px, calc(100vw - 24px)); background: rgba(6,7,10,0.97); color: #e5e7eb;
+      border: 1px solid var(--gold, #d4af37); border-radius: 6px; padding: 6px 9px; font: 12px/1.4 'Segoe UI', system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,0.7);
+      opacity: 0; transform: translateY(2px); transition: opacity 0.12s, transform 0.12s; }
+    #tipBox.show { opacity: 1; transform: none; }
+    #tipBox b { display: block; color: #f5d08a; font-size: 12px; letter-spacing: 0.04em; margin-bottom: 1px; }
+    #tipBox kbd { display: inline-block; margin-top: 4px; padding: 0 5px; border: 1px solid #475569; border-radius: 3px; background: #111827; color: #cbd5e1; font: 11px ui-monospace, monospace; }
+    /* top bar: a small word under every icon so you can see what each button is */
+    .ribbon button[data-label] { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; padding-top: 1px; padding-bottom: 1px; }
+    .ribbon button[data-label] .rlab { font-size: 7px; letter-spacing: 0.06em; color: #a8b3c4; font-weight: 600; text-transform: uppercase; margin-top: 1px; white-space: nowrap; }
+    body.no-labels .ribbon button[data-label] .rlab { display: none; }
     /* ===== Floating 3D console (Ctrl+Alt+3): the plugin as a lit hardware console hovering in a dark studio ===== */
     html.console3d body { background: radial-gradient(ellipse 80% 45% at 50% 108%, color-mix(in srgb, var(--accent) 22%, #0b1220) 0%, #070a10 55%, #030407 100%); padding: 10px 14px 22px; gap: 9px; }
     html.console3d .main {
@@ -740,6 +751,7 @@
 <body>
   <div id="fxPop">
     <label>Graphics <select id="gfxSel" onchange="setGfx(this.value)" style="margin-left:auto;font-size:10px;"><option value="auto">Auto (drops when slow)</option><option value="high">High</option><option value="low">Low (light CPU/GPU)</option></select></label>
+    <label><input type="checkbox" id="labelsChk" checked onchange="toggleRibbonLabels(this.checked)"> Words under the top-bar icons</label>
     <label><input type="checkbox" data-fx="glow"> Audio glow (lamps, neon, river pulse)</label>
     <label><input type="checkbox" data-fx="power"> Power-up when it opens</label>
     <label><input type="checkbox" data-fx="vu"> Analog VU needles</label>
@@ -2232,6 +2244,7 @@
     });
     setTimeout(() => { if (!BUILTIN_PLATES) BUILTIN_PLATES = JSON.parse(JSON.stringify(PLATES)); }, 0);
     function plateFor() { return PLATES[(SKINS[currentSkin] || {}).plate] || PLATES[currentSkin]; }
+    document.addEventListener('pointerdown', e => { if (globeBig && !e.target.closest('#plate [data-win]')) { globePinned = false; setGlobeBig(false); } }, true);
     let plateFit = true, plateHome = [], plateOn = false, globeStyle = 'glass', globeBig = false, globePinned = false, globeHoverT = 0;
     function setGlobeBig(on) { if (globeBig === on) return; globeBig = on; layoutPlate(); }
     function toggleGlobePin() { globePinned = !globePinned; setGlobeBig(globePinned); flashHint(globePinned ? 'Globe expanded (Ctrl+Alt+E to shrink)' : 'Globe back in its window'); }
@@ -2248,8 +2261,11 @@
       const park = (el) => { plateHome.push([el, el.parentNode, el.nextSibling]); };
       plateMoves().slice(0, map.knobs.length).forEach((cell, i) => { const slot = document.createElement('div'); slot.className = 'pslot'; slot.dataset.k = i; pl.appendChild(slot); park(cell); slot.appendChild(cell); });
       const win = document.createElement('div'); win.className = 'pslot' + (map.float ? ' float' : ''); win.dataset.win = 1; pl.appendChild(win);
-      win.addEventListener('mouseenter', () => { clearTimeout(globeHoverT); globeHoverT = setTimeout(() => setGlobeBig(true), 180); });
-      win.addEventListener('mouseleave', () => { clearTimeout(globeHoverT); if (!globePinned && !(window.dragging)) globeHoverT = setTimeout(() => setGlobeBig(false), 350); }); const vp = document.getElementById('vp'); park(vp); win.appendChild(vp);
+      // Click (without dragging) the globe to expand it; click it again, click elsewhere or press Esc to put it back.
+      let gDown = null;
+      win.addEventListener('pointerdown', e => { gDown = [e.clientX, e.clientY]; }, true);
+      win.addEventListener('pointerup', e => { if (!gDown || xExploded) return; const moved = Math.hypot(e.clientX - gDown[0], e.clientY - gDown[1]); gDown = null;
+        if (moved < 5) { globePinned = !globeBig; setGlobeBig(!globeBig); } }, true); const vp = document.getElementById('vp'); park(vp); win.appendChild(vp);
       const strip = document.createElement('div'); strip.className = 'pslot'; strip.dataset.strip = 1; pl.appendChild(strip); const ms = document.getElementById('meterStrip'); park(ms); strip.appendChild(ms);
       map.toggles.forEach(([x, y, label, target], i) => {
         const t = document.createElement('div'); t.className = 'ptog ' + (map.toggles[i][4] || 'lever'); t.dataset.t = i; t.innerHTML = '<i></i><b>' + label + '</b>';
@@ -2427,7 +2443,7 @@
     function applyGfx() { const low = gfxMode === 'low' || document.body.classList.contains('classic-os');
       document.documentElement.classList.toggle('gfx-low', low); if (window.gl3d) window.gl3d.quality = low ? 'low' : gfxMode; }
     // ===================== Faceplate FX =====================
-    const plateFx = { glow: true, power: true, vu: true, parallax: true, night: false, ticks: false };
+    const plateFx = { glow: true, power: true, vu: true, parallax: false, night: false, ticks: false };
     function saveFx() { emit('setUiProp', { key: 'plateFx', value: JSON.stringify(plateFx) }); }
     function setFx(key, on, silent) {
       plateFx[key] = on; const cb = document.querySelector('#fxPop [data-fx="' + key + '"]'); if (cb) cb.checked = on;
@@ -2612,6 +2628,39 @@
     function applyPlateMaps(all) { if (!all || typeof all !== 'object') return; let hit = false;
       for (const k in all) { const m = all[k]; if (!m || !Array.isArray(m.knobs)) continue; PLATES[k] = m; if (SKINS[k]) SKINS[k].plate = k; if (k === currentSkin) hit = true; }
       if (hit) refreshPlate(); }
+
+    // ---------- tooltips + top-bar labels ----------
+    (function () {
+      const box = document.createElement('div'); box.id = 'tipBox'; document.body.appendChild(box);
+      let timer = null, cur = null;
+      const LABELS = { emuBtn: 'DEMO', deltaBtnTop: 'DELTA', precBtn: 'SCOPE', rearBtn: 'REAR' };
+      const BY_TIP = [['Neural Character', 'NEURAL'], ['phone or tablet', 'PHONE'], ['Undo', 'UNDO'], ['Redo', 'REDO'], ['Test-tone', 'TEST'], ['Search everything', 'FIND'], ['History', 'HISTORY']];
+      document.querySelectorAll('.ribbon button').forEach(b => {
+        const tip = b.getAttribute('data-tip') || b.getAttribute('title') || '';
+        let lab = LABELS[b.id] || (BY_TIP.find(([k]) => tip.startsWith(k) || tip.includes(k)) || [])[1];
+        if (!lab || b.closest('.fr-hub')) return;
+        if (/[A-Za-z]{2,}/.test(b.textContent)) return;      // already has a word on it
+        b.setAttribute('data-label', lab); const s = document.createElement('span'); s.className = 'rlab'; s.textContent = lab; b.appendChild(s);
+      });
+      const split = (t) => { const m = t.match(/\(([^()]*(Ctrl|Shift|Alt|Cmd|Space|Esc|F\d|[A-Z]\b)[^()]*)\)\s*$/); return m ? [t.slice(0, m.index).trim(), m[1]] : [t, '']; };
+      function show(el) {
+        if (document.body.classList.contains('no-tips')) return;
+        if (el.hasAttribute('title')) { el.setAttribute('data-tip', el.getAttribute('data-tip') || el.getAttribute('title')); el.removeAttribute('title'); }
+        const t = el.getAttribute('data-tip'); if (!t) return;
+        const [txt, key] = split(t), head = txt.split(/[:\-–]\s/)[0];
+        box.innerHTML = (head !== txt && head.length < 40 ? '<b>' + head.replace(/</g, '&lt;') + '</b>' + txt.slice(head.length).replace(/^[:\-–]\s*/, '').replace(/</g, '&lt;') : txt.replace(/</g, '&lt;')) + (key ? '<br><kbd>' + key.replace(/</g, '&lt;') + '</kbd>' : '');
+        const r = el.getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight;
+        let x = Math.min(window.innerWidth - bw - 8, Math.max(8, r.left + r.width / 2 - bw / 2)), y = r.bottom + 8;
+        if (y + bh > window.innerHeight - 8) y = r.top - bh - 8;
+        box.style.left = x + 'px'; box.style.top = Math.max(8, y) + 'px'; box.classList.add('show');
+      }
+      document.addEventListener('mouseover', e => {
+        const el = e.target.closest('[data-tip],[title]'); if (el === cur) return; cur = el; clearTimeout(timer); box.classList.remove('show');
+        if (el) timer = setTimeout(() => show(el), 450);
+      });
+      document.addEventListener('mousedown', () => { clearTimeout(timer); box.classList.remove('show'); }, true);
+      window.toggleRibbonLabels = (on) => { const off = on === undefined ? !document.body.classList.contains('no-labels') : !on; document.body.classList.toggle('no-labels', off); emit('setUiProp', { key: 'ribbonLabels', value: off ? '0' : '1' }); };
+    })();
 
     function toggleClassicOS() {
       const on = document.body.classList.toggle('classic-os');
@@ -3310,6 +3359,7 @@
         if (m.ui && (m.ui.paintColor !== undefined || m.ui.paintFinish)) { paint.color = m.ui.paintColor || ''; paint.finish = m.ui.paintFinish || 'factory'; setPaint(null, null, true); }
         if (m.ui && m.ui.plateFit !== undefined && (m.ui.plateFit === '1') !== plateFit) togglePlateFit(m.ui.plateFit === '1', true);
         if (m.ui && m.ui.stageBypass !== undefined) { xBypass = +m.ui.stageBypass || 0; if (xOn) xApply(); }
+        if (m.ui && m.ui.ribbonLabels !== undefined) { const on = m.ui.ribbonLabels !== '0'; document.body.classList.toggle('no-labels', !on); const c = document.getElementById('labelsChk'); if (c) c.checked = on; }
         if (m.ui && m.ui.gfx && m.ui.gfx !== gfxMode) setGfx(m.ui.gfx, true);
         if (m.ui && m.ui.globeStyle && m.ui.globeStyle !== globeStyle) setGlobeScene(m.ui.globeStyle, true);
         if (m.ui && m.ui.plateFx) { try { const f = JSON.parse(m.ui.plateFx); Object.keys(plateFx).forEach(k => { if (typeof f[k] === 'boolean' && f[k] !== plateFx[k]) setFx(k, f[k], true); }); } catch (e) {} }
