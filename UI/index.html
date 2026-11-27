@@ -1266,7 +1266,8 @@
       <button id="fxBtn" onclick="openFxPop(this)" data-tip="Faceplate FX: glow, power-up, VU needles, parallax, night mode, knob ticks, globe scenes, snapshot, map your own faceplate" style="font-size:9px;">✨ FX</button>
       <button id="plateBtn" class="active" onclick="togglePlateFit()" data-tip="Faceplate fit: the knobs, meter and 3D stage sit in the skin's own sockets (Ctrl+Alt+B). Off = every panel" style="font-size:9px;">▣ FIT</button>
       <button id="c3dBtn" onclick="toggleConsole3d()" data-tip="Floating 3D console look (Ctrl+Alt+3)" style="font-size:9px;">⬢ 3D</button>
-      <select id="skinSelect" onchange="applySkin(this.value)" title="Select from 50 /cars & /places skins">
+      <select id="skinSelect" onchange="pickSkin(this.value)" title="Select from 50 /cars & /places skins">
+        <option value="__hw" id="hwOpt" hidden>⬢ Hardware (3D) - this module's own unit</option>
         <optgroup label="/cars (29 Classic & Muscle)">
           <option value="lincoln69" selected>'69 Lincoln Continental</option>
           <option value="camaro71">'71 Camaro (Orange)</option>
@@ -2205,9 +2206,10 @@
       }
     }
     function applyPaint() {
-      const r = document.documentElement.style, car = isCarSkin(currentSkin), s = SKINS[currentSkin] || {};
+      const r = document.documentElement.style, hw = typeof hasHardware === 'function' && hasHardware() && isoFace, car = isCarSkin(currentSkin) && !hw, s = SKINS[currentSkin] || {};
       const pc = document.getElementById('paintColor'), pf = document.getElementById('paintFinish');
-      if (pc) pc.disabled = !car; if (pf) pf.disabled = !car;
+      if (pc) pc.disabled = !(car || hw); if (pf) pf.disabled = !(car || hw);
+      if (hw) repaintHardware();
       ['a', 'b'].forEach(k => { r.setProperty('--paint-' + k, 'linear-gradient(transparent, transparent)'); r.setProperty('--paint-' + k + '-blend', 'normal'); });
       r.setProperty('--paint-tint', 'linear-gradient(transparent, transparent)'); r.setProperty('--paint-tint-blend', 'normal');
       if (!car || (!paint.color && paint.finish === 'factory')) return;
@@ -2420,6 +2422,7 @@
         d.addEventListener('click', e => { e.stopPropagation(); if (!xExploded) return; clearTimeout(t); t = setTimeout(() => xToggleSolo(i), 230); });
         d.addEventListener('dblclick', e => { e.stopPropagation(); clearTimeout(t); if (xExploded) xToggleBypass(i); }); });
       part('xlid', m.iso.lid, ISO_POS.lid); part('xface', m.iso.face, ISO_POS.face);
+      if (paint.color || paint.finish !== 'factory') w.querySelectorAll('.xchassis, .xface, .xlid').forEach(d => repaintImage(d.getAttribute('src'), paint.color || '#ff6a1a', paint.finish).then(u => d.src = u));
       document.documentElement.classList.add('hw-on', 'hw-iso'); xOn = true; xLayout(); xApply();
     }
     function setupHardware() {
@@ -2510,6 +2513,59 @@
       lab.innerHTML = html; svg.innerHTML = lines;
     }
     requestAnimationFrame(xFrame);
+
+    // ===================== Hardware face: pick it in the skin menu, and repaint it =====================
+    // "Hardware (3D)" in the skin menu = the module's own 3D unit (default where one exists). Any photo skin swaps to that faceplate.
+    // Car paint (colour + finish) repaints the hardware's painted body - only the paint, never the chrome, glass or carbon.
+    function hasHardware() { return !!ISO_FACE[xKey]; }
+    function pickSkin(v) {
+      if (v === '__hw') { setHardwareFace(true); return; }
+      if (hasHardware()) { isoFace = false; emit('setUiProp', { key: 'face', value: 'skin' }); }
+      applySkin(v);
+    }
+    function setHardwareFace(on, silent) {
+      isoFace = !!on; const sel = document.getElementById('skinSelect'); if (sel && on) sel.value = '__hw';
+      if (!silent) emit('setUiProp', { key: 'face', value: on ? 'hardware' : 'skin' });
+      applyPaint(); refreshPlate();
+    }
+    // Repaint: hue-replace the factory paint (orange) wherever it is; finishes change how the light sits on it.
+    const repaintCache = {};
+    function hexToRgb(h) { const n = parseInt(String(h).replace('#', ''), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+    function repaintImage(src, color, finish) {
+      const key = src + '|' + color + '|' + finish; if (repaintCache[key]) return Promise.resolve(repaintCache[key]);
+      return new Promise(res => { const img = new Image(); img.onload = () => {
+        const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+        const d = x.getImageData(0, 0, c.width, c.height), p = d.data, [tr, tg, tb] = hexToRgb(color || '#ff6a1a');
+        const tl = Math.max(30, 0.3 * tr + 0.59 * tg + 0.11 * tb);
+        for (let i = 0; i < p.length; i += 4) {
+          if (p[i + 3] < 8) continue; const r = p[i], g = p[i + 1], b = p[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx ? (mx - mn) / mx : 0;
+          if (sat < 0.35 || mx < 35) continue; let h = 0; const dd = mx - mn || 1;
+          if (mx === r) h = ((g - b) / dd) % 6; else if (mx === g) h = (b - r) / dd + 2; else h = (r - g) / dd + 4; h *= 60; if (h < 0) h += 360;
+          if (h < 6 || h > 46) continue;                                                     // only the factory orange paint
+          const amt = Math.min(1, (sat - 0.35) / 0.25) * Math.min(1, (46 - h) / 6, (h - 6) / 4 + 0.5);
+          let lum = (0.3 * r + 0.59 * g + 0.11 * b) / 150;                                   // shading of the paint (1 = mid-tone)
+          let nr, ng, nb;
+          if (finish === 'chrome') { const l = Math.pow(lum, 1.6) * 210; nr = ng = nb = l; nr += tr * 0.12; ng += tg * 0.12; nb += tb * 0.12; }
+          else {
+            if (finish === 'flat') lum = 0.55 + (lum - 0.55) * 0.45; else if (finish === 'satin') lum = 0.6 + (lum - 0.6) * 0.75; else if (finish === 'candy') lum = Math.pow(lum, 1.35) * 1.05;
+            const k = lum * 150 / tl; nr = tr * k; ng = tg * k; nb = tb * k;
+            if (finish === 'pearl') { const s = Math.max(0, lum - 0.7) * 120; nr += s * 0.9; ng += s * 0.75; nb += s * 1.1; }
+            if (finish === 'metallic' && Math.random() < 0.09) { const f = 30 + Math.random() * 55; nr += f; ng += f; nb += f; }
+            if (finish === 'flat') { const m = (nr + ng + nb) / 3; nr = nr * 0.85 + m * 0.15; ng = ng * 0.85 + m * 0.15; nb = nb * 0.85 + m * 0.15; }
+          }
+          p[i] = r + (Math.min(255, nr) - r) * amt; p[i + 1] = g + (Math.min(255, ng) - g) * amt; p[i + 2] = b + (Math.min(255, nb) - b) * amt;
+        }
+        x.putImageData(d, 0, 0); const url = c.toDataURL('image/webp', 0.92); repaintCache[key] = url; res(url); };
+        img.onerror = () => res(src); img.src = src; });
+    }
+    let repaintSeq = 0;
+    async function repaintHardware() {
+      const map = PLATES[ISO_FACE[xKey]]; if (!map) return; map.srcOrig = map.srcOrig || map.src;
+      const plain = !paint.color && paint.finish === 'factory', seq = ++repaintSeq;
+      map.src = plain ? map.srcOrig : await repaintImage(map.srcOrig, paint.color || '#ff6a1a', paint.finish);
+      if (seq !== repaintSeq) return;
+      if (plateOn && (plateFor() || {}).iso) { const was = xExploded; refreshPlate(); if (was) setTimeout(() => xExplode(true, true), 50); }
+    }
 
     // ===================== Graphics quality =====================
     // High: everything. Auto: 3D drops bloom/resolution when the GPU can't keep up. Low: 30 fps, no bloom, no glow/parallax/blur effects.
@@ -3623,17 +3679,19 @@
         if (m.ui && m.ui.globeStyle && m.ui.globeStyle !== globeStyle) setGlobeScene(m.ui.globeStyle, true);
         if (m.ui && m.ui.plateFx) { try { const f = JSON.parse(m.ui.plateFx); Object.keys(plateFx).forEach(k => { if (typeof f[k] === 'boolean' && f[k] !== plateFx[k]) setFx(k, f[k], true); }); } catch (e) {} }
         if (m.ui && m.ui.console3d !== undefined) toggleConsole3d(m.ui.console3d === '1', true);
+        if (m.ui && m.ui.face) isoFace = m.ui.face !== 'skin';
+        if (hasHardware()) { document.getElementById('hwOpt').hidden = false; if (isoFace) { const sel = document.getElementById('skinSelect'); if (sel) sel.value = '__hw'; } }
         if (m.ui && m.ui.skin && SKINS[m.ui.skin]) {
           const sel = document.getElementById('skinSelect');
           if (sel) sel.value = m.ui.skin;
-          applySkin(m.ui.skin, true);
+          applySkin(m.ui.skin, true); if (hasHardware() && isoFace) document.getElementById('skinSelect').value = '__hw';
         } else if (m.ui && !m.ui.skin && !window._defaultSkinDone) {
           // A fresh instance opens on its own module's hardware (from the breakdown book); saved sessions keep theirs.
           window._defaultSkinDone = true;
           const MODULE_SKIN = { stage: 'lincoln69', bunker: 'camaro71', land: 'aztec', loft: 'piano', orbit: 'eviltwin', bridge: 'mach1', void: 'giza',
                                 anchor: 'eldorado59', aether: 'serengeti', mosaic: 'rome', innerspace: 'museum', matrix: 'cuda70', scope: 'velocityod' };
           const k = MODULE_SKIN[xKey];
-          if (k && SKINS[k] && skinsEnabled) { const sel = document.getElementById('skinSelect'); if (sel) sel.value = k; applySkin(k); }
+          if (k && SKINS[k] && skinsEnabled) { const sel = document.getElementById('skinSelect'); if (sel) sel.value = k; applySkin(k); if (hasHardware() && isoFace && sel) sel.value = '__hw'; }
         }
         if (m.preset !== undefined && m.preset !== currentPreset) { currentPreset = m.preset; if (pluginPresets) renderVault(); }
       });
