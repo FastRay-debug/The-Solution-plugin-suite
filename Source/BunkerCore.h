@@ -20,7 +20,12 @@ namespace SolutionDSP
             float dynLow = 0.0f;         // 0..1  dynamic low-shelf amount
             float wLow = 1.0f, wMid = 1.0f, wHigh = 1.0f;   // 0..2 per-band width
             float x1 = 120.0f, x2 = 2500.0f;                // crossovers
+            // Exploded view: each circuit card is a stage. Bypass skips it; solo plays only what that stage does.
+            bool bypSub = false, bypShelf = false, bypMs = false;
+            int solo = 0;                                   // 0 off, 2 sub voice, 3 what the shelf removes, 4 the stereo (side) part
         };
+        struct Activity { float sub = 0, shelfDb = 0, side = 0; };     // for the cards' live glow
+        Activity activity() const { return act; }
 
         void prepare (double fs, int maxBlock)
         {
@@ -31,7 +36,7 @@ namespace SolutionDSP
             lp1.setType (juce::dsp::LinkwitzRileyFilterType::lowpass);  hp1.setType (juce::dsp::LinkwitzRileyFilterType::highpass);
             lp2.setType (juce::dsp::LinkwitzRileyFilterType::lowpass);  hp2.setType (juce::dsp::LinkwitzRileyFilterType::highpass);
             ap2.setType (juce::dsp::LinkwitzRileyFilterType::allpass);   // keeps the low band in phase with mid+high
-            low.setSize (2, maxBlock); mid.setSize (2, maxBlock); high.setSize (2, maxBlock);
+            low.setSize (2, maxBlock); mid.setSize (2, maxBlock); high.setSize (2, maxBlock); soloBuf.setSize (2, maxBlock);
             reset();
         }
         void reset()
@@ -49,7 +54,29 @@ namespace SolutionDSP
             return p.subAmount <= 0.0f && p.dynLow <= 0.0f && std::abs (p.wLow - 1.0f) < 1e-4f && std::abs (p.wMid - 1.0f) < 1e-4f && std::abs (p.wHigh - 1.0f) < 1e-4f;
         }
 
-        void process (float* l, float* r, int n, const Params& p)
+        void process (float* l, float* r, int n, const Params& pIn)
+        {
+            Params p = pIn;
+            if (p.bypSub) p.subAmount = 0.0f;
+            if (p.bypShelf) p.dynLow = 0.0f;
+            if (p.bypMs) p.wLow = p.wMid = p.wHigh = 1.0f;
+            act.sub *= 0.8f; act.side *= 0.8f; act.shelfDb = (float) shelfDb;
+            if (p.solo != 0)
+            {
+                if (n > soloBuf.getNumSamples()) { for (int off = 0; off < n; off += soloBuf.getNumSamples()) process (l + off, r + off, std::min (soloBuf.getNumSamples(), n - off), pIn); return; }
+                soloBuf.copyFrom (0, 0, l, n); soloBuf.copyFrom (1, 0, r, n);
+                if (p.solo == 2) { Params q = p; q.dynLow = 0; q.wLow = q.wMid = q.wHigh = 1.0f; q.solo = 0; processCore (l, r, n, q);       // sub voice only
+                                   for (int i = 0; i < n; ++i) { l[i] -= soloBuf.getSample (0, i); r[i] -= soloBuf.getSample (1, i); } return; }
+                if (p.solo == 3) { Params q = p; q.subAmount = 0; q.wLow = q.wMid = q.wHigh = 1.0f; q.solo = 0; processCore (l, r, n, q);       // what the shelf takes out
+                                   for (int i = 0; i < n; ++i) { l[i] = soloBuf.getSample (0, i) - l[i]; r[i] = soloBuf.getSample (1, i) - r[i]; } return; }
+                if (p.solo == 4) { Params q = p; q.solo = 0; processCore (l, r, n, q);                                                          // the stereo part only
+                                   for (int i = 0; i < n; ++i) { const float s = 0.5f * (l[i] - r[i]); l[i] = s; r[i] = -s; } return; }
+            }
+            processCore (l, r, n, p);
+            float sideE = 0, allE = 1e-9f; for (int i = 0; i < n; i += 4) { const float s = 0.5f * (l[i] - r[i]), m = 0.5f * (l[i] + r[i]); sideE += s * s; allE += m * m + s * s; }
+            act.side = std::max (act.side, std::sqrt (sideE / allE));
+        }
+        void processCore (float* l, float* r, int n, const Params& p)
         {
             if (isNeutral (p)) { reset(); return; }
             if (n > low.getNumSamples())          // a host block bigger than announced: work in pieces
@@ -76,6 +103,7 @@ namespace SolutionDSP
                     const double sq = sign * env * 1.27;                                        // square at f/2, follows the level
                     const float s = (float) subLp[1].run (subLp[0].run (sq)) * amt;            // two LP stages: near-sine
                     subOut = s; l[i] += s; r[i] += s;
+                    act.sub = std::max (act.sub, std::abs (s));
                 }
             }
             // ---- 2. dynamic low-end filter ----
@@ -135,6 +163,8 @@ namespace SolutionDSP
 
     private:
         double sampleRate = 48000.0;
+        Activity act;
+        juce::AudioBuffer<float> soloBuf;
         DBiquad subBand[2], subLp[2], shelf[2];
         DBiquad detLo[2], detHi[2];            // lows below 120 Hz vs everything above 300 Hz
         double env = 0, lastBand = 0, lowEnv = 1e-6, highEnv = 1e-6, shelfDb = 0, lastShelf = 1000;

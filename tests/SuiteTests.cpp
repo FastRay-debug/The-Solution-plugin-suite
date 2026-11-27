@@ -2471,6 +2471,18 @@ static void testSpatialOutput()
       for (int k = 0; k < 30; ++k) { b.clear(); for (int c = 0; c < 2; ++c) for (int i = 0; i < 512; ++i) b.setSample (c, i, (float) (0.2 * std::sin (2 * juce::MathConstants<double>::pi * 440 * (k * 512 + i) / 48000.0)));
         pr.first->processBlock (b, m); if (k > 20) for (int i = 0; i < 512; ++i) wy += b.getSample (0, i) * b.getSample (1, i); }
       EXPECT (wy < 0 && e[0] > 0, "3rd-order AmbiX: right-side source -> W and Y opposite (Y negative)"); }
+    // exploded view: Bunker cards - solo the sub voice hears only the added sub; bypassing the sub card removes it
+    {
+        auto run = [&] (int solo, int byp) { SolutionAudioProcessor p ("TheBunker"); p.setPlayConfigDetails (2, 2, 48000, 512); p.prepareToPlay (48000, 512);
+            setParam (p, "bunker_sub", 100.0f); p.stageSolo.store (solo); p.stageBypassMask.store (byp);
+            juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m; double e = 0;
+            for (int blk = 0; blk < 60; ++blk) { for (int i = 0; i < 512; ++i) { const float x = 0.3f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 80.0 * (blk * 512 + i) / 48000.0); b.setSample (0, i, x); b.setSample (1, i, x); }
+                p.processBlock (b, m); if (blk > 30) for (int i = 0; i < 512; ++i) e += b.getSample (0, i) * b.getSample (0, i); }
+            return std::sqrt (e / (29 * 512)); };
+        const double soloSub = run (2, 0), normal = run (-1, 0), bypassed = run (-1, 2), input = run (0, 0);
+        EXPECT (soloSub > 0.05 && std::abs (soloSub - input) > 0.02, "solo sub card plays only the generated sub (%.3f, input %.3f)", soloSub, input);
+        EXPECT (std::abs (bypassed - input) < 0.01, "bypassing the sub card = the input card (%.3f vs %.3f)", bypassed, input);
+    }
     // every layout the host can offer is accepted
     { SolutionAudioProcessor p ("TheStage"); int ok = 0, total = 0;
       for (auto out : { CS::mono(), CS::stereo(), CS::createLCR(), CS::createLCRS(), CS::quadraphonic(), CS::create5point0(), CS::create5point1(), CS::create6point0(), CS::create6point1(),

@@ -1076,6 +1076,7 @@ void SolutionAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
 void SolutionAudioProcessor::processStereoCore (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
     juce::ScopedNoDenormals noDenormals;
+    stageAct[0].store (juce::jmax (buffer.getRMSLevel (0, 0, buffer.getNumSamples()), buffer.getNumChannels() > 1 ? buffer.getRMSLevel (1, 0, buffer.getNumSamples()) : 0.0f), std::memory_order_relaxed);
     if (offloadActive.load (std::memory_order_acquire))
     {
         // LAN / local DSP offload: the node does the processing; we play what it sent back.
@@ -1540,8 +1541,16 @@ void SolutionAudioProcessor::processStereoCore (juce::AudioBuffer<float>& buffer
             bp.wMid = pv ("bunker_w_mid") / 100.0f;
             bp.wHigh = pv ("bunker_w_high") / 100.0f;
             bp.x1 = pv ("bunker_x1"); bp.x2 = pv ("bunker_x2");
+            {   // exploded view: card bypass / solo (solo is monitoring only - never in an offline bounce)
+                const int byp = stageBypassMask.load (std::memory_order_relaxed), so = isNonRealtime() ? -1 : stageSolo.load (std::memory_order_relaxed);
+                bp.bypSub = (byp >> 1) & 1; bp.bypShelf = (byp >> 2) & 1; bp.bypMs = (byp >> 3) & 1;
+                bp.solo = (so >= 2 && so <= 4) ? so : 0;
+                if (so == 0) { /* input card: hear the track as it comes in */ bp.subAmount = 0; bp.dynLow = 0; bp.wLow = bp.wMid = bp.wHigh = 1.0f; bp.solo = 0; }
+            }
             bunkerCore.process (buffer.getWritePointer (0), buffer.getWritePointer (1), numSamples, bp);
             bunkerShelfDb.store (bunkerCore.getShelfDb(), std::memory_order_relaxed);
+            const auto a = bunkerCore.activity();
+            stageAct[1].store (a.sub, std::memory_order_relaxed); stageAct[2].store (-a.shelfDb, std::memory_order_relaxed); stageAct[3].store (a.side, std::memory_order_relaxed);
         }
         if (safeOn && autoSafeLastPad < 0.999f) buffer.applyGain (1.0f / autoSafeLastPad);          // Auto Safe make-up
         if (! p.tapeCalTone)      // neural Character (only does anything once a model is chosen)
@@ -1678,6 +1687,7 @@ void SolutionAudioProcessor::processStereoCore (juce::AudioBuffer<float>& buffer
     // True-peak ceiling guard (look-ahead limiter; always in the path so latency never changes).
     ceilingLimiter.process (buffer, numSamples, ceilingLin, ceilingOn && ! deltaOn);
     limiterGainReductionDb.store (ceilingLimiter.getGainReductionDb(), std::memory_order_relaxed);
+    stageAct[4].store (-ceilingLimiter.getGainReductionDb(), std::memory_order_relaxed);
     loudness.process (left, right, numSamples);
 
     double sumL2 = 0.0, sumR2 = 0.0, sumLR = 0.0;
@@ -2316,6 +2326,7 @@ void SolutionAudioProcessor::setStateInformation (const void* data, int sizeInBy
         else juce::MessageManager::callAsync (restore);       // hosted plugins are created on the message thread
     }
     voidRoomShape = {}; voidRoomShape.fromString (apvts.state.getProperty ("voidRoom").toString()); voidHash = -1;
+    stageBypassMask.store (getUiProperty ("stageBypass").getIntValue()); stageSolo.store (-1);
     trajectory.fromString (apvts.state.getProperty ("traj").toString()); trajectoryDirty = true;
     if (apvts.state.hasProperty ("history")) history.fromString (apvts.state.getProperty ("history").toString());
     else history.rebaseline();                                          // a loaded session is not an edit

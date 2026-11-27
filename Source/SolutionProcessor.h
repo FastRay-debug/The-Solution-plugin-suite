@@ -373,6 +373,9 @@ public:
     std::atomic<float> lufsMomentary { -60.0f };
     SolutionDSP::LoudnessMeter loudness;                 // BS.1770 momentary / short-term / integrated + true peak
     std::atomic<float> limiterGainReductionDb { 0.0f };
+    // Exploded view: which circuit card is soloed (-1 none, 0 = input) and which are bypassed (bit per card); live activity per card.
+    std::atomic<int> stageSolo { -1 }, stageBypassMask { 0 };
+    std::array<std::atomic<float>, 8> stageAct {};
     std::atomic<float> glueGainReductionDb { 0.0f };
     std::atomic<float> duckGainReductionDb { 0.0f };
     std::atomic<int>   lastLearnedCc { -1 };

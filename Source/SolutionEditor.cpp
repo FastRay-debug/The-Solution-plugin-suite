@@ -159,6 +159,16 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
                    emitToViews ("roomList", juce::var (rooms));
                }
            })
+           .withEventListener ("stage", [this] (const juce::var& data)
+           {
+               // Exploded view: solo / bypass a circuit card. Bypass is part of the sound, so it is saved with the session.
+               const juce::var d (data);
+               if (auto* o = d.getDynamicObject())
+               {
+                   if (o->hasProperty ("solo")) audioProcessor.stageSolo.store ((int) o->getProperty ("solo"));
+                   if (o->hasProperty ("bypass")) { const int m = (int) o->getProperty ("bypass"); audioProcessor.stageBypassMask.store (m); audioProcessor.setUiProperty ("stageBypass", juce::String (m)); }
+               }
+           })
            .withEventListener ("savePlateMap", [this] (const juce::var& data)
            {
                // A faceplate the user mapped (knob sockets, globe window...) - shared by every Solution plugin.
@@ -1223,6 +1233,12 @@ void SolutionAudioProcessorEditor::timerCallback()
         payload->setProperty ("mod", mv); payload->setProperty ("modRoutes", mb.routeCount.load());
     }
     payload->setProperty ("bunkerShelf", std::round (audioProcessor.bunkerShelfDb.load() * 10.0f) / 10.0f);
+    {
+        juce::Array<juce::var> st;
+        for (auto& a : audioProcessor.stageAct) st.add (std::round (a.load (std::memory_order_relaxed) * 1000.0f) / 1000.0f);
+        payload->setProperty ("stages", st);
+        payload->setProperty ("stageSolo", audioProcessor.stageSolo.load());
+    }
     payload->setProperty ("autoSafe", std::round (audioProcessor.autoSafeHolding.load() * 100.0f));
     payload->setProperty ("dialogueCarveHz", std::round (audioProcessor.dialogueCarveHz.load()));
     payload->setProperty ("latency",       audioProcessor.getLatencySamples());
