@@ -180,6 +180,14 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
                    if (o->hasProperty ("bypass")) { const int m = (int) o->getProperty ("bypass"); audioProcessor.stageBypassMask.store (m); audioProcessor.setUiProperty ("stageBypass", juce::String (m)); }
                }
            })
+           .withEventListener ("setUiSize", [this] (const juce::var& data)
+           {
+               // UI size slider: 50% - 200% of the standard 1080 x 640 window (keeps your aspect if you dragged the corner)
+               const float pct = juce::jlimit (50.0f, 200.0f, (float) data.getProperty ("percent", 100.0));
+               const float aspect = getWidth() > 0 ? (float) getHeight() / (float) getWidth() : 640.0f / 1080.0f;
+               const int w = juce::roundToInt (1080.0f * pct / 100.0f);
+               setSize (w, juce::roundToInt (w * aspect));
+           })
            .withEventListener ("savePlateMap", [this] (const juce::var& data)
            {
                // A faceplate the user mapped (knob sockets, globe window...) - shared by every Solution plugin.
@@ -590,14 +598,21 @@ SolutionAudioProcessorEditor::SolutionAudioProcessorEditor (SolutionAudioProcess
     audioProcessor.scopeTap.setEnabled (true);
     webView.goToURL (baseUrl());
 
-    setSize (1080, 640);
     setResizable (true, true);
+    setResizeLimits (540, 320, 4320, 2560);
+    {   // the window size you chose last time (UI size slider / dragging the corner)
+        const float s = audioProcessor.getUiProperty ("uiScale").getFloatValue();
+        if (s >= 0.5f && s <= 4.0f) setSize (juce::roundToInt (1080 * s), juce::roundToInt (640 * s)); else setSize (1080, 640);
+    }
     startTimerHz (60);
 }
 
 void SolutionAudioProcessorEditor::resized()
 {
     webView.setBounds (getLocalBounds());
+    const float s = (float) getWidth() / 1080.0f;
+    audioProcessor.setUiProperty ("uiScale", juce::String (s, 3));
+    emitToViews ("uiSize", juce::var ((int) std::round (s * 100.0f)));
 }
 
 // Names, ranges and choices of every control (for the Vanilla list view). Sent once per page load.

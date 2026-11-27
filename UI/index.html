@@ -843,6 +843,8 @@
 </head>
 <body>
   <div id="fxPop">
+    <label for="uiSizeRange" style="gap:6px;">Window size <input type="range" id="uiSizeRange" min="50" max="200" step="5" value="100" style="flex:1;min-width:90px;" oninput="setUiSize(+this.value, true)" onchange="setUiSize(+this.value)">
+      <input type="number" id="uiSizeNum" min="50" max="200" step="5" value="100" style="width:52px;font-size:11px;" onchange="setUiSize(+this.value)">%</label>
     <label>Graphics <select id="gfxSel" onchange="setGfx(this.value)" style="margin-left:auto;font-size:10px;"><option value="auto">Auto (drops when slow)</option><option value="high">High</option><option value="low">Low (light CPU/GPU)</option></select></label>
     <label><input type="checkbox" id="labelsChk" checked onchange="toggleRibbonLabels(this.checked)"> Words under the top-bar icons</label>
     <label><input type="checkbox" checked onchange="document.body.classList.toggle('no-info', !this.checked); emit('setUiProp', { key: 'infoStrip', value: this.checked ? '1' : '0' })"> Info strip (describes what's under the mouse)</label>
@@ -2805,6 +2807,14 @@
         if (next) setIsoView(next); else { pl.style.transition = 'transform 0.35s cubic-bezier(.2,.8,.2,1)'; pl.style.transform = ''; setTimeout(() => { pl.style.transition = ''; }, 400); } });
     })();
 
+    // ===================== Window size (50% - 200%) =====================
+    let uiSizePct = 100, uiSizeT = null;
+    function showUiSize(p) { uiSizePct = p; const r = document.getElementById('uiSizeRange'), n = document.getElementById('uiSizeNum'); if (r) r.value = p; if (n && document.activeElement !== n) n.value = p; }
+    function setUiSize(p, live) {
+      p = Math.max(50, Math.min(200, Math.round(p / 5) * 5 || 100)); showUiSize(p);
+      clearTimeout(uiSizeT); uiSizeT = setTimeout(() => emit('setUiSize', { percent: p }), live ? 120 : 0);
+      if (!live) flashHint('Window size ' + p + '%');
+    }
     // ===================== Graphics quality =====================
     // High: everything. Auto: 3D drops bloom/resolution when the GPU can't keep up. Low: 30 fps, no bloom, no glow/parallax/blur effects.
     // Classic OS (the OS button) is the lightest look of all and also runs Low.
@@ -3346,6 +3356,7 @@
       if (mod && e.altKey && k === 'z') { e.preventDefault(); openHistory(); return; }
       if (!mod && !e.altKey && k === 'e' && !typing) { e.preventDefault(); xExplode(); return; }
       if (mod && e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && hasHardware() && isoFace) { e.preventDefault(); const i = ISO_VIEWS.indexOf(isoView), n = ISO_VIEWS[i + (e.key === 'ArrowLeft' ? 1 : -1)]; if (n) setIsoView(n); return; }
+      if (mod && e.altKey && (e.code === 'Equal' || e.code === 'Minus' || e.code === 'NumpadAdd' || e.code === 'NumpadSubtract')) { e.preventDefault(); setUiSize(uiSizePct + ((e.code === 'Minus' || e.code === 'NumpadSubtract') ? -10 : 10)); return; }
       if (mod && e.altKey && k === 'n') { e.preventDefault(); setFx('night', !plateFx.night); flashHint(plateFx.night ? 'Night mode' : 'Day mode'); return; }
       if (mod && e.altKey && k === 'j') { e.preventDefault(); snapshotCard(); return; }
       if (mod && e.altKey && k === 'e' && plateOn) { e.preventDefault(); toggleGlobePin(); return; }
@@ -3956,6 +3967,7 @@
       });
       window.__JUCE__.backend.addEventListener('roomNotice', (msg) => flashHint(msg));
       window.__JUCE__.backend.addEventListener('plateMaps', (all) => applyPlateMaps(all));
+      window.__JUCE__.backend.addEventListener('uiSize', (p) => showUiSize(+p || 100));
       // Skin Studio: skins sent from a phone (any plugin) show up in every plugin's skin list.
       window.__JUCE__.backend.addEventListener('customSkins', (list) => {
         const sel = document.getElementById('skinSelect'); if (!sel || !Array.isArray(list)) return;
