@@ -48,3 +48,43 @@ the PDF. I'll write each module's list when we get there, because the cards foll
 
 - **The Anchor:** four clip-band cards plus the limiter.
 - **The Mosaic:** analysis, morph and resynthesis cards.
+
+---
+
+# Version 2: PDF-style 3/4-angle parts (what we're using now)
+
+The flat top-down layers looked flat once tilted. These parts are rendered **at the same 3/4 angle as your PDF schematics**, so
+every part keeps real 3D depth. Press E and the live faceplate fades into these renders, then the parts slide apart with labels.
+
+## How to do it in Gemini
+
+1. Start a new Gemini chat and **attach your Bunker schematic from the PDF** (the orange Camaro exploded view) as the reference.
+2. Paste this first: *"Use the attached image only as a reference for the camera angle, perspective, lighting and materials. Every
+   image I ask for next must use exactly this same camera angle and perspective, at the same scale, so the parts line up when
+   stacked. Do not copy the text labels."*
+3. Then ask for each image below, one at a time, pasting **the rules block** after each prompt.
+
+## Rules block (paste after every prompt)
+
+> Same camera angle, perspective, lens and lighting as the reference image. Ultra-detailed photorealistic 3D product render, crisp
+> and sharp, 4K, 16:9. Only this one object, centred, with a small margin around it. **Background: solid flat pure green (#00FF00),
+> completely even, no shadow on the background, no floor, no reflections.** No text, no labels, no callout lines, no logos, no
+> numbers, no watermarks.
+
+## The Bunker (Camaro hugger-orange + brushed gunmetal)
+
+| File | Prompt |
+|---|---|
+| `bunker_iso_assembled.png` | The complete Bunker unit fully assembled and closed, exactly like the reference but with every part together: hugger-orange chassis, smoked-glass lid, the faceplate on top with chrome knobs, two round gauge windows and toggle switches. |
+| `bunker_iso_faceplate.png` | Only the faceplate panel of the Bunker on its own, floating: carbon-fibre panel with chrome side handles, orange trim, chrome knobs, two round gauge windows (one with an orange holographic globe, one with an analog VU needle), toggle switches. |
+| `bunker_iso_lid.png` | Only the lid on its own: brushed gunmetal frame with an orange pinstripe and two hood-scoop vents, a large clear smoked-glass window in the middle that you can see straight through to the green background. |
+| `bunker_iso_card_input.png` | Only one small upright circuit card on its own (INPUT STAGE): black PCB, gold edge connector, a chrome input transformer, glowing cyan traces. Standing upright as if plugged into a slot. |
+| `bunker_iso_card_sub.png` | Only one small upright circuit card on its own (SUB SYNTH): black PCB, gold edge connector, a big orange-glowing chip and a copper coil, amber traces. Standing upright. |
+| `bunker_iso_card_shelf.png` | Only one small upright circuit card on its own (LOW SHELF): black PCB, gold edge connector, a tiny analog needle meter, magenta traces. Standing upright. |
+| `bunker_iso_card_ms.png` | Only one small upright circuit card on its own (M/S MATRIX): black PCB, gold edge connector, three filter blocks, rows of tiny LEDs, cyan and white traces. Standing upright. |
+| `bunker_iso_card_ceiling.png` | Only one small upright circuit card on its own (SAFETY LIMITER): black PCB, gold edge connector, a heatsinked chip, one red LED, red traces. Standing upright. |
+| `bunker_iso_board.png` | Only the main motherboard on its own: black PCB with five empty card slots, glowing cyan traces, gold pads, components around the edges. |
+| `bunker_iso_chassis.png` | Only the empty chassis tray on its own: hugger-orange walls, brushed gunmetal corner blocks, black ribbed floor, no boards inside. |
+
+**Check each one:** it should look like it was cut out of the reference, at the same angle. If one comes out at a different angle,
+reply: *"same camera angle as the reference image, exactly."*
