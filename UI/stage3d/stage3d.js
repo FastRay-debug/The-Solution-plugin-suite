@@ -324,7 +324,7 @@ function init() {
       camera.lookAt(fly.pos.clone().add(fwd));
     } else if (gl3d.globe) {
       const cam = api.cam, pitch = 0.3, R = 2.4 / Math.max(0.6, Math.min(1.6, cam.zoom)), cp = Math.cos(pitch);
-      camera.position.set(-R * Math.sin(cam.yaw) * cp, R * Math.sin(pitch), -R * Math.cos(cam.yaw) * cp); camera.lookAt(0, 0, 0);
+      camera.position.set(0, R * Math.sin(pitch), -R * cp); camera.lookAt(0, 0, 0);   // fixed camera; the globe itself turns
     } else {
       const top = api.vizMode() === 1, cam = api.cam, pitch = top ? 1.48 : cam.pitch, yaw = top ? 0 : cam.yaw;
       const R = (top ? 12.5 : 8.6) / cam.zoom, cp = Math.cos(pitch), target = new THREE.Vector3(0, top ? 0 : 0.5, top ? 0.4 : 1.8);
@@ -602,7 +602,10 @@ function init() {
   function updateGlobe(t, dt, objs) {
     const sc = window._scope || {}, spec = sc.spec || [];
     let level = 0; if (spec.length) { for (const db of spec) level += Math.max(0, (db + 70) / 60); level /= spec.length; }
-    globe.rotation.y = Math.sin(t * 0.12) * 0.35;                           // a slow sway; front stays roughly front
+    // free trackball rotation (drag any direction, it keeps spinning a little then settles); gentle sway when untouched
+    if (!gDragging) { gVel.multiplyScalar(Math.pow(0.04, dt)); if (gVel.lengthSq() > 1e-8) applyGlobeSpin(gVel.x * dt, gVel.y * dt); }
+    const sway = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), gUserMoved ? 0 : Math.sin(t * 0.12) * 0.35);
+    globe.quaternion.copy(gUserQ).multiply(sway);
     parallels.forEach((l, i) => {
       const a = l.geometry.attributes.position.array, lat = l.userData.lat, db = spec.length ? spec[Math.min(spec.length - 1, Math.round(i / (parallels.length - 1) * (spec.length - 1)))] ?? -90 : -90;
       const bump = 1 + 0.07 * Math.max(0, Math.min(1, (db + 60) / 50)), cr = Math.cos(lat) * bump, y = Math.sin(lat);
@@ -727,6 +730,18 @@ function init() {
     for (const n of gNodes.values()) n.dot.visible = n.tether.visible = !glass;
   }
   gl3d.setGlobeStyle = (st) => { gl3d.globeStyle = ['glass', 'wire', 'stars', 'fire', 'lava', 'rain'].includes(st) ? st : 'glass'; applyGlobeStyle(); };
+  const gUserQ = new THREE.Quaternion(), gVel = new THREE.Vector2(); let gDragging = false, gUserMoved = false;
+  function applyGlobeSpin(dx, dy) {           // screen drag -> rotation about the camera's up and right axes
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    const q = new THREE.Quaternion().setFromAxisAngle(up, dx).multiply(new THREE.Quaternion().setFromAxisAngle(right, dy));
+    gUserQ.premultiply(q).normalize();
+  }
+  gl3d.globeRotate = (dxPx, dyPx, phase) => {
+    if (phase === 'start') { gDragging = true; gVel.set(0, 0); gUserMoved = true; return; }
+    if (phase === 'end') { gDragging = false; return; }
+    const k = 0.009; applyGlobeSpin(dxPx * k, dyPx * k); gVel.set(dxPx * k * 30, dyPx * k * 30);
+  };
+  gl3d.globeReset = () => { gUserQ.identity(); gVel.set(0, 0); gUserMoved = false; };
   const bloomNormal = [bloom.strength, bloom.radius, bloom.threshold];
   gl3d.globe = false;
   gl3d.setGlobe = (on) => {

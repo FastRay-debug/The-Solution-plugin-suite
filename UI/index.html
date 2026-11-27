@@ -673,6 +673,26 @@
     .xlab small { display: block; font-size: 10px; letter-spacing: 0.06em; color: #cbd5e1; }
     .xlab.solo { border-color: #facc15; color: #fde68a; } .xlab.byp { opacity: 0.6; }
     html.hw-on.gfx-low #xworld, html.hw-on.gfx-low #xworld .xlayer { transition: none; }
+    #infoStrip { flex-shrink: 0; height: 18px; display: flex; gap: 8px; align-items: center; padding: 0 10px; font: 11px 'Segoe UI', system-ui, sans-serif; color: #cbd5e1;
+      background: rgba(8,10,14,0.9); border: 1px solid rgba(212,175,55,0.25); border-radius: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    #infoStrip > b { color: var(--gold, #d4af37); font-size: 9px; letter-spacing: 0.12em; }
+    #infoStrip i { font-style: normal; color: #f5d08a; font-weight: 600; margin-right: 4px; }
+    #infoStrip kbd, #helpCard kbd, #moreMenu kbd { padding: 0 4px; border: 1px solid #475569; border-radius: 3px; background: #111827; font: 10px ui-monospace, monospace; color: #cbd5e1; }
+    body.no-info #infoStrip { display: none; }
+    body.help-mode, body.help-mode * { cursor: help !important; }
+    #helpLayer, #keyLayer { position: fixed; inset: 0; pointer-events: none; z-index: 2500; }
+    .help-tag { position: absolute; transform: translate(-50%, -100%); background: #facc15; color: #111; font: 700 9px 'Segoe UI', sans-serif; padding: 1px 4px; border-radius: 3px; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,0.6); }
+    .key-tag { position: absolute; transform: translateX(-50%); background: #111827; color: #f5d08a; border: 1px solid #f5d08a; border-radius: 3px; font: 700 10px ui-monospace, monospace; padding: 0 4px; white-space: nowrap; }
+    #helpCard { position: fixed; z-index: 2600; left: 50%; bottom: 70px; transform: translateX(-50%); max-width: min(460px, calc(100vw - 32px)); background: rgba(6,7,10,0.98); border: 1px solid #facc15; border-radius: 8px; padding: 10px 14px; color: #e5e7eb; font: 13px/1.45 'Segoe UI', system-ui, sans-serif; box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
+    #helpCard b { color: #facc15; font-size: 14px; } #helpCard p { margin: 4px 0; }
+    .skin-bar button.in-more { display: none !important; }
+    #moreMenu { display: none; position: fixed; z-index: 2400; min-width: 220px; background: rgba(8,10,14,0.98); border: 1px solid rgba(212,175,55,0.5); border-radius: 6px; padding: 4px; box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
+    #moreMenu.open { display: block; }
+    #moreMenu button { display: flex; gap: 6px; width: 100%; text-align: left; font-size: 11px; padding: 4px 6px; align-items: center; }
+    #moreMenu button kbd { margin-left: auto; }
+    #hintChip { display: none; position: fixed; z-index: 2300; left: 50%; top: 56px; transform: translateX(-50%); max-width: min(720px, calc(100vw - 32px)); gap: 8px; align-items: center; flex-wrap: wrap;
+      background: rgba(20,16,4,0.97); border: 1px solid #facc15; border-radius: 8px; padding: 6px 10px; color: #fde68a; font: 12px 'Segoe UI', system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,0.7); }
+    #hintChip.open { display: flex; } #hintChip button { font-size: 11px; }
     #plate .plamp { border-radius: 50%; }
     html.gfx-low #plate .pglow { display: none; }
     html.gfx-low #plate, html.gfx-low #plate .pslot, html.gfx-low #plate .pslot[data-win] { transition: none; }
@@ -752,6 +772,9 @@
   <div id="fxPop">
     <label>Graphics <select id="gfxSel" onchange="setGfx(this.value)" style="margin-left:auto;font-size:10px;"><option value="auto">Auto (drops when slow)</option><option value="high">High</option><option value="low">Low (light CPU/GPU)</option></select></label>
     <label><input type="checkbox" id="labelsChk" checked onchange="toggleRibbonLabels(this.checked)"> Words under the top-bar icons</label>
+    <label><input type="checkbox" checked onchange="document.body.classList.toggle('no-info', !this.checked); emit('setUiProp', { key: 'infoStrip', value: this.checked ? '1' : '0' })"> Info strip (describes what's under the mouse)</label>
+    <label><input type="checkbox" checked onchange="document.body.classList.toggle('no-hints', !this.checked)"> Smart hints</label>
+    <button onclick="closeFxPop(); toggleHelpMode(true)">❓ Help mode <kbd>F1</kbd></button>
     <label><input type="checkbox" data-fx="glow"> Audio glow (lamps, neon, river pulse)</label>
     <label><input type="checkbox" data-fx="power"> Power-up when it opens</label>
     <label><input type="checkbox" data-fx="vu"> Analog VU needles</label>
@@ -1881,7 +1904,7 @@
 
   <div class="modal" id="palModal" onclick="if(event.target===this)closePalette()">
     <div class="modal-box">
-      <input id="palInput" placeholder="Search everything… actions, controls, presets, rooms, themes, skins  ·  &quot;width 120&quot; sets it  ·  > actions  @ controls  # presets" oninput="palSel=0;renderPalette()" onkeydown="palKey(event)" autocomplete="off" spellcheck="false">
+      <input id="palInput" placeholder="What do you want to do? e.g. make it wider · hear the original · turn off the ceiling · width 120" oninput="palSel=0;renderPalette()" onkeydown="palKey(event)" autocomplete="off" spellcheck="false">
       <div id="palList"></div>
     </div>
   </div>
@@ -2629,6 +2652,131 @@
       for (const k in all) { const m = all[k]; if (!m || !Array.isArray(m.knobs)) continue; PLATES[k] = m; if (SKINS[k]) SKINS[k].plate = k; if (k === currentSkin) hit = true; }
       if (hit) refreshPlate(); }
 
+    // ===================== Learning tools: info strip, help mode (F1 / ?), hold-Ctrl shortcuts, ⋯ More, smart hints =====================
+    function tipParts(el) {
+      const t = (el && (el.getAttribute('data-tip') || el.getAttribute('title'))) || ''; if (!t) return null;
+      const m = t.match(/\(([^()]*(Ctrl|Shift|Alt|Cmd|Space|Esc|F\d|\b[A-Z]\b)[^()]*)\)\s*$/), body = m ? t.slice(0, m.index).trim() : t;
+      const lbl = el.querySelector && (el.querySelector('.knob-lbl') || el.querySelector('.rlab'));
+      const head = (lbl && lbl.textContent.trim()) || el.getAttribute('data-label') || (body.split(/[:\-–]\s/)[0].length < 34 ? body.split(/[:\-–]\s/)[0] : body.split(/\s+/).slice(0, 3).join(' '));
+      return { head, body, key: m ? m[1] : '' };
+    }
+    // info strip: always describes what's under the mouse, instantly
+    (function () {
+      const strip = document.createElement('div'); strip.id = 'infoStrip';
+      strip.innerHTML = '<b>INFO</b><span id="infoText">Point at anything to see what it does. F1 = help mode · Ctrl+P = search · hold Ctrl = shortcuts</span>';
+      const footer = document.querySelector('.footer'); if (footer) footer.parentNode.insertBefore(strip, footer);
+      document.addEventListener('mouseover', e => {
+        if (document.body.classList.contains('no-info')) return;
+        const el = e.target.closest('[data-tip],[title],.knob-cell'); const p = tipParts(el);
+        if (p) document.getElementById('infoText').innerHTML = '<i>' + escapeHtml(p.head) + '</i> ' + escapeHtml(p.body === p.head ? '' : p.body.replace(p.head, '').replace(/^[:\-–]\s*/, '')) + (p.key ? ' <kbd>' + escapeHtml(p.key) + '</kbd>' : '');
+      });
+    })();
+    // help mode: a name tag on every control; clicking a control explains it instead of using it
+    let helpOn = false;
+    function toggleHelpMode(on) {
+      helpOn = on === undefined ? !helpOn : on; document.body.classList.toggle('help-mode', helpOn);
+      let layer = document.getElementById('helpLayer'); if (layer) layer.remove(); document.getElementById('helpCard')?.remove();
+      if (!helpOn) { flashHint('Help mode off'); return; }
+      layer = document.createElement('div'); layer.id = 'helpLayer'; document.body.appendChild(layer);
+      const placed = [];
+      document.getElementById('tipBox')?.classList.remove('show');
+      document.querySelectorAll('[data-tip], [title], .knob-cell').forEach(el => {
+        const r = el.getBoundingClientRect(); if (r.width < 6 || r.height < 6 || r.bottom < 0 || r.top > innerHeight || getComputedStyle(el).visibility === 'hidden') return;
+        if (el.closest('#helpLayer, #fxPop, .modal:not(.open), #tipBox, .fr-hub, #infoStrip') || (el.matches('.knob-cell') && el.closest('[data-tip]') !== el && el.querySelector('[data-tip]'))) return;
+        const p = tipParts(el); if (!p) return;
+        let x = r.left + r.width / 2, y = r.top + 2; if (placed.some(([px, py]) => Math.abs(px - x) < 60 && Math.abs(py - y) < 14)) y += 14; placed.push([x, y]);
+        const tag = document.createElement('div'); tag.className = 'help-tag'; tag.textContent = p.head.slice(0, 22); tag.style.left = x + 'px'; tag.style.top = y + 'px'; layer.appendChild(tag);
+      });
+      flashHint('HELP MODE: click any control to learn what it does · F1 or Esc to leave');
+    }
+    document.addEventListener('click', e => {
+      if (!helpOn || e.target.closest('#helpCard')) return;
+      const el = e.target.closest('[data-tip], [title], .knob-cell'); if (!el) return;
+      e.preventDefault(); e.stopPropagation(); const p = tipParts(el); if (!p) return;
+      document.getElementById('helpCard')?.remove();
+      const c = document.createElement('div'); c.id = 'helpCard';
+      c.innerHTML = `<b>${escapeHtml(p.head)}</b><p>${escapeHtml(p.body)}</p>${p.key ? '<p>Shortcut: <kbd>' + escapeHtml(p.key) + '</kbd></p>' : ''}<button onclick="this.parentNode.remove()">Got it</button> <button onclick="toggleHelpMode(false)">Leave help mode</button>`;
+      document.body.appendChild(c);
+    }, true);
+    document.addEventListener('mousedown', e => { if (helpOn && e.target.closest('[data-tip], [title], .knob-cell') && !e.target.closest('#helpCard')) { e.preventDefault(); e.stopPropagation(); } }, true);
+    // hold Ctrl (or Cmd) for a moment: every shortcut appears next to its button
+    (function () {
+      let t = null, shown = false;
+      const show = () => { shown = true; const layer = document.createElement('div'); layer.id = 'keyLayer'; document.body.appendChild(layer);
+        document.querySelectorAll('[data-tip]').forEach(el => { const p = tipParts(el); if (!p || !p.key) return; const r = el.getBoundingClientRect(); if (r.width < 4 || r.bottom < 0 || r.top > innerHeight) return;
+          const k = document.createElement('kbd'); k.className = 'key-tag'; k.textContent = p.key; k.style.left = (r.left + r.width / 2) + 'px'; k.style.top = (r.bottom - 4) + 'px'; layer.appendChild(k); }); };
+      const hide = () => { clearTimeout(t); t = null; if (shown) { document.getElementById('keyLayer')?.remove(); shown = false; } };
+      window.addEventListener('keydown', e => { if ((e.key === 'Control' || e.key === 'Meta') && !t && !shown) t = setTimeout(show, 700); else if (e.key !== 'Control' && e.key !== 'Meta') hide(); });
+      window.addEventListener('keyup', e => { if (e.key === 'Control' || e.key === 'Meta') hide(); });
+      window.addEventListener('blur', hide);
+    })();
+    // ⋯ More: top-bar buttons that don't fit the window collect here instead of being cut off
+    function layoutMore() {
+      const bar = document.querySelector('.skin-bar'); if (!bar) return;
+      let more = document.getElementById('moreBtn');
+      if (!more) { more = document.createElement('button'); more.id = 'moreBtn'; more.setAttribute('data-tip', 'More buttons that don\'t fit this window'); more.innerHTML = '⋯<span class="rlab">MORE</span>'; more.setAttribute('data-label', 'MORE');
+        more.onclick = (e) => { e.stopPropagation(); const m = document.getElementById('moreMenu'); m.classList.toggle('open'); const r = more.getBoundingClientRect(); m.style.top = (r.bottom + 4) + 'px'; m.style.left = Math.max(8, Math.min(innerWidth - 230, r.right - 220)) + 'px'; };
+        bar.appendChild(more); const menu = document.createElement('div'); menu.id = 'moreMenu'; document.body.appendChild(menu);
+        document.addEventListener('mousedown', e => { if (!e.target.closest('#moreMenu,#moreBtn')) menu.classList.remove('open'); }); }
+      const btns = [...bar.children].filter(b => b.tagName === 'BUTTON' && b !== more);
+      btns.forEach(b => b.classList.remove('in-more')); more.style.display = 'none';
+      const limit = bar.getBoundingClientRect().right;
+      if (!btns.some(b => b.getBoundingClientRect().right > limit + 1)) { document.getElementById('moreMenu').innerHTML = ''; return; }
+      more.style.display = '';
+      const lim2 = limit - more.offsetWidth - 6, hidden = [];
+      btns.forEach(b => { if (b.getBoundingClientRect().right > lim2) { b.classList.add('in-more'); hidden.push(b); } });
+      document.getElementById('moreMenu').innerHTML = '';
+      hidden.forEach(b => { const p = tipParts(b) || { head: b.textContent.trim() }; const it = document.createElement('button');
+        it.innerHTML = '<span>' + b.childNodes[0].textContent.trim().slice(0, 3) + '</span> ' + escapeHtml(p.head) + (p.key ? ' <kbd>' + escapeHtml(p.key) + '</kbd>' : '');
+        it.onclick = () => { document.getElementById('moreMenu').classList.remove('open'); b.click(); }; document.getElementById('moreMenu').appendChild(it); });
+    }
+    window.addEventListener('resize', () => { clearTimeout(window._moreT); window._moreT = setTimeout(layoutMore, 120); }); setTimeout(layoutMore, 300);
+    // smart hints: notice a problem, offer the fix once; "Don't show again" is remembered
+    const hintsOff = new Set(); let hintActive = null; const hintSince = {};
+    const HINTS = [
+      { id: 'ceiling', test: t => (window._stages && +window._stages[4] > 3), msg: 'The safety ceiling is catching more than 3 dB. Turning the output down will sound cleaner.', act: ['Open Pro Tricks', () => document.getElementById('proModal').classList.add('open')] },
+      { id: 'mono', test: t => t.phase !== undefined && t.phase < -0.1 && t.lufs > -40, msg: 'Parts of this track cancel out in mono (phones, clubs). Phase Guard can pull the width back.', act: ['Open Pro Tricks', () => document.getElementById('proModal').classList.add('open')] },
+      { id: 'monitor', test: () => state.ab_bypass > 0.5 || state.delta_listen > 0.5, after: 60, msg: 'A/B or Delta has been on for a minute - you are not hearing the processed sound.', act: ['Turn them off', () => { if (state.ab_bypass > 0.5) toggleParamBtn('ab_bypass'); if (state.delta_listen > 0.5) toggleParamBtn('delta_listen'); }] },
+      { id: 'hot', test: t => t.peak > -0.3, after: 3, msg: 'This track is hitting the top (0 dBFS). Lower the input or the track before this plugin.', act: ['Open Pro Tricks', () => document.getElementById('proModal').classList.add('open')] },
+    ];
+    function showHint(h) {
+      hintActive = h.id; let c = document.getElementById('hintChip');
+      if (!c) { c = document.createElement('div'); c.id = 'hintChip'; document.body.appendChild(c); }
+      c.innerHTML = `<span>💡 ${escapeHtml(h.msg)}</span><button id="hintAct">${escapeHtml(h.act[0])}</button><button id="hintOk">Got it</button><button id="hintNever">Don't show again</button>`;
+      c.classList.add('open');
+      c.querySelector('#hintAct').onclick = () => { h.act[1](); hideHint(); };
+      c.querySelector('#hintOk').onclick = () => { hideHint(); hintSince[h.id] = Date.now() + 10 * 60000; };
+      c.querySelector('#hintNever').onclick = () => { hintsOff.add(h.id); emit('setUiProp', { key: 'hintsOff', value: [...hintsOff].join(',') }); hideHint(); };
+    }
+    function hideHint() { hintActive = null; document.getElementById('hintChip')?.classList.remove('open'); }
+    setInterval(() => {
+      const t = window._tele || {}; if (document.body.classList.contains('no-hints') || hintActive) return;
+      for (const h of HINTS) {
+        if (hintsOff.has(h.id)) continue; let ok = false; try { ok = !!h.test(t); } catch (e) {}
+        if (!ok) { if (!(hintSince[h.id] > Date.now())) delete hintSince[h.id]; continue; }
+        if (hintSince[h.id] === undefined) hintSince[h.id] = Date.now();
+        if (hintSince[h.id] <= Date.now() - (h.after || 5) * 1000) { showHint(h); break; }
+      }
+    }, 1000);
+    // plain-English search: everyday phrases jump to the right place
+    const INTENTS = [
+      ['Make it wider / narrower', 'wide wider stereo width spread narrow image', () => focusControl('stage_width')],
+      ['Hear the original (A/B)', 'original compare bypass before after a b ab dry', () => toggleParamBtn('ab_bypass')],
+      ['Hear only what this plugin changes (Delta)', 'difference changes delta what it adds removes', () => toggleParamBtn('delta_listen')],
+      ['Turn the safety ceiling on / off', 'ceiling limiter clip guard safety peak 0.5 overs', () => toggleCeilingGuard()],
+      ['Make it louder / quieter (output trim)', 'louder quieter volume level output gain trim', () => document.getElementById('proModal').classList.add('open')],
+      ['Mono the low end', 'mono bass lows sub center', () => document.getElementById('proModal').classList.add('open')],
+      ['Hear it in other rooms (car, club, earbuds)', 'room car club earbuds phone speaker translate check', () => document.getElementById('roomsBtnTop')?.click()],
+      ['Save or load a preset', 'save load preset store recall vault', () => openVault()],
+      ['See inside / explode the hardware', 'explode inside stages cards solo bypass internals', () => xExplode(true)],
+      ['Night mode', 'dark night dim', () => setFx('night', !plateFx.night)],
+      ['Help mode', 'help what does learn explain', () => toggleHelpMode(true)],
+      ['Undo the last change', 'undo back mistake', () => doUndo && doUndo()],
+      ['Take a snapshot picture', 'snapshot picture image screenshot share instagram', () => snapshotCard()],
+      ['Change the look (skin)', 'skin look car color colour faceplate', () => document.getElementById('skinSelect')?.focus()],
+      ['Lighter graphics for a slow computer', 'slow lag cpu gpu performance low graphics', () => setGfx('low')],
+    ];
+
     // ---------- tooltips + top-bar labels ----------
     (function () {
       const box = document.createElement('div'); box.id = 'tipBox'; document.body.appendChild(box);
@@ -2644,7 +2792,7 @@
       });
       const split = (t) => { const m = t.match(/\(([^()]*(Ctrl|Shift|Alt|Cmd|Space|Esc|F\d|[A-Z]\b)[^()]*)\)\s*$/); return m ? [t.slice(0, m.index).trim(), m[1]] : [t, '']; };
       function show(el) {
-        if (document.body.classList.contains('no-tips')) return;
+        if (document.body.classList.contains('no-tips') || document.body.classList.contains('help-mode')) return;
         if (el.hasAttribute('title')) { el.setAttribute('data-tip', el.getAttribute('data-tip') || el.getAttribute('title')); el.removeAttribute('title'); }
         const t = el.getAttribute('data-tip'); if (!t) return;
         const [txt, key] = split(t), head = txt.split(/[:\-–]\s/)[0];
@@ -2757,6 +2905,8 @@
       const tag = (document.activeElement && document.activeElement.tagName) || '';
       const typing = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
       const mod = e.ctrlKey || e.metaKey;                 // Ctrl on Windows, Cmd on Mac
+      if (e.code === 'Escape' && helpOn) { toggleHelpMode(false); return; }
+      if (e.key === 'F1' || (e.key === '?' && !typing)) { e.preventDefault(); toggleHelpMode(); return; }
       if (e.code === 'Escape') {
         if (xExploded) { xExplode(false); return; }
         if (e.shiftKey) { e.preventDefault(); monitorOff(false); flashHint('Monitoring tools off'); return; }
@@ -3359,6 +3509,8 @@
         if (m.ui && (m.ui.paintColor !== undefined || m.ui.paintFinish)) { paint.color = m.ui.paintColor || ''; paint.finish = m.ui.paintFinish || 'factory'; setPaint(null, null, true); }
         if (m.ui && m.ui.plateFit !== undefined && (m.ui.plateFit === '1') !== plateFit) togglePlateFit(m.ui.plateFit === '1', true);
         if (m.ui && m.ui.stageBypass !== undefined) { xBypass = +m.ui.stageBypass || 0; if (xOn) xApply(); }
+        if (m.ui && m.ui.hintsOff) m.ui.hintsOff.split(',').filter(Boolean).forEach(h => hintsOff.add(h));
+        if (m.ui && m.ui.infoStrip !== undefined) document.body.classList.toggle('no-info', m.ui.infoStrip === '0');
         if (m.ui && m.ui.ribbonLabels !== undefined) { const on = m.ui.ribbonLabels !== '0'; document.body.classList.toggle('no-labels', !on); const c = document.getElementById('labelsChk'); if (c) c.checked = on; }
         if (m.ui && m.ui.gfx && m.ui.gfx !== gfxMode) setGfx(m.ui.gfx, true);
         if (m.ui && m.ui.globeStyle && m.ui.globeStyle !== globeStyle) setGlobeScene(m.ui.globeStyle, true);
@@ -3990,6 +4142,8 @@
     window.addEventListener('mousemove', (e) => {
       if (!stageDrag) { if (vizMode <= 1 && !precisionMode) { const [mx, my] = canvasPoint(e); hoverObj = (e.target === cvs) ? hitObject(mx, my) : null; cvs.style.cursor = hoverObj ? 'grab' : (pathDraw ? 'crosshair' : 'default'); } return; }
       const [mx, my] = canvasPoint(e);
+      if (stageDrag.kind === 'orbit' && window.gl3d && window.gl3d.globe) { if (!stageDrag.gStarted) { stageDrag.gStarted = true; stageDrag.lx = mx; stageDrag.ly = my; window.gl3d.globeRotate(0, 0, 'start'); }
+        window.gl3d.globeRotate(mx - stageDrag.lx, my - stageDrag.ly); stageDrag.lx = mx; stageDrag.ly = my; return; }
       if (stageDrag.kind === 'orbit') { cam.yaw = stageDrag.yaw0 + (mx - stageDrag.sx) * 0.008; cam.pitch = Math.max(0.12, Math.min(1.45, stageDrag.pitch0 + (my - stageDrag.sy) * 0.006)); return; }
       if (stageDrag.kind === 'path') { const p = floorHit(mx, my); if (p) addPathPoint(p); return; }
       if (stageDrag.kind === 'look') { window.gl3d.look(mx - stageDrag.sx, my - stageDrag.sy); stageDrag.sx = mx; stageDrag.sy = my; return; }
@@ -4009,6 +4163,7 @@
         if (pts.length >= 3) { emit('motionPath', { points: pts }); state.motion_on = 1; syncMotionUi(); }
         pathDraw = false; document.getElementById('pathBtn').classList.remove('active'); pathPts = [];
       }
+      if (stageDrag && stageDrag.gStarted && window.gl3d) window.gl3d.globeRotate(0, 0, 'end');
       stageDrag = null;
     });
     cvs.addEventListener('wheel', (e) => {
@@ -5036,6 +5191,7 @@
       ACTIONS.forEach(([id, key, name, fn]) => out.push({ kind: 'Action', name, hint: customKeys[id] || key || '', run: fn }));
       Object.keys(knobRegistry).forEach(id => out.push({ kind: 'Control', name: paramLabel(id), id, hint: fmtVal(id, state[id] ?? 0), run: () => focusControl(id) }));
       (pluginPresets || []).forEach(p => out.push({ kind: 'Preset', name: p.name, hint: p.tag + (p.factory ? ' · factory' : ''), run: () => { presetCmd('load', { name: p.name }); flashHint('★ ' + p.name); } }));
+      INTENTS.forEach(([name, kw, fn]) => out.push({ kind: 'Do', name, kw, hint: '', run: fn }));
       roomList.forEach((r, i) => out.push({ kind: 'Room', name: r.name, hint: r.category || '', run: () => { setRoom(i + 1); flashHint('🏛 ' + r.name); } }));
       Object.entries(THEMES).forEach(([id, name]) => out.push({ kind: 'Theme', name, hint: '', run: () => applyTheme(id) }));
       Array.from(document.querySelectorAll('#skinSelect option')).forEach(o => o.value && out.push({ kind: 'Skin', name: o.textContent, hint: '', run: () => { document.getElementById('skinSelect').value = o.value; applySkin(o.value); } }));
@@ -5068,7 +5224,7 @@
         }
       }
       const q = qLow.replace(/^[>@#]\s*/, ''), only = { '>': 'Action', '@': 'Control', '#': 'Preset' }[qLow[0]];
-      palSources().filter(it => !only || it.kind === only).map(it => ({ it, s: palScore(q, it.name + ' ' + it.kind) })).filter(x => x.s > 0)
+      palSources().filter(it => !only || it.kind === only).map(it => ({ it, s: Math.max(palScore(q, it.name + ' ' + it.kind), it.kw ? q.split(/\s+/).filter(w => w.length > 2 && it.kw.includes(w)).length * 600 : 0) })).filter(x => x.s > 0)
         .sort((a, b) => b.s - a.s).slice(0, 40).forEach(x => items.push(x.it));
       palItems = items; palSel = Math.min(palSel, Math.max(0, items.length - 1));
       document.getElementById('palList').innerHTML = items.length ? items.map((it, i) =>
