@@ -65,6 +65,7 @@ if(BUNDLE_SKINS)
         UI/modules/bunker_card_ms.webp
         UI/modules/bunker_card_ceiling.webp
         UI/modules/bunker_iso_assembled.webp
+        UI/modules/bunker_front_assembled.webp
         UI/modules/bunker_iso_faceplate.webp
         UI/modules/bunker_iso_lid.webp
         UI/modules/bunker_iso_board.webp
@@ -107,6 +108,7 @@ else()
         UI/modules/bunker_card_ms.webp
         UI/modules/bunker_card_ceiling.webp
         UI/modules/bunker_iso_assembled.webp
+        UI/modules/bunker_front_assembled.webp
         UI/modules/bunker_iso_faceplate.webp
         UI/modules/bunker_iso_lid.webp
         UI/modules/bunker_iso_board.webp

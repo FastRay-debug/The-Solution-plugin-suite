@@ -853,7 +853,7 @@
     <label><input type="checkbox" data-fx="ticks"> Knob ticks &amp; switch clunks</label>
     <label>Globe scene <select id="sceneSel" onchange="setGlobeScene(this.value)" style="margin-left:auto;font-size:10px;">
       <option value="glass">Deep ocean</option><option value="wire">Wireframe</option><option value="stars">Starfield</option><option value="fire">Fire</option><option value="lava">Lava lamp</option><option value="rain">Rain</option></select></label>
-    <label>View <select id="viewSel" onchange="setIsoView(this.value)" style="margin-left:auto;font-size:10px;"><option value="left">From the left</option><option value="right">From the right</option></select></label>
+    <label>View <select id="viewSel" onchange="setIsoView(this.value)" style="margin-left:auto;font-size:10px;"><option value="left">From the left</option><option value="front">Straight on</option><option value="right">From the right</option></select></label>
     <label>Room <select id="envSel" onchange="setEnv(this.value)" style="margin-left:auto;font-size:10px;"><option value="studio">Studio desk at night</option><option value="garage">Midnight garage</option><option value="showroom">Showroom</option><option value="void">Dark-glass void</option><option value="none">None</option></select></label>
     <label><input type="checkbox" data-viz="underglow" checked> Underglow breathes with the kick</label>
     <label><input type="checkbox" data-viz="rise" checked> Globe rises on loud parts</label>
@@ -2315,6 +2315,12 @@
       xbtn: [118, 302],
       toggles: [[679, 640, 'A/B', '#abBtnTop', 'lever', 30, 52], [750, 612, 'Δ', '#deltaBtnTop', 'lever', 30, 52], [824, 587, 'MOTION', '#motionBtn', 'lever', 30, 52],
                 [1050, 512, 'FLY', '#flyBtn', 'lever', 30, 52], [1116, 489, 'BINAURAL', '#binauralBtn', 'lever', 30, 52], [1177, 467, 'PANELS', 'panels', 'lever', 30, 52]] };
+    PLATES.bunker_iso_f = { w: 1376, h: 768, iso: true, src: '/modules/bunker_front_assembled.webp', globe: 0xff9a2e, float: true, opaqueWindow: false,
+      knobs: [[213, 258, 40], [213, 385, 40], [213, 515, 40], [688, 258, 40], [688, 385, 40], [688, 515, 40], [1163, 258, 40], [1163, 385, 40], [1163, 515, 40]],
+      window: [455, 380, 136], vu: { circle: [925, 380, 141], face: 'creamRound' }, strip: [506, 604, 866, 637], stripQuad: [[506, 604], [866, 604], [506, 637], [866, 637]],
+      xbtn: [62, 655], engrave: [455, 562, 0, 230], heat: [690, 110, 900, 80],
+      toggles: [[228, 625, 'A/B', '#abBtnTop', 'lever', 34, 56], [333, 625, 'Δ', '#deltaBtnTop', 'lever', 34, 56], [438, 625, 'MOTION', '#motionBtn', 'lever', 34, 56],
+                [938, 625, 'FLY', '#flyBtn', 'lever', 34, 56], [1040, 625, 'BINAURAL', '#binauralBtn', 'lever', 34, 56], [1148, 625, 'PANELS', 'panels', 'lever', 34, 56]] };
     // The six switches, in order: A/B, Δ, MOTION, FLY, BINAURAL, PANELS. Each: x, y, style (lever | lamp | btn | bar), w, h (image px).
     const PT = [['A/B', '#abBtnTop'], ['Δ', '#deltaBtnTop'], ['MOTION', '#motionBtn'], ['FLY', '#flyBtn'], ['BINAURAL', '#binauralBtn'], ['PANELS', 'panels']];
     const tg = (list) => list.map(([x, y, st, w, h], i) => [x, y, PT[i][0], PT[i][1], st || 'lever', w, h]);
@@ -2749,7 +2755,7 @@
     // ===================== Viewing angle: drag the unit sideways to swing it round =====================
     // Each angle is its own render. The other side is the same render mirrored (there's no text on it), so every knob still lines up.
     let isoView = 'left';
-    const ISO_VIEWS = ['left', 'right'];          // 'front' joins when its render exists (see docs/GEMINI_BUNKER_PACK.md, part 2)
+    const ISO_VIEWS = ['left', 'front', 'right'];          // 'front' joins when its render exists (see docs/GEMINI_BUNKER_PACK.md, part 2)
     function isoKeyFor(view) { const base = ISO_FACE[xKey]; if (!base) return null; return view === 'right' ? base + '_r' : view === 'front' && PLATES[base + '_f'] ? base + '_f' : base; }
     function mirrorPlate(base) {
       const m = PLATES[base], W = m.w, mx = (p) => [W - p[0], ...p.slice(1)];
