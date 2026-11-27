@@ -409,10 +409,12 @@ function init() {
       return { x: x - w / 2, y: ry - h, w, h };
     };
     if (gl3d.globe) {
-      ctx.font = "600 11px PlateFont, 'Arial Narrow', sans-serif"; ctx.textAlign = 'center';
+      const R = Math.min(W, H) / 2, fs = Math.max(8, Math.min(12, R / 14));
+      ctx.font = `600 ${fs}px PlateFont, 'Arial Narrow', sans-serif`; ctx.textAlign = 'center';
       const placed = [];
       [...gNodes.values()].map(n => ({ n, p: project(n.pos.clone().applyMatrix4(globe.matrixWorld), W, H) })).filter(e => e.p).sort((a, b) => a.p.y - b.p.y).forEach(({ n, p }) => {
-        const o = n.obj, txt = (o.name || o.module || '').toUpperCase().slice(0, 18), w = ctx.measureText(txt).width + 6; let y = p.y - 12;
+        const o = n.obj, txt = (o.name || o.module || '').toUpperCase().slice(0, 18), w = ctx.measureText(txt).width + 6; let y = p.y - fs - 1;
+        p.x = Math.max(W / 2 - R * 0.86 + w / 2, Math.min(W / 2 + R * 0.86 - w / 2, p.x));          // keep every name inside the round window
         for (let i = 0; i < 8; i++) { const hit = placed.find(r => Math.abs(r.x - p.x) < (r.w + w) / 2 && Math.abs(r.y - y) < 12); if (!hit) break; y = hit.y - 13; }
         placed.push({ x: p.x, y, w });
         if (Math.abs(y - (p.y - 12)) > 2) { ctx.strokeStyle = 'rgba(255,210,150,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, p.y - 4); ctx.lineTo(p.x, y + 2); ctx.stroke(); }

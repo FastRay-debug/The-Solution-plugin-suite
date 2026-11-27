@@ -668,9 +668,9 @@
     #xlines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
     #xlines polyline { stroke: rgba(245,208,138,0.55); stroke-width: 1; fill: none; }
     #xlabels { position: absolute; inset: 0; pointer-events: none; }
-    .xlab { position: absolute; font: 600 11px PlateFont, 'Arial Narrow', sans-serif; letter-spacing: 0.14em; color: #f5d08a; background: rgba(6,6,8,0.78);
+    .xlab { position: absolute; font: 600 var(--xfs, 11px) PlateFont, 'Arial Narrow', sans-serif; letter-spacing: 0.14em; color: #f5d08a; background: rgba(6,6,8,0.78);
       border: 1px solid rgba(245,208,138,0.35); border-radius: 3px; padding: 2px 6px; white-space: nowrap; }
-    .xlab small { display: block; font-size: 10px; letter-spacing: 0.06em; color: #cbd5e1; }
+    .xlab small { display: block; font-size: calc(var(--xfs, 11px) * 0.9); letter-spacing: 0.06em; color: #cbd5e1; }
     .xlab.solo { border-color: #facc15; color: #fde68a; } .xlab.byp { opacity: 0.6; }
     html.hw-on.gfx-low #xworld, html.hw-on.gfx-low #xworld .xlayer { transition: none; }
     #infoStrip { flex-shrink: 0; height: 18px; display: flex; gap: 8px; align-items: center; padding: 0 10px; font: 11px 'Segoe UI', system-ui, sans-serif; color: #cbd5e1;
@@ -696,7 +696,10 @@
     /* ---- PDF-style hardware face ---- */
     #plate.iso .knob-cap { border: none !important; box-shadow: 0 0 0 1px rgba(0,0,0,0.25) !important; background-color: #333; background-repeat: no-repeat; }
     #plate.iso .knob-cap::after { display: none; }
-    #plate.iso .knob-lbl { font-size: max(7px, calc(var(--s) * 10.5px)); bottom: calc(50% + var(--rpx) * 1.12); letter-spacing: 0.12em; }
+    #plate.iso.tiny .knob-lbl, #plate.iso.tiny .ptog b { opacity: 0; }
+    #plate.iso.tiny .pslot:hover .knob-lbl, #plate.iso.tiny .ptog:hover b { opacity: 1; }
+    #plate.iso .ptog b { font-size: calc(var(--s) * 11px); }
+    #plate.iso .knob-lbl { font-size: calc(var(--s) * 10.5px); bottom: calc(50% + var(--rpx) * 1.12); letter-spacing: 0.12em; }
     #plate.iso .knob-val { opacity: 0; transition: opacity 0.15s; top: auto; bottom: calc(50% + var(--rpx) * 1.12); z-index: 2; }
     #plate.iso .pslot:hover .knob-val, #plate.iso .pslot.turning .knob-val { opacity: 1; }
     #plate.iso .pslot:hover .knob-lbl, #plate.iso .pslot.turning .knob-lbl { opacity: 0; }
@@ -2413,7 +2416,7 @@
       if (!plateOn) return; const map = plateFor(); const pl = document.getElementById('plate'), main = document.querySelector('.main'); if (!map || !pl) return;
       const W = main.clientWidth - 8, H = main.clientHeight - 8, k = Math.min(W / map.w, H / map.h);
       pl.style.width = map.w * k + 'px'; pl.style.height = map.h * k + 'px'; pl.style.left = (main.clientWidth - map.w * k) / 2 + 'px'; pl.style.top = (main.clientHeight - map.h * k) / 2 + 'px';
-      pl.style.setProperty('--s', k.toFixed(3));
+      pl.style.setProperty('--s', k.toFixed(3)); pl.classList.toggle('tiny', !!map.iso && k * 10.5 < 6.8);
       pl.querySelectorAll('.pslot[data-k]').forEach(slot => {
         const [x, y, r] = map.knobs[+slot.dataset.k], cell = slot.firstChild, big = cell && cell.classList.contains('big');
         slot.style.left = x * k + 'px'; slot.style.top = y * k + 'px'; slot.style.width = slot.style.height = 2 * r * k + 'px';
@@ -2575,10 +2578,14 @@
       const items = [['xlid', 'LID · SMOKED GLASS'], ['xboard', 'MAIN BOARD · RACK LINK BUS'], ['xchassis', 'CHASSIS · 1971 SPLIT-BUMPER'], ['xface', 'FACEPLATE · CONTROLS']];
       let html = '', lines = '';
       const placed = { l: [], r: [] };
+      const fs = Math.max(7.5, Math.min(11, rig.width / 120)), lh = fs * (2.2), lh2 = fs * 3.4, edge = fs * 16;
+      lab.style.setProperty('--xfs', fs + 'px');
       const put = (el, text, sub, right, cls, ancY) => { const r = el.getBoundingClientRect(); const ax = (right ? r.right : r.left) - rig.left, ay = (ancY !== undefined ? r.top + r.height * ancY : r.top + r.height * 0.5) - rig.top;
-        const lx = right ? Math.min(rig.width - 200, Math.max(ax + 30, rig.width * 0.76)) : Math.max(200, Math.min(ax - 30, rig.width * 0.24));
-        let ly = ay; const col = placed[right ? 'r' : 'l'];
-        for (let k = 0; k < 12; k++) { const hit = col.find(y => Math.abs(y - ly) < (sub ? 36 : 24)); if (!hit) break; ly = hit + (sub ? 37 : 25); }
+        const estW = Math.max(text.length, (sub ? String(sub).replace(/<[^>]*>/g, '').length * 0.8 : 0)) * fs * 0.82 + 18;
+        const lx = right ? Math.min(rig.width - estW - 6, Math.max(ax + fs * 2, rig.width * 0.8)) : Math.max(estW + 6, Math.min(ax - fs * 2, rig.width * 0.2));
+        let ly = Math.max(fs, Math.min(rig.height - (sub ? lh2 : lh), ay)); const col = placed[right ? 'r' : 'l'];
+        for (let k = 0; k < 12; k++) { const hit = col.find(y => Math.abs(y - ly) < (sub ? lh2 : lh)); if (!hit) break; ly = hit + (sub ? lh2 : lh) + 1; }
+        if (ly > rig.height - (sub ? lh2 : lh)) { ly = Math.min(...col, ay) - (sub ? lh2 : lh) - 1; }
         col.push(ly);
         lines += `<polyline points="${ax},${ay} ${(ax + lx) / 2},${ly} ${lx},${ly}" />`;
         html += `<div class="xlab ${cls || ''}" style="${right ? 'left' : 'right'}:${right ? lx + 4 : rig.width - lx + 4}px;top:${ly - 9}px">${text}${sub ? '<small>' + sub + '</small>' : ''}</div>`; };
