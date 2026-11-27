@@ -88,7 +88,7 @@ def main():
           "Every skin below has a slot in the plugins already. Make an image for it (any image generator, or your own photo), save it as",
           "`UI/skins/<key>.jpg` (for the installer) or simply open it in the **Skin Editor** and save. Missing ones show a colour gradient until then.", "",
           "**Style for every prompt (paste after the scene):** " + STYLE, "",
-          "**Careful with brands:** car models and landmarks are fine to depict, but keep real logos, badges, school crests and store signs (for example a Kroger sign) out of",
+          "**Careful with brands:** car models and landmarks are fine to depict, but keep real logos, badges, school crests and store signs out of",
           "images you ship - those are trademarks. For Vidalia, your own photos (high school, Main Street, the onion fields) loaded into the Skin Editor are the best source.", ""]
     for gk, g, items in GROUPS:
         md += [f"## {g}", "", "| key | name | photo | prompt (scene) |", "|---|---|---|---|"]

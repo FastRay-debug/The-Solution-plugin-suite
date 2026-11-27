@@ -56,6 +56,14 @@ if(BUNDLE_SKINS)
         UI/index.html
         UI/remote.html
         UI/stage3d.bundle.js
+        UI/modules/bunker_chassis.webp
+        UI/modules/bunker_board.webp
+        UI/modules/bunker_lid.webp
+        UI/modules/bunker_card_input.webp
+        UI/modules/bunker_card_sub.webp
+        UI/modules/bunker_card_shelf.webp
+        UI/modules/bunker_card_ms.webp
+        UI/modules/bunker_card_ceiling.webp
         UI/skins/lincoln69.jpg
         UI/skins/camaro71.jpg
         UI/skins/mach1.jpg
@@ -80,6 +88,14 @@ else()
         UI/index.html
         UI/remote.html
         UI/stage3d.bundle.js
+        UI/modules/bunker_chassis.webp
+        UI/modules/bunker_board.webp
+        UI/modules/bunker_lid.webp
+        UI/modules/bunker_card_input.webp
+        UI/modules/bunker_card_sub.webp
+        UI/modules/bunker_card_shelf.webp
+        UI/modules/bunker_card_ms.webp
+        UI/modules/bunker_card_ceiling.webp
     )
 endif()
 

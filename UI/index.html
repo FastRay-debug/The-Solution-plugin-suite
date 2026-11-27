@@ -633,6 +633,35 @@
     #plate #meterStrip { width: 100%; height: 100%; box-sizing: border-box; background: rgba(10,6,2,0.55); border-color: rgba(245,158,11,0.35); }
     #plate .meter-strip-hdr, #plate .meter-strip-hdr span { font-family: var(--plate-font) !important; font-weight: 600; letter-spacing: 0.14em; color: #d9d2c2 !important; font-size: max(7px, calc(var(--s) * 12px)); text-shadow: 0 -1px 0 rgba(0,0,0,0.85); }
     #plate .ptog { position: absolute; transform: translate(-50%, -50%); cursor: pointer; border-radius: 6px; }
+    /* ---- exploded view (hardware layers) ---- */
+    #xrig { position: absolute; inset: 0; perspective: 2000px; perspective-origin: 50% 35%; z-index: 4; pointer-events: none; }
+    #xworld { position: absolute; transform-style: preserve-3d; transform-origin: 50% 55%; pointer-events: auto;
+      transform: rotateX(calc(12deg + var(--py, 0) * -3deg)) rotateY(calc(var(--px, 0) * 3deg)); transition: transform 0.9s cubic-bezier(.2,.8,.2,1); }
+    #xworld .xchassis, #xworld .xboard, #xworld .xlid { pointer-events: none; }
+    #xworld .xlayer { position: absolute; background-size: 100% 100%; background-repeat: no-repeat; transition: transform 0.9s cubic-bezier(.2,.8,.2,1), opacity 0.5s; }
+    #xworld .xchassis { inset: -3% -2.5%; transform: translateZ(-34px); filter: drop-shadow(0 30px 40px rgba(0,0,0,0.85)); }
+    #xworld .xboard { inset: 6% 7%; transform: translateZ(-26px); }
+    #xworld .xcard { transform: translateZ(-16px); opacity: 0; cursor: pointer;
+      filter: drop-shadow(0 0 calc(var(--g, 0) * 18px) var(--hue)) brightness(calc(0.85 + var(--g, 0) * 0.5)); }
+    #xworld .xlid { inset: -1% -1%; transform: translateZ(-6px); opacity: 0; }
+    #xworld #plate.inworld { transform: translateZ(0) !important; transition: transform 0.9s cubic-bezier(.2,.8,.2,1); }
+    #xworld.exploded { transform: translateY(-14%) rotateX(62deg) rotateZ(-12deg) scale(0.41); }
+    #xworld.exploded .xchassis { transform: translateZ(-400px); }
+    #xworld.exploded .xboard { transform: translateZ(-265px); }
+    #xworld.exploded .xcard { opacity: 1; transform: translateZ(-120px) scale(1.15); }
+    #xworld.exploded .xlid { opacity: 0.5; transform: translateZ(35px); }
+    #xworld.exploded #plate.inworld { transform: translateZ(210px) !important; }
+    #xworld .xcard.byp { filter: grayscale(1) brightness(0.45); }
+    #xworld .xcard.solo { outline: 3px solid var(--hue); outline-offset: 4px; border-radius: 6px; }
+    #xworld .xcard:hover { outline: 1px solid rgba(255,255,255,0.4); outline-offset: 4px; }
+    #xlines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+    #xlines polyline { stroke: rgba(245,208,138,0.55); stroke-width: 1; fill: none; }
+    #xlabels { position: absolute; inset: 0; pointer-events: none; }
+    .xlab { position: absolute; font: 600 11px PlateFont, 'Arial Narrow', sans-serif; letter-spacing: 0.14em; color: #f5d08a; background: rgba(6,6,8,0.78);
+      border: 1px solid rgba(245,208,138,0.35); border-radius: 3px; padding: 2px 6px; white-space: nowrap; }
+    .xlab small { display: block; font-size: 10px; letter-spacing: 0.06em; color: #cbd5e1; }
+    .xlab.solo { border-color: #facc15; color: #fde68a; } .xlab.byp { opacity: 0.6; }
+    html.hw-on.gfx-low #xworld, html.hw-on.gfx-low #xworld .xlayer { transition: none; }
     #plate .plamp { border-radius: 50%; }
     html.gfx-low #plate .pglow { display: none; }
     html.gfx-low #plate, html.gfx-low #plate .pslot, html.gfx-low #plate .pslot[data-win] { transition: none; }
@@ -1179,7 +1208,8 @@
         <option value="factory">Paint: Factory</option><option value="gloss">Gloss</option><option value="metallic">Metallic</option><option value="pearl">Pearl</option>
         <option value="satin">Satin</option><option value="flat">Flat / Matte</option><option value="candy">Candy</option><option value="chrome">Chrome</option>
       </select>
- <button id="fxBtn" onclick="openFxPop(this)" data-tip="Faceplate FX: glow, power-up, VU needles, parallax, night mode, knob ticks, globe scenes, snapshot, map your own faceplate" style="font-size:9px;">✨ FX</button>
+ <button id="xBtn" onclick="xExplode()" data-tip="Exploded view (E): blow the hardware apart - click a circuit card to solo that stage, double-click to bypass it" style="font-size:9px;">⇲ EXPLODE</button>
+      <button id="fxBtn" onclick="openFxPop(this)" data-tip="Faceplate FX: glow, power-up, VU needles, parallax, night mode, knob ticks, globe scenes, snapshot, map your own faceplate" style="font-size:9px;">✨ FX</button>
       <button id="plateBtn" class="active" onclick="togglePlateFit()" data-tip="Faceplate fit: the knobs, meter and 3D stage sit in the skin's own sockets (Ctrl+Alt+B). Off = every panel" style="font-size:9px;">▣ FIT</button>
       <button id="c3dBtn" onclick="toggleConsole3d()" data-tip="Floating 3D console look (Ctrl+Alt+3)" style="font-size:9px;">⬢ 3D</button>
       <select id="skinSelect" onchange="applySkin(this.value)" title="Select from 50 /cars & /places skins">
@@ -2228,9 +2258,10 @@
       if (map.tach) { const g = document.createElement('div'); g.className = 'pslot ptach'; g.dataset.tach = 1; pl.appendChild(g); const tr = document.querySelector('.tach.right'); if (tr) { park(tr); g.appendChild(tr); } }
       if (map.styleLamp) { const t = document.createElement('div'); t.className = 'ptog plamp'; t.dataset.lamp = 1; t.title = 'Globe style: glass sphere / holographic wireframe (Ctrl+Alt+Y)'; t.onclick = () => cycleGlobeStyle(); pl.appendChild(t); }
       if (plateFx.power && !window._platePowered) { window._platePowered = true; powerUp(pl); }
-      document.documentElement.classList.add('plate-on'); plateOn = true; if (window.gl3d && window.gl3d.setGlobe) { window.gl3d.setGlobe(true); applyGlobeLook(); } layoutPlate(); syncPlateToggles();
+      document.documentElement.classList.add('plate-on'); plateOn = true; setTimeout(setupHardware, 0); if (window.gl3d && window.gl3d.setGlobe) { window.gl3d.setGlobe(true); applyGlobeLook(); } layoutPlate(); syncPlateToggles();
     }
     function exitPlate() {
+      teardownHardware();
       for (let i = plateHome.length - 1; i >= 0; i--) { const [el, parent, next] = plateHome[i]; parent.insertBefore(el, next && next.parentNode === parent ? next : null); }
       const vp = document.getElementById('vp'); if (vp) vp.style.width = vp.style.height = '';
       plateHome = []; plateOn = false; globeBig = false; globePinned = false; document.documentElement.classList.remove('plate-on'); if (window.gl3d && window.gl3d.setGlobe) window.gl3d.setGlobe(false);
@@ -2263,7 +2294,7 @@
         const dpr = Math.min(2, window.devicePixelRatio || 1); vuc.width = Math.round((r[2] - r[0]) * k * dpr); vuc.height = Math.round((r[3] - r[1]) * k * dpr); }
       const lamp = pl.querySelector('[data-lamp]'); if (lamp) { lamp.style.left = map.styleLamp[0] * k + 'px'; lamp.style.top = map.styleLamp[1] * k + 'px'; lamp.style.width = lamp.style.height = 40 * k + 'px'; }
       pl.querySelectorAll('.ptog:not([data-lamp])').forEach(t => { const [x, y, , , , w, h] = map.toggles[+t.dataset.t]; t.style.left = x * k + 'px'; t.style.top = y * k + 'px'; t.style.width = (w || 46) * k + 'px'; t.style.height = (h || 80) * k + 'px'; });
-      window.dispatchEvent(new Event('resize'));
+      window.dispatchEvent(new Event('resize')); if (xOn) xLayout();
     }
     function syncPlateToggles() {
       if (!plateOn) return; const map = plateFor(); if (!map) return;
@@ -2284,6 +2315,102 @@
     window.addEventListener('resize', (e) => { if (plateOn && e.isTrusted) layoutPlate(); });
     setInterval(syncPlateToggles, 400);
     new MutationObserver(() => refreshPlate()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    // ===================== Exploded view (E) =====================
+    // The module as real hardware: chassis, main board, one circuit card per sound stage, lid, faceplate. At rest they sit
+    // stacked into one tilted unit; E blows them apart with labels. Each card glows with what its stage is doing:
+    // click = solo that stage (monitoring only, never bounced), double-click = bypass it (saved with the session).
+    const XMOD = {
+      bunker: { title: 'THE BUNKER', chassis: 'bunker_chassis', board: 'bunker_board', lid: 'bunker_lid',
+        cards: [
+          { img: 'bunker_card_input',   name: 'INPUT STAGE',        act: 0, solo: 0, bit: 0, hue: '#38bdf8', read: v => v > 1e-4 ? (20 * Math.log10(v)).toFixed(1) + ' dBFS' : 'silent' },
+          { img: 'bunker_card_sub',     name: 'SUB-HARMONIC SYNTH', act: 1, solo: 2, bit: 1, hue: '#ff8a1c', read: v => v > 1e-4 ? 'sub ' + (20 * Math.log10(v)).toFixed(1) + ' dB' : 'idle' },
+          { img: 'bunker_card_shelf',   name: 'DYNAMIC LOW SHELF',  act: 2, solo: 3, bit: 2, hue: '#e879f9', read: v => v > 0.05 ? '−' + v.toFixed(1) + ' dB @ 120 Hz' : 'idle' },
+          { img: 'bunker_card_ms',      name: 'SPLIT-CORE M/S',     act: 3, solo: 4, bit: 3, hue: '#67e8f9', read: v => 'side ' + Math.round(v * 100) + '%' },
+          { img: 'bunker_card_ceiling', name: '−0.5 dB SAFETY CEILING', act: 4, solo: null, bit: null, hue: '#ef4444', read: v => v > 0.05 ? 'catching −' + v.toFixed(1) + ' dB' : 'standing by' } ] } };
+    const xKey = (new URLSearchParams(location.search).get('module') || '').toLowerCase().replace(/^the\s+/, '').replace(/\s+/g, '');
+    let xOn = false, xExploded = false, xSolo = -1, xBypass = 0;
+    const xMap = () => XMOD[xKey];
+    function xLayer(cls, img) { const d = document.createElement('div'); d.className = 'xlayer ' + cls; if (img) d.style.backgroundImage = "url('/modules/" + img + ".webp')"; return d; }
+    function setupHardware() {
+      const m = xMap(), pl = document.getElementById('plate'); if (!m || !pl || xOn) return;
+      const main = document.querySelector('.main'); let rig = document.getElementById('xrig');
+      if (!rig) { rig = document.createElement('div'); rig.id = 'xrig'; rig.innerHTML = '<div id="xworld"></div><svg id="xlines"></svg><div id="xlabels"></div>'; main.appendChild(rig); }
+      const w = document.getElementById('xworld'); w.innerHTML = '';
+      w.appendChild(xLayer('xchassis', m.chassis)); w.appendChild(xLayer('xboard', m.board));
+      m.cards.forEach((c, i) => { const d = xLayer('xcard', c.img); d.dataset.i = i; d.style.setProperty('--hue', c.hue);
+        d.innerHTML = '<i class="xstate"></i>'; let t = null;
+        d.addEventListener('click', e => { e.stopPropagation(); if (!xExploded) return; clearTimeout(t); t = setTimeout(() => xToggleSolo(i), 230); });
+        d.addEventListener('dblclick', e => { e.stopPropagation(); clearTimeout(t); if (xExploded) xToggleBypass(i); });
+        w.appendChild(d); });
+      w.appendChild(xLayer('xlid', m.lid));
+      w.appendChild(pl); pl.classList.add('inworld');
+      document.documentElement.classList.add('hw-on'); xOn = true; xLayout(); xApply();
+    }
+    function teardownHardware() {
+      if (!xOn) return; const pl = document.getElementById('plate'), main = document.querySelector('.main');
+      if (xExploded) xExplode(false, true);
+      if (pl) { pl.classList.remove('inworld'); main.appendChild(pl); }
+      const rig = document.getElementById('xrig'); if (rig) rig.remove();
+      document.documentElement.classList.remove('hw-on'); xOn = false;
+    }
+    function xLayout() {
+      if (!xOn) return; const pl = document.getElementById('plate'), w = document.getElementById('xworld'); if (!pl || !w) return;
+      const L = parseFloat(pl.style.left) || 0, T = parseFloat(pl.style.top) || 0, W = pl.offsetWidth, H = pl.offsetHeight;
+      if (L === 0 && T === 0 && w.style.width) return;   // already placed
+      Object.assign(w.style, { left: L + 'px', top: T + 'px', width: W + 'px', height: H + 'px' });
+      pl.style.left = '0px'; pl.style.top = '0px';
+      const m = xMap(), n = m.cards.length;
+      w.querySelectorAll('.xcard').forEach((d, i) => { const cw = W * 0.16, ch = cw * 0.9; d.style.width = cw + 'px'; d.style.height = ch + 'px';
+        d.style.left = (-W * 0.06 + i * (W * 1.12 - cw) / (n - 1)) + 'px'; d.style.top = (H * 0.5 - ch / 2) + 'px'; });
+    }
+    function xApply() {
+      const w = document.getElementById('xworld'); if (!w) return;
+      w.classList.toggle('exploded', xExploded);
+      w.querySelectorAll('.xcard').forEach((d, i) => { const c = xMap().cards[i];
+        d.classList.toggle('solo', xSolo === c.solo && c.solo !== null); d.classList.toggle('byp', c.bit !== null && !!(xBypass >> c.bit & 1)); });
+      document.getElementById('xlabels').style.display = document.getElementById('xlines').style.display = xExploded ? '' : 'none';
+    }
+    function xExplode(on, silent) {
+      if (!xMap()) { flashHint('Exploded view is coming to this module (The Bunker has it first)'); return; }
+      if (!plateOn) { flashHint('Exploded view works on the faceplate (pick a faceplate skin, ▣ FIT on)'); return; }
+      if (!xOn) setupHardware();
+      xExploded = on === undefined ? !xExploded : on;
+      if (!xExploded && xSolo !== -1) { xSolo = -1; emit('stage', { solo: -1 }); }
+      if (xExploded && globeBig) setGlobeBig(false);
+      xApply(); if (!silent) { fxClunk(); flashHint(xExploded ? 'Exploded view: click a card to solo it, double-click to bypass · E or Esc to close' : 'Assembled'); }
+    }
+    function xToggleSolo(i) { const c = xMap().cards[i]; if (c.solo === null) { flashHint(c.name + ': safety stage, always on'); return; }
+      xSolo = xSolo === c.solo ? -1 : c.solo; emit('stage', { solo: xSolo }); fxTick(); xApply(); flashHint(xSolo === -1 ? 'Solo off' : 'SOLO: ' + c.name + ' (monitoring only)'); }
+    function xToggleBypass(i) { const c = xMap().cards[i]; if (c.bit === null || c.bit === 0) { flashHint(c.name + (c.bit === 0 ? ': the input can\'t be bypassed - click to hear it' : ': safety stage, always on')); return; }
+      xBypass ^= (1 << c.bit); emit('stage', { bypass: xBypass }); fxClunk(); xApply(); flashHint(c.name + (xBypass >> c.bit & 1 ? ' BYPASSED' : ' back in')); }
+    // live glow + labels (labels are drawn flat on top, with leader lines, like the schematics)
+    function xFrame() {
+      requestAnimationFrame(xFrame); if (!xOn) return;
+      const st = window._stages || [], m = xMap(), w = document.getElementById('xworld'); if (!w) return;
+      w.querySelectorAll('.xcard').forEach((d, i) => { const c = m.cards[i], v = +st[c.act] || 0;
+        const g = c.act === 0 ? Math.min(1, v * 4) : c.act === 1 ? Math.min(1, v * 6) : c.act === 2 ? Math.min(1, v / 6) : c.act === 3 ? Math.min(1, v * 2) : Math.min(1, v / 3);
+        d.style.setProperty('--g', (xBypass >> (c.bit || 99) & 1) ? 0 : g.toFixed(3)); });
+      if (!xExploded) return;
+      const rig = document.getElementById('xrig').getBoundingClientRect(), lab = document.getElementById('xlabels'), svg = document.getElementById('xlines');
+      const items = [['xlid', 'LID · SMOKED GLASS'], ['xboard', 'MAIN BOARD · RACK LINK BUS'], ['xchassis', 'CHASSIS · 1971 SPLIT-BUMPER']];
+      let html = '', lines = '';
+      const placed = { l: [], r: [] };
+      const put = (el, text, sub, right, cls, ancY) => { const r = el.getBoundingClientRect(); const ax = (right ? r.right : r.left) - rig.left, ay = (ancY !== undefined ? r.top + r.height * ancY : r.top + r.height * 0.5) - rig.top;
+        const lx = right ? Math.min(rig.width - 200, Math.max(ax + 30, rig.width * 0.76)) : Math.max(200, Math.min(ax - 30, rig.width * 0.24));
+        let ly = ay; const col = placed[right ? 'r' : 'l'];
+        for (let k = 0; k < 12; k++) { const hit = col.find(y => Math.abs(y - ly) < (sub ? 36 : 24)); if (!hit) break; ly = hit + (sub ? 37 : 25); }
+        col.push(ly);
+        lines += `<polyline points="${ax},${ay} ${(ax + lx) / 2},${ly} ${lx},${ly}" />`;
+        html += `<div class="xlab ${cls || ''}" style="${right ? 'left' : 'right'}:${right ? lx + 4 : rig.width - lx + 4}px;top:${ly - 9}px">${text}${sub ? '<small>' + sub + '</small>' : ''}</div>`; };
+      items.forEach(([c, t]) => { const el = w.querySelector('.' + c); if (el) put(el, t, '', true); });
+      const pl = document.getElementById('plate'); if (pl) put(pl, 'FACEPLATE · LIVE CONTROLS', '', true);
+      w.querySelectorAll('.xcard').forEach((d, i) => { const c = m.cards[i], v = +st[c.act] || 0;
+        const state = d.classList.contains('solo') ? 'SOLO · ' : d.classList.contains('byp') ? 'BYPASSED · ' : '';
+        put(d, c.name, state + c.read(v), i >= 3, d.classList.contains('solo') ? 'solo' : d.classList.contains('byp') ? 'byp' : ''); });
+      lab.innerHTML = html; svg.innerHTML = lines;
+    }
+    requestAnimationFrame(xFrame);
 
     // ===================== Graphics quality =====================
     // High: everything. Auto: 3D drops bloom/resolution when the GPU can't keep up. Low: 30 fps, no bloom, no glow/parallax/blur effects.
@@ -2344,7 +2471,7 @@
     document.addEventListener('mousemove', e => {
       if (!plateOn || !plateFx.parallax || globeBig || gfxLowNow()) return; const pl = document.getElementById('plate'); if (!pl) return;
       const r = pl.getBoundingClientRect(), nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1)), ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
-      pl.style.setProperty('--px', nx.toFixed(3)); pl.style.setProperty('--py', ny.toFixed(3));
+      const tgt = xOn ? document.getElementById('xworld') : pl; tgt.style.setProperty('--px', nx.toFixed(3)); tgt.style.setProperty('--py', ny.toFixed(3));
     });
 
     // audio glow + analog VU (real ballistics: ~300 ms rise, slight overshoot; 0 VU = -18 dBFS)
@@ -2579,6 +2706,7 @@
       const typing = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
       const mod = e.ctrlKey || e.metaKey;                 // Ctrl on Windows, Cmd on Mac
       if (e.code === 'Escape') {
+        if (xExploded) { xExplode(false); return; }
         if (e.shiftKey) { e.preventDefault(); monitorOff(false); flashHint('Monitoring tools off'); return; }
         if (grabMode) { grabMode = false; const o = selectedStageObject(); if (o && o.self) emit('stageGesture', { phase: 'end' }); return; }
         if (window.gl3d && window.gl3d.flying) { toggleFly(); return; }
@@ -2610,6 +2738,7 @@
       if (mod && !e.altKey && !e.shiftKey && k === 'p') { e.preventDefault(); openPalette(); return; }
       if (!mod && !e.altKey && e.key === '/' && !e.target.closest('input,select,textarea')) { e.preventDefault(); openPalette(); return; }
       if (mod && e.altKey && k === 'z') { e.preventDefault(); openHistory(); return; }
+      if (!mod && !e.altKey && k === 'e' && !typing) { e.preventDefault(); xExplode(); return; }
       if (mod && e.altKey && k === 'n') { e.preventDefault(); setFx('night', !plateFx.night); flashHint(plateFx.night ? 'Night mode' : 'Day mode'); return; }
       if (mod && e.altKey && k === 'j') { e.preventDefault(); snapshotCard(); return; }
       if (mod && e.altKey && k === 'e' && plateOn) { e.preventDefault(); toggleGlobePin(); return; }
@@ -3175,6 +3304,7 @@
           if (m.ui.modFocus !== undefined) setModFocus(m.ui.modFocus !== '0', true); if (typeof renderMacros === 'function' && diagOpen) renderMacros(); }
         if (m.ui && (m.ui.paintColor !== undefined || m.ui.paintFinish)) { paint.color = m.ui.paintColor || ''; paint.finish = m.ui.paintFinish || 'factory'; setPaint(null, null, true); }
         if (m.ui && m.ui.plateFit !== undefined && (m.ui.plateFit === '1') !== plateFit) togglePlateFit(m.ui.plateFit === '1', true);
+        if (m.ui && m.ui.stageBypass !== undefined) { xBypass = +m.ui.stageBypass || 0; if (xOn) xApply(); }
         if (m.ui && m.ui.gfx && m.ui.gfx !== gfxMode) setGfx(m.ui.gfx, true);
         if (m.ui && m.ui.globeStyle && m.ui.globeStyle !== globeStyle) setGlobeScene(m.ui.globeStyle, true);
         if (m.ui && m.ui.plateFx) { try { const f = JSON.parse(m.ui.plateFx); Object.keys(plateFx).forEach(k => { if (typeof f[k] === 'boolean' && f[k] !== plateFx[k]) setFx(k, f[k], true); }); } catch (e) {} }
@@ -3183,6 +3313,13 @@
           const sel = document.getElementById('skinSelect');
           if (sel) sel.value = m.ui.skin;
           applySkin(m.ui.skin, true);
+        } else if (m.ui && !m.ui.skin && !window._defaultSkinDone) {
+          // A fresh instance opens on its own module's hardware (from the breakdown book); saved sessions keep theirs.
+          window._defaultSkinDone = true;
+          const MODULE_SKIN = { stage: 'lincoln69', bunker: 'camaro71', land: 'aztec', loft: 'piano', orbit: 'eviltwin', bridge: 'mach1', void: 'giza',
+                                anchor: 'eldorado59', aether: 'serengeti', mosaic: 'rome', innerspace: 'museum', matrix: 'cuda70', scope: 'velocityod' };
+          const k = MODULE_SKIN[xKey];
+          if (k && SKINS[k] && skinsEnabled) { const sel = document.getElementById('skinSelect'); if (sel) sel.value = k; applySkin(k); }
         }
         if (m.preset !== undefined && m.preset !== currentPreset) { currentPreset = m.preset; if (pluginPresets) renderVault(); }
       });
@@ -3293,7 +3430,7 @@
           document.getElementById('popHoldTxt').textContent = peakHoldDb.toFixed(1) + ' dB';
         }
         const pL = dbToPct(rmsToDb(t.rmsL)), pR = dbToPct(rmsToDb(t.rmsR));
-        window._lvl = { l: rmsToDb(t.rmsL), r: rmsToDb(t.rmsR), peak: t.peak ?? -60 };
+        window._lvl = { l: rmsToDb(t.rmsL), r: rmsToDb(t.rmsR), peak: t.peak ?? -60 }; if (t.stages) window._stages = t.stages;
         document.getElementById('barL').style.width = pL + '%';
         document.getElementById('barR').style.width = pR + '%';
         document.getElementById('popBarL').style.width = pL + '%'; document.getElementById('popBarL').style.setProperty('--lvl', pL + '%');

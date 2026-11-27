@@ -44,6 +44,17 @@ namespace
             return std::nullopt;
         }
 
+        // Exploded-view hardware layers (built into every plugin).
+        if (cleanUrl.startsWith ("/modules/") && cleanUrl.endsWith (".webp"))
+        {
+            const auto baseName = cleanUrl.fromLastOccurrenceOf ("/", false, false).upToLastOccurrenceOf (".", false, false);
+            if (baseName.isEmpty() || ! baseName.containsOnly ("abcdefghijklmnopqrstuvwxyz0123456789_-")) return std::nullopt;
+            int size = 0;
+            if (const char* ptr = BinaryData::getNamedResource ((baseName + "_webp").toRawUTF8(), size))
+                return makeResource (ptr, (size_t) size, "image/webp");
+            return std::nullopt;
+        }
+
         if (cleanUrl.startsWith ("/skins/") && cleanUrl.endsWith (".jpg"))
         {
             const auto baseName = cleanUrl.fromLastOccurrenceOf ("/", false, false).upToLastOccurrenceOf (".", false, false);
