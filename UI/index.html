@@ -712,6 +712,48 @@
     #xworld.isoworld .xcard.byp { filter: grayscale(1) brightness(0.45) !important; }
     #xworld.isoworld .xcard.solo { outline: none; filter: drop-shadow(0 0 3px var(--hue)) drop-shadow(0 0 14px var(--hue)) brightness(1.2) !important; }
     #xworld.isoworld .xlayer:nth-child(2) { transition-delay: 0.05s; } #xworld.isoworld .xcard { transition-delay: 0.12s; } #xworld.isoworld .xlid { transition-delay: 0.08s; }
+    /* ---- visual signature layers ---- */
+    #envLayer { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+    #envLayer.env-studio { background: radial-gradient(ellipse 70% 40% at 50% 92%, rgba(120,80,40,0.35), transparent 70%), linear-gradient(180deg, #07080b 0%, #0c0d10 62%, #1a1410 62.3%, #0e0b08 100%); }
+    #envLayer.env-garage { background: radial-gradient(ellipse 30% 60% at 50% -5%, rgba(255,190,110,0.30), transparent 70%), repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 2px, transparent 2px 120px), linear-gradient(180deg, #08090b 0%, #111316 64%, #1b1d20 64.3%, #0b0c0e 100%); }
+    #envLayer.env-showroom { background: radial-gradient(ellipse 45% 14% at 50% 88%, rgba(255,255,255,0.12), transparent 70%), radial-gradient(ellipse 60% 70% at 50% 30%, rgba(90,110,140,0.25), transparent 70%), #050608; }
+    #envLayer.env-void { background: radial-gradient(1px 1px at 12% 20%, #fff8, transparent), radial-gradient(1px 1px at 72% 12%, #fff6, transparent), radial-gradient(1.5px 1.5px at 40% 35%, #fff7, transparent), radial-gradient(1px 1px at 88% 44%, #fff5, transparent), radial-gradient(1px 1px at 25% 60%, #fff4, transparent), radial-gradient(ellipse 60% 60% at 50% 50%, #0b1020, #020205 75%); }
+    #envLayer.env-none { background: #05070a; }
+    #plateRefl { position: absolute; z-index: 1; pointer-events: none; background-size: 100% 100%; transform: scaleY(-0.55); transform-origin: top; opacity: 0.22; filter: blur(2px);
+      -webkit-mask-image: linear-gradient(180deg, transparent 35%, #000 100%); mask-image: linear-gradient(180deg, transparent 35%, #000 100%); }
+    html[data-env="showroom"] #plateRefl { opacity: 0.35; filter: blur(1px); }
+    #underglow { position: absolute; z-index: 2; pointer-events: none; border-radius: 50%; background: radial-gradient(ellipse at 50% 50%, var(--ugc), transparent 68%);
+      opacity: calc(var(--kick, 0.3) * 0.75); filter: blur(18px); mix-blend-mode: screen; transition: opacity 60ms linear; }
+    #plate { z-index: 4; }
+    #plate #todLight, #plate #patinaLayer { position: absolute; inset: 0; pointer-events: none; z-index: 1; border-radius: inherit; }
+    #plate #todLight { mix-blend-mode: soft-light; }
+    #plate #patinaLayer { mix-blend-mode: overlay; background:
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.02 0.9' numOctaves='2' seed='3'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 2.2 -1.4'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+    #plate .knob-cap { filter: brightness(calc(1 + var(--wear, 0) * 0.18)) contrast(calc(1 - var(--wear, 0) * 0.08)); }
+    #plate #engraving { position: absolute; z-index: 3; pointer-events: none; white-space: nowrap; font-family: var(--plate-font); font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase;
+      color: rgba(214,220,230,0.62); text-shadow: 0 -1px 0 rgba(0,0,0,0.9), 0 1px 0 rgba(255,255,255,0.18), 0 0 6px rgba(0,0,0,0.6); }
+    #plate #heatHaze { position: absolute; z-index: 3; pointer-events: none; opacity: calc(var(--heat, 0)); backdrop-filter: blur(1.6px) saturate(1.2);
+      -webkit-mask-image: repeating-linear-gradient(0deg, transparent 0 5px, #000 7px 9px, transparent 11px 16px); mask-image: repeating-linear-gradient(0deg, transparent 0 5px, #000 7px 9px, transparent 11px 16px);
+      animation: haze 1.1s linear infinite; transition: opacity 0.4s; border-radius: 40%; }
+    @keyframes haze { from { -webkit-mask-position: 0 0; mask-position: 0 0; } to { -webkit-mask-position: 0 -16px; mask-position: 0 -16px; } }
+    #plate [data-win] #vp { transition: width 0.28s, height 0.28s, transform 0.6s cubic-bezier(.2,.8,.2,1), filter 0.6s; }
+    #plate [data-win].rise #vp { transform: translateY(-7%) scale(1.07); filter: drop-shadow(0 10px 22px rgba(0,0,0,0.8)) drop-shadow(0 0 18px var(--accent)); }
+    /* x-ray body: paint turns to tinted glass; the insides glow through */
+    #plate.xray { background-image: none !important; }
+    #plate #xrayIn { position: absolute; left: 8%; top: 20%; width: 44%; height: 62%; z-index: 0; pointer-events: none; }
+    #plate #xrayIn .xb { width: 100%; height: 100%; object-fit: contain; filter: brightness(calc(0.8 + var(--g0, 0.3))) drop-shadow(0 0 12px #38d8ff); opacity: 0.9; }
+    #plate #xrayIn i { position: absolute; bottom: 30%; width: 9%; height: 30%; border-radius: 3px; background: linear-gradient(180deg, var(--c, #38d8ff), transparent); opacity: var(--a, 0.3); filter: blur(3px); }
+    #plate #xrayIn i:nth-of-type(1) { left: 20%; --c: #38bdf8; } #plate #xrayIn i:nth-of-type(2) { left: 34%; --c: #ff8a1c; } #plate #xrayIn i:nth-of-type(3) { left: 48%; --c: #e879f9; }
+    #plate #xrayIn i:nth-of-type(4) { left: 62%; --c: #67e8f9; } #plate #xrayIn i:nth-of-type(5) { left: 76%; --c: #ef4444; }
+    /* cinematic open */
+    #plate.cine { animation: cineGlide 2.2s cubic-bezier(.16,.84,.24,1) both; }
+    #plate.cine::after { content: ''; position: absolute; inset: 0; z-index: 9; pointer-events: none; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,0.35) 48%, transparent 60%);
+      background-size: 250% 100%; animation: cineSweep 1.4s 0.7s ease-out both; mix-blend-mode: overlay; border-radius: inherit; }
+    #plate.cine .pslot, #plate.cine .ptog { animation: pwrIn 0.45s ease-out both; animation-delay: calc(0.9s + var(--d, 0.3s)); }
+    @keyframes cineGlide { 0% { opacity: 0; transform: perspective(1400px) translateY(9%) rotateX(14deg) scale(1.28); filter: blur(6px) brightness(0.2); }
+                           55% { opacity: 1; filter: blur(0) brightness(0.8); } 100% { transform: none; filter: none; } }
+    @keyframes cineSweep { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+    html.gfx-low #underglow, html.gfx-low #plateRefl, html.gfx-low #plate #heatHaze { display: none !important; }
     #plate .plamp { border-radius: 50%; }
     html.gfx-low #plate .pglow { display: none; }
     html.gfx-low #plate, html.gfx-low #plate .pslot, html.gfx-low #plate .pslot[data-win] { transition: none; }
@@ -802,6 +844,15 @@
     <label><input type="checkbox" data-fx="ticks"> Knob ticks &amp; switch clunks</label>
     <label>Globe scene <select id="sceneSel" onchange="setGlobeScene(this.value)" style="margin-left:auto;font-size:10px;">
       <option value="glass">Deep ocean</option><option value="wire">Wireframe</option><option value="stars">Starfield</option><option value="fire">Fire</option><option value="lava">Lava lamp</option><option value="rain">Rain</option></select></label>
+    <label>Room <select id="envSel" onchange="setEnv(this.value)" style="margin-left:auto;font-size:10px;"><option value="studio">Studio desk at night</option><option value="garage">Midnight garage</option><option value="showroom">Showroom</option><option value="void">Dark-glass void</option><option value="none">None</option></select></label>
+    <label><input type="checkbox" data-viz="underglow" checked> Underglow breathes with the kick</label>
+    <label><input type="checkbox" data-viz="rise" checked> Globe rises on loud parts</label>
+    <label><input type="checkbox" data-viz="heat" checked> Heat haze when it works hard</label>
+    <label><input type="checkbox" data-viz="tod" checked> Light follows the time of day</label>
+    <label><input type="checkbox" data-viz="patina" checked> Patina (wears in as you mix)</label>
+    <label><input type="checkbox" data-viz="cine" checked> Cinematic open</label>
+    <label>Engrave <input id="engraveIn" maxlength="28" placeholder="your name or studio" oninput="setEngrave(this.value)" style="margin-left:auto;font-size:10px;width:130px;"></label>
+    <button onclick="closeFxPop(); showItOff()">🎬 Show it off (10 s clip)</button>
     <button onclick="closeFxPop(); snapshotCard()">📸 Session snapshot card <kbd>Ctrl+Alt+J</kbd></button>
     <button onclick="closeFxPop(); startMapper()">📐 Map this faceplate (any skin photo)</button>
     <button onclick="closeFxPop(); resetPlateMap()">↺ Reset this faceplate's map</button>
@@ -1260,7 +1311,7 @@
       <input type="color" id="paintColor" value="#7f1d1d" oninput="setPaint(this.value, null)" data-tip="Car paint colour - any colour (car skins). Ctrl+Alt+C opens it" style="width:24px;height:20px;padding:0;border:none;background:none;">
       <select id="paintFinish" onchange="setPaint(null, this.value)" data-tip="Paint finish (Ctrl+Alt+P cycles)" style="font-size:9px;">
         <option value="factory">Paint: Factory</option><option value="gloss">Gloss</option><option value="metallic">Metallic</option><option value="pearl">Pearl</option>
-        <option value="satin">Satin</option><option value="flat">Flat / Matte</option><option value="candy">Candy</option><option value="chrome">Chrome</option>
+        <option value="satin">Satin</option><option value="flat">Flat / Matte</option><option value="candy">Candy</option><option value="chrome">Chrome</option><option value="xray">X-ray (see-through)</option>
       </select>
  <button id="xBtn" onclick="xExplode()" data-tip="Exploded view (E): blow the hardware apart - click a circuit card to solo that stage, double-click to bypass it" style="font-size:9px;">⇲ EXPLODE</button>
       <button id="fxBtn" onclick="openFxPop(this)" data-tip="Faceplate FX: glow, power-up, VU needles, parallax, night mode, knob ticks, globe scenes, snapshot, map your own faceplate" style="font-size:9px;">✨ FX</button>
@@ -2189,7 +2240,7 @@
 
     // ----- car paint: any colour, any finish (photo cars are tinted; painted cars are re-sprayed) -----
     let paint = { color: '', finish: 'factory' }, currentSkin = 'lincoln69';
-    const PAINT_FINISHES = ['factory', 'gloss', 'metallic', 'pearl', 'satin', 'flat', 'candy', 'chrome'];
+    const PAINT_FINISHES = ['factory', 'gloss', 'metallic', 'pearl', 'satin', 'flat', 'candy', 'chrome', 'xray'];
     const FLAKES = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='2' seed='7'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 9 -5.2'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>\")";
     function isCarSkin(key) { const o = document.querySelector('#skinSelect option[value="' + key + '"]'); return !!(o && o.parentElement.label && o.parentElement.label.startsWith('/cars')); }
     function paintLayers(c, finish) {
@@ -2221,6 +2272,7 @@
       paintLayers(c, paint.finish).forEach(([img, blend], i) => { const k = i ? 'b' : 'a'; r.setProperty('--paint-' + k, img); r.setProperty('--paint-' + k + '-blend', blend); });
     }
     function setPaint(color, finish, silent) {
+      if (finish && finish.startsWith('sig_')) { const sg = SIGNATURE.find(x => 'sig_' + x.id === finish); if (sg) { color = sg.color; finish = sg.finish; } }
       if (color !== null && color !== undefined) paint.color = color;
       if (finish) paint.finish = finish;
       const pc = document.getElementById('paintColor'), pf = document.getElementById('paintFinish');
@@ -2327,7 +2379,7 @@
       });
       if (map.tach) { const g = document.createElement('div'); g.className = 'pslot ptach'; g.dataset.tach = 1; pl.appendChild(g); const tr = document.querySelector('.tach.right'); if (tr) { park(tr); g.appendChild(tr); } }
       if (map.styleLamp) { const t = document.createElement('div'); t.className = 'ptog plamp'; t.dataset.lamp = 1; t.title = 'Globe style: glass sphere / holographic wireframe (Ctrl+Alt+Y)'; t.onclick = () => cycleGlobeStyle(); pl.appendChild(t); }
-      if (plateFx.power && !window._platePowered) { window._platePowered = true; powerUp(pl); }
+      if (plateFx.power && !window._platePowered) { window._platePowered = true; if (map.iso && vizFx.cine && !gfxLowNow()) setTimeout(() => cinematic(pl), 0); else powerUp(pl); }
       document.documentElement.classList.add('plate-on'); plateOn = true; setTimeout(setupHardware, 0); if (window.gl3d && window.gl3d.setGlobe) { window.gl3d.setGlobe(true); applyGlobeLook(); } layoutPlate(); syncPlateToggles();
     }
     function exitPlate() {
@@ -2335,7 +2387,7 @@
       for (let i = plateHome.length - 1; i >= 0; i--) { const [el, parent, next] = plateHome[i]; parent.insertBefore(el, next && next.parentNode === parent ? next : null); }
       const vp = document.getElementById('vp'); if (vp) vp.style.width = vp.style.height = '';
       document.querySelectorAll('.knob-cap').forEach(c => { c.style.backgroundImage = c.style.backgroundSize = c.style.backgroundPosition = ''; });
-      plateHome = []; plateOn = false; globeBig = false; globePinned = false; document.documentElement.classList.remove('plate-on'); if (window.gl3d && window.gl3d.setGlobe) window.gl3d.setGlobe(false);
+      plateHome = []; plateOn = false; setTimeout(layoutViz, 0); globeBig = false; globePinned = false; document.documentElement.classList.remove('plate-on'); if (window.gl3d && window.gl3d.setGlobe) window.gl3d.setGlobe(false);
       const pl = document.getElementById('plate'); if (pl) pl.innerHTML = '';
       window.dispatchEvent(new Event('resize'));
     }
@@ -2369,7 +2421,7 @@
         const dpr = Math.min(2, window.devicePixelRatio || 1); vuc.width = Math.round((r[2] - r[0]) * k * dpr); vuc.height = Math.round((r[3] - r[1]) * k * dpr); }
       const lamp = pl.querySelector('[data-lamp]'); if (lamp) { lamp.style.left = map.styleLamp[0] * k + 'px'; lamp.style.top = map.styleLamp[1] * k + 'px'; lamp.style.width = lamp.style.height = 40 * k + 'px'; }
       pl.querySelectorAll('.ptog:not([data-lamp])').forEach(t => { const [x, y, , , , w, h] = map.toggles[+t.dataset.t]; t.style.left = x * k + 'px'; t.style.top = y * k + 'px'; t.style.width = (w || 46) * k + 'px'; t.style.height = (h || 80) * k + 'px'; });
-      window.dispatchEvent(new Event('resize')); if (xOn) xLayout();
+      window.dispatchEvent(new Event('resize')); if (xOn) xLayout(); layoutViz();
     }
     function syncPlateToggles() {
       if (!plateOn) return; const map = plateFor(); if (!map) return;
@@ -2545,7 +2597,8 @@
           const amt = Math.min(1, (sat - 0.35) / 0.25) * Math.min(1, (46 - h) / 6, (h - 6) / 4 + 0.5);
           let lum = (0.3 * r + 0.59 * g + 0.11 * b) / 150;                                   // shading of the paint (1 = mid-tone)
           let nr, ng, nb;
-          if (finish === 'chrome') { const l = Math.pow(lum, 1.6) * 210; nr = ng = nb = l; nr += tr * 0.12; ng += tg * 0.12; nb += tb * 0.12; }
+          if (finish === 'xray') { const kk = lum * 150 / tl; nr = tr * kk; ng = tg * kk; nb = tb * kk; p[i + 3] = p[i + 3] * (1 - amt * (0.72 - Math.max(0, lum - 1) * 0.5)); }
+          else if (finish === 'chrome') { const l = Math.pow(lum, 1.6) * 210 * (0.28 + 0.72 * Math.min(1, tl / 170)); nr = ng = nb = l; nr += tr * 0.12; ng += tg * 0.12; nb += tb * 0.12; }
           else {
             if (finish === 'flat') lum = 0.55 + (lum - 0.55) * 0.45; else if (finish === 'satin') lum = 0.6 + (lum - 0.6) * 0.75; else if (finish === 'candy') lum = Math.pow(lum, 1.35) * 1.05;
             const k = lum * 150 / tl; nr = tr * k; ng = tg * k; nb = tb * k;
@@ -2565,6 +2618,113 @@
       map.src = plain ? map.srcOrig : await repaintImage(map.srcOrig, paint.color || '#ff6a1a', paint.finish);
       if (seq !== repaintSeq) return;
       if (plateOn && (plateFor() || {}).iso) { const was = xExploded; refreshPlate(); if (was) setTimeout(() => xExplode(true, true), 50); }
+    }
+
+    // ===================== Visual signature: alive, lives somewhere, becomes yours =====================
+    const vizFx = { underglow: true, rise: true, heat: true, patina: true, tod: true, cine: true };
+    let envMode = 'studio', engraveText = '';
+    const ENVS = { none: 'None', studio: 'Studio desk at night', garage: 'Midnight garage', showroom: 'Showroom turntable', void: 'Dark-glass void' };
+    // ---- usage hours (shared by every Solution plugin on this computer) ----
+    function getMinutes() { try { return +localStorage.getItem('solution_minutes') || 0; } catch (e) { return 0; } }
+    setInterval(() => { const lv = window._lvl; if (!lv || Math.max(lv.l, lv.r) < -50) return; try { localStorage.setItem('solution_minutes', String(getMinutes() + 1)); } catch (e) {} applyPatina(); checkUnlocks(); }, 60000);
+    // ---- signature finishes you earn ----
+    const SIGNATURE = [{ id: 'sunsetgold', name: 'Sunset Gold', hours: 10, color: '#d4a017', finish: 'pearl' },
+                       { id: 'platinum', name: 'Platinum Pearl', hours: 50, color: '#e8e8f0', finish: 'pearl' },
+                       { id: 'midnight', name: 'Midnight Chrome', hours: 100, color: '#1b2233', finish: 'chrome' }];
+    function checkUnlocks(announce) {
+      const h = getMinutes() / 60, sel = document.getElementById('paintFinish'); if (!sel) return;
+      let grp = document.getElementById('sigGroup'); if (!grp) { grp = document.createElement('optgroup'); grp.id = 'sigGroup'; grp.label = 'Signature (earned by mixing)'; sel.appendChild(grp); }
+      SIGNATURE.forEach(sg => { let o = grp.querySelector('[value="sig_' + sg.id + '"]');
+        if (!o) { o = document.createElement('option'); o.value = 'sig_' + sg.id; grp.appendChild(o); }
+        const open = h >= sg.hours, was = !o.disabled && o.dataset.seen; o.disabled = !open; o.textContent = (open ? '★ ' : '🔒 ') + sg.name + (open ? '' : ' (' + sg.hours + ' h of mixing)');
+        if (open && !o.dataset.seen) { o.dataset.seen = 1; if (announce !== false && h > 0) flashHint('★ Unlocked: ' + sg.name + ' paint'); } });
+    }
+    // ---- engraving ----
+    function setEngrave(t, silent) { engraveText = String(t || '').slice(0, 28); const i = document.getElementById('engraveIn'); if (i && i.value !== engraveText) i.value = engraveText; if (!silent) emit('setUiProp', { key: 'engrave', value: engraveText }); layoutViz(); }
+    // ---- environment ----
+    function setEnv(e, silent) { envMode = ENVS[e] ? e : 'studio'; const s = document.getElementById('envSel'); if (s) s.value = envMode; document.documentElement.dataset.env = envMode; if (!silent) emit('setUiProp', { key: 'env', value: envMode }); layoutViz(); }
+    function setViz(k, on, silent) { vizFx[k] = on; const cb = document.querySelector('#fxPop [data-viz="' + k + '"]'); if (cb) cb.checked = on; if (!silent) emit('setUiProp', { key: 'vizFx', value: JSON.stringify(vizFx) }); layoutViz(); }
+    // ---- build / place the extra layers (called after every plate layout) ----
+    function vizEl(id, parent, cls) { let d = document.getElementById(id); if (!d) { d = document.createElement('div'); d.id = id; if (cls) d.className = cls; parent.appendChild(d); } else if (d.parentNode !== parent) parent.appendChild(d); return d; }
+    function layoutViz() {
+      const main = document.querySelector('.main'), pl = document.getElementById('plate'), map = plateFor();
+      ['envLayer', 'plateRefl', 'underglow'].forEach(id => { const d = document.getElementById(id); if (d) d.style.display = plateOn ? '' : 'none'; });
+      if (!plateOn || !pl || !map) return;
+      const env = vizEl('envLayer', main); env.className = 'env-' + envMode; if (env !== main.firstChild) main.insertBefore(env, main.firstChild);
+      const L = parseFloat(pl.style.left) || 0, T = parseFloat(pl.style.top) || 0, W = pl.offsetWidth, H = pl.offsetHeight;
+      const refl = vizEl('plateRefl', main); refl.style.backgroundImage = "url('" + map.src + "')";
+      Object.assign(refl.style, { left: L + 'px', top: (T + H * (map.iso ? 0.86 : 0.98)) + 'px', width: W + 'px', height: H + 'px', display: envMode === 'none' || !map.iso ? 'none' : '' });
+      const ug = vizEl('underglow', main); Object.assign(ug.style, { left: (L + W * 0.12) + 'px', top: (T + H * (map.iso ? 0.80 : 0.9)) + 'px', width: (W * 0.76) + 'px', height: (H * 0.22) + 'px', display: vizFx.underglow ? '' : 'none' });
+      ug.style.setProperty('--ugc', paint.color || (map.globe ? '#' + map.globe.toString(16).padStart(6, '0') : '#ff8a2a'));
+      // inside the plate: x-ray insides, time-of-day light, patina, heat, engraving
+      const xr = vizEl('xrayIn', pl); xr.style.display = paint.finish === 'xray' && map.iso ? '' : 'none';
+      if (!xr.dataset.built && map.iso) { xr.dataset.built = 1; xr.innerHTML = '<img src="/modules/bunker_iso_board.webp" class="xb"><i></i><i></i><i></i><i></i><i></i>'; }
+      pl.classList.toggle('xray', paint.finish === 'xray' && !!map.iso);
+      if (pl.firstChild !== xr) pl.insertBefore(xr, pl.firstChild);
+      vizEl('todLight', pl); vizEl('patinaLayer', pl); applyTod(); applyPatina();
+      const eg = vizEl('engraving', pl), e = map.engrave || (map.iso ? [780, 524, -11, 150] : [map.w / 2, map.h * 0.955, 0, map.w * 0.3]), k = W / map.w;
+      eg.textContent = engraveText; eg.style.display = engraveText ? '' : 'none';
+      Object.assign(eg.style, { left: e[0] * k + 'px', top: e[1] * k + 'px', transform: 'translate(-50%, -50%) rotate(' + e[2] + 'deg)', fontSize: Math.max(7, Math.min(e[3] * k / Math.max(6, engraveText.length) * 1.6, 13 * k * 1.6)) + 'px' });
+      const heat = vizEl('heatHaze', pl), hz = map.heat || (map.iso ? [690, 120, 360, 120] : [map.w / 2, map.h * 0.12, map.w * 0.4, map.h * 0.18]);
+      Object.assign(heat.style, { left: (hz[0] - hz[2] / 2) * k + 'px', top: (hz[1] - hz[3] / 2) * k + 'px', width: hz[2] * k + 'px', height: hz[3] * k + 'px', display: vizFx.heat ? '' : 'none' });
+    }
+    function applyTod() {
+      const d = document.getElementById('todLight'); if (!d) return; d.style.display = vizFx.tod ? '' : 'none'; if (!vizFx.tod) return;
+      const h = new Date().getHours() + new Date().getMinutes() / 60;
+      const [c, x, a] = h >= 5 && h < 10 ? ['rgba(170,205,255,', '12%', 0.22] : h < 16 ? ['rgba(255,248,235,', '50%', 0.12] : h < 19.5 ? ['rgba(255,150,60,', '88%', 0.28] : ['rgba(255,190,110,', '30%', 0.2];
+      d.style.background = `radial-gradient(ellipse 70% 90% at ${x} 0%, ${c}${a}), transparent 70%)`;
+    }
+    setInterval(applyTod, 60000);
+    function applyPatina() {
+      const d = document.getElementById('patinaLayer'), wear = vizFx.patina ? Math.min(1, getMinutes() / 60 / 200) : 0;
+      if (d) d.style.opacity = (wear * 0.45).toFixed(3);
+      document.documentElement.style.setProperty('--wear', wear.toFixed(3));
+    }
+    // ---- live: underglow breathes with the kick, globe rises on loud parts, heat haze when it's working hard ----
+    let kickSlow = -60, kickVal = 0, loudT = 0;
+    setInterval(() => {
+      if (!plateOn) return; const lv = window._lvl || { l: -60, r: -60, peak: -60 }, lvl = Math.max(lv.l, lv.r);
+      kickSlow += (lvl - kickSlow) * 0.05; const k = Math.max(0, Math.min(1, (lvl - kickSlow) / 6)); kickVal = Math.max(k, kickVal * 0.86);
+      const ug = document.getElementById('underglow'); if (ug) ug.style.setProperty('--kick', (0.25 + 0.75 * kickVal * (gfxLowNow() ? 0 : 1)).toFixed(3));
+      const win = document.querySelector('#plate [data-win]');
+      if (win) { if (vizFx.rise && !globeBig && !xExploded && lvl > -9) loudT += 50; else loudT = Math.max(0, loudT - 100); win.classList.toggle('rise', loudT > 500); }
+      const st = window._stages || [], heat = Math.max(0, Math.min(1, ((+st[4] || 0) - 0.5) / 3 + (lv.peak > -1 ? 0.4 : 0)));
+      const hz = document.getElementById('heatHaze'); if (hz) hz.style.setProperty('--heat', heat.toFixed(2));
+    }, 50);
+    // ---- cinematic open (first time a faceplate appears this session) ----
+    function cinematic(pl) {
+      pl.classList.remove('cine'); void pl.offsetWidth; pl.classList.add('cine'); vuSweepT = performance.now() + 600;
+      const skip = () => { pl.classList.remove('cine'); document.removeEventListener('pointerdown', skip, true); };
+      document.addEventListener('pointerdown', skip, true); setTimeout(skip, 2600);
+      if (plateFx.ticks) [500, 1300].forEach(ms => setTimeout(fxClunk, ms));
+    }
+    // ---- "Show it off": a 10-second turntable clip of your unit (picture only; your DAW owns the audio) ----
+    async function showItOff() {
+      const map = plateFor(), pl = document.getElementById('plate'); if (!plateOn || !map || !pl) { flashHint('Show it off works on a hardware face or faceplate skin'); return; }
+      const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const x = c.getContext('2d');
+      if (!c.captureStream || !window.MediaRecorder) { flashHint('Video recording is not available here - try Ctrl+Alt+J for a picture'); return; }
+      const img = new Image(); img.src = map.src; await new Promise(r => { img.onload = r; img.onerror = r; });
+      const rec = new MediaRecorder(c.captureStream(30), { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm', videoBitsPerSecond: 8e6 }), chunks = [];
+      rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+      const t0 = performance.now(), D = 10000, gl = document.getElementById('glCanvas'), vu = pl.querySelector('[data-vu]'), win = map.window;
+      flashHint('🎬 Recording 10 s…'); rec.start();
+      await new Promise(done => { (function frame() {
+        const t = (performance.now() - t0) / D; if (t >= 1) { done(); return; }
+        const bg = x.createRadialGradient(640, 520, 50, 640, 400, 760); bg.addColorStop(0, '#2a1a0c'); bg.addColorStop(1, '#030304'); x.fillStyle = bg; x.fillRect(0, 0, 1280, 720);
+        const sx = 0.86 + 0.14 * Math.cos(t * Math.PI * 2), s = 1080 / map.w, w = map.w * s, h = map.h * s;
+        x.save(); x.translate(640, 380); x.scale(sx, 1); x.translate(-w / 2, -h / 2);
+        const glowC = paint.color || '#ff8a2a', ug = x.createRadialGradient(w / 2, h * 0.86, 10, w / 2, h * 0.86, w * 0.42); ug.addColorStop(0, glowC + 'aa'); ug.addColorStop(1, glowC + '00');
+        x.fillStyle = ug; x.globalAlpha = 0.5 + 0.5 * kickVal; x.fillRect(0, h * 0.6, w, h * 0.5); x.globalAlpha = 1;
+        x.drawImage(img, 0, 0, w, h);
+        if (gl && gl.width && win && !win.rect) { const [cx, cy, r] = win; x.save(); x.beginPath(); x.arc(cx * s, cy * s, r * s, 0, Math.PI * 2); x.clip(); const side = Math.min(gl.width, gl.height); x.drawImage(gl, (gl.width - side) / 2, (gl.height - side) / 2, side, side, (cx - r) * s, (cy - r) * s, 2 * r * s, 2 * r * s); x.restore(); }
+        if (vu && map.vu && map.vu.circle) { const [cx, cy, r] = map.vu.circle; x.drawImage(vu, (cx - r) * s, (cy - r) * s, 2 * r * s, 2 * r * s); }
+        if (engraveText) { x.save(); x.translate(780 * s, 524 * s); x.rotate(-11 * Math.PI / 180); x.font = `600 ${16 * s * 1.2}px PlateFont, sans-serif`; x.textAlign = 'center'; x.fillStyle = 'rgba(210,215,225,0.55)'; x.fillText(engraveText.toUpperCase(), 0, 0); x.restore(); }
+        x.restore();
+        x.fillStyle = 'rgba(245,208,138,0.75)'; x.font = '600 22px PlateFont, sans-serif'; x.textAlign = 'center'; x.fillText('THE SOLUTION · BILLET AUDIO', 640, 690);
+        requestAnimationFrame(frame); })(); });
+      rec.stop(); await new Promise(r => rec.onstop = r);
+      const blob = new Blob(chunks, { type: 'video/webm' }), fr = new FileReader();
+      fr.onload = () => { emit('saveClip', { webm: fr.result }); window._lastClip = fr.result; flashHint('🎬 Clip saved to Documents / Billet Audio / Snapshots'); }; fr.readAsDataURL(blob);
     }
 
     // ===================== Graphics quality =====================
@@ -2589,6 +2749,8 @@
       if (key === 'vu') refreshPlate();
       if (!silent) saveFx();
     }
+    document.querySelectorAll('#fxPop [data-viz]').forEach(cb => { cb.onchange = () => setViz(cb.dataset.viz, cb.checked); });
+    setTimeout(() => { checkUnlocks(false); setEnv('studio', true); }, 0);
     document.querySelectorAll('#fxPop [data-fx]').forEach(cb => { cb.checked = plateFx[cb.dataset.fx]; cb.onchange = () => setFx(cb.dataset.fx, cb.checked); });
     function openFxPop(btn) { const p = document.getElementById('fxPop'), r = btn.getBoundingClientRect(); p.classList.add('open');
       p.style.left = Math.max(6, Math.min(innerWidth - p.offsetWidth - 6, r.left - 60)) + 'px'; p.style.top = Math.max(6, r.top - p.offsetHeight - 6) + 'px';
@@ -2713,6 +2875,7 @@
       let g = plateFx.glow && !gfxLowNow() ? glowLvl * 0.6 : 0;
       if (map.flicker && plateFx.glow && lv.peak > -4 && Math.random() < 0.35) g = Math.random() < 0.5 ? g * 0.15 : Math.min(1, g + 0.4);   // Evil Twin neon stutters on peaks
       pl.style.setProperty('--glow', g.toFixed(3));
+      if (pl.classList.contains('xray')) { const st = window._stages || []; pl.querySelectorAll('#xrayIn i').forEach((el, i) => el.style.setProperty('--a', Math.min(1, 0.15 + [st[0] * 4, st[1] * 6, st[2] / 6, st[3] * 2, st[4] / 3][i] || 0).toFixed(2))); }
       const vuc = pl.querySelector('[data-vu]');
       if (vuc && map.vu) {
         const sweep = now - vuSweepT < 1400 ? Math.sin(Math.min(1, (now - vuSweepT) / 1400) * Math.PI) * 26 - 20 : null;
@@ -3680,6 +3843,9 @@
         if (m.ui && m.ui.plateFx) { try { const f = JSON.parse(m.ui.plateFx); Object.keys(plateFx).forEach(k => { if (typeof f[k] === 'boolean' && f[k] !== plateFx[k]) setFx(k, f[k], true); }); } catch (e) {} }
         if (m.ui && m.ui.console3d !== undefined) toggleConsole3d(m.ui.console3d === '1', true);
         if (m.ui && m.ui.face) isoFace = m.ui.face !== 'skin';
+        if (m.ui && m.ui.env) setEnv(m.ui.env, true);
+        if (m.ui && m.ui.engrave !== undefined) setEngrave(m.ui.engrave, true);
+        if (m.ui && m.ui.vizFx) { try { const f = JSON.parse(m.ui.vizFx); Object.keys(vizFx).forEach(k => { if (typeof f[k] === 'boolean') setViz(k, f[k], true); }); } catch (e) {} }
         if (hasHardware()) { document.getElementById('hwOpt').hidden = false; if (isoFace) { const sel = document.getElementById('skinSelect'); if (sel) sel.value = '__hw'; } }
         if (m.ui && m.ui.skin && SKINS[m.ui.skin]) {
           const sel = document.getElementById('skinSelect');

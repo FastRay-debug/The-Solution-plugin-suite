@@ -196,6 +196,18 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
                file.replaceWithText (juce::JSON::toString (all));
                plateMapsStamp = -1;
            })
+           .withEventListener ("saveClip", [this] (const juce::var& data)
+           {
+               // "Show it off": a 10-second video of the unit, saved next to the snapshots.
+               const juce::var d (data);
+               auto* obj = d.getDynamicObject(); if (obj == nullptr) return;
+               auto b64 = obj->getProperty ("webm").toString().fromFirstOccurrenceOf (",", false, false);
+               juce::MemoryOutputStream vid; if (! juce::Base64::convertFromBase64 (vid, b64) || vid.getDataSize() < 100) return;
+               const auto dir = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Billet Audio").getChildFile ("Snapshots");
+               dir.createDirectory();
+               const auto f = dir.getNonexistentChildFile ("Show it off " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M.%S"), ".webm");
+               if (f.replaceWithData (vid.getData(), vid.getDataSize())) { emitToViews ("roomNotice", juce::var ("Clip saved: " + f.getFullPathName())); f.revealToUser(); }
+           })
            .withEventListener ("saveSnapshot", [this] (const juce::var& data)
            {
                // Session snapshot card: a PNG of the globe with every track, saved to Documents/Billet Audio/Snapshots.
