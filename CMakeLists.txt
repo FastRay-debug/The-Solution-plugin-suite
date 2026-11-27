@@ -64,6 +64,16 @@ if(BUNDLE_SKINS)
         UI/modules/bunker_card_shelf.webp
         UI/modules/bunker_card_ms.webp
         UI/modules/bunker_card_ceiling.webp
+        UI/modules/bunker_iso_assembled.webp
+        UI/modules/bunker_iso_faceplate.webp
+        UI/modules/bunker_iso_lid.webp
+        UI/modules/bunker_iso_board.webp
+        UI/modules/bunker_iso_chassis.webp
+        UI/modules/bunker_iso_card_input.webp
+        UI/modules/bunker_iso_card_sub.webp
+        UI/modules/bunker_iso_card_shelf.webp
+        UI/modules/bunker_iso_card_ms.webp
+        UI/modules/bunker_iso_card_ceiling.webp
         UI/skins/lincoln69.jpg
         UI/skins/camaro71.jpg
         UI/skins/mach1.jpg
@@ -96,6 +106,16 @@ else()
         UI/modules/bunker_card_shelf.webp
         UI/modules/bunker_card_ms.webp
         UI/modules/bunker_card_ceiling.webp
+        UI/modules/bunker_iso_assembled.webp
+        UI/modules/bunker_iso_faceplate.webp
+        UI/modules/bunker_iso_lid.webp
+        UI/modules/bunker_iso_board.webp
+        UI/modules/bunker_iso_chassis.webp
+        UI/modules/bunker_iso_card_input.webp
+        UI/modules/bunker_iso_card_sub.webp
+        UI/modules/bunker_iso_card_shelf.webp
+        UI/modules/bunker_iso_card_ms.webp
+        UI/modules/bunker_iso_card_ceiling.webp
     )
 endif()
 

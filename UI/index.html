@@ -693,6 +693,25 @@
     #hintChip { display: none; position: fixed; z-index: 2300; left: 50%; top: 56px; transform: translateX(-50%); max-width: min(720px, calc(100vw - 32px)); gap: 8px; align-items: center; flex-wrap: wrap;
       background: rgba(20,16,4,0.97); border: 1px solid #facc15; border-radius: 8px; padding: 6px 10px; color: #fde68a; font: 12px 'Segoe UI', system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,0.7); }
     #hintChip.open { display: flex; } #hintChip button { font-size: 11px; }
+    /* ---- PDF-style hardware face ---- */
+    #plate.iso .knob-cap { border: none !important; box-shadow: 0 0 0 1px rgba(0,0,0,0.25) !important; background-color: #333; background-repeat: no-repeat; }
+    #plate.iso .knob-cap::after { display: none; }
+    #plate.iso .knob-lbl { font-size: max(7px, calc(var(--s) * 10.5px)); bottom: calc(50% + var(--rpx) * 1.12); letter-spacing: 0.12em; }
+    #plate.iso .knob-val { opacity: 0; transition: opacity 0.15s; top: auto; bottom: calc(50% + var(--rpx) * 1.12); z-index: 2; }
+    #plate.iso .pslot:hover .knob-val, #plate.iso .pslot.turning .knob-val { opacity: 1; }
+    #plate.iso .pslot:hover .knob-lbl, #plate.iso .pslot.turning .knob-lbl { opacity: 0; }
+    #plate.iso #meterStrip .meter-strip-hdr { display: none; }
+    #plate.iso #meterStrip { padding: 2px 6px; justify-content: space-around; background: rgba(5,5,6,0.7); }
+    #plate.iso .knob-svg { opacity: 0.85; }
+    #plate.iso { transition: opacity 0.5s ease; }
+    #plate.iso.xfaded { opacity: 0; pointer-events: none; }
+    #xworld.isoworld { transform: none !important; transform-style: flat; pointer-events: none; }
+    #xworld.isoworld .xlayer { position: absolute; height: auto; transform: translate(0, -50%) scale(0.35); opacity: 0; transition: transform 0.8s cubic-bezier(.2,.8,.2,1), opacity 0.5s; pointer-events: none; }
+    #xworld.isoworld.exploded .xlayer { opacity: 1; transform: translate(0, -50%); }
+    #xworld.isoworld.exploded .xcard { pointer-events: auto; cursor: pointer; filter: drop-shadow(0 0 calc(var(--g, 0) * 16px) var(--hue)) brightness(calc(0.9 + var(--g, 0) * 0.4)); }
+    #xworld.isoworld .xcard.byp { filter: grayscale(1) brightness(0.45) !important; }
+    #xworld.isoworld .xcard.solo { outline: none; filter: drop-shadow(0 0 3px var(--hue)) drop-shadow(0 0 14px var(--hue)) brightness(1.2) !important; }
+    #xworld.isoworld .xlayer:nth-child(2) { transition-delay: 0.05s; } #xworld.isoworld .xcard { transition-delay: 0.12s; } #xworld.isoworld .xlid { transition-delay: 0.08s; }
     #plate .plamp { border-radius: 50%; }
     html.gfx-low #plate .pglow { display: none; }
     html.gfx-low #plate, html.gfx-low #plate .pslot, html.gfx-low #plate .pslot[data-win] { transition: none; }
@@ -2106,7 +2125,7 @@
         let dragging = false, startY = 0, startVal = val;
         el.addEventListener('mousedown', (e) => {
           if (e.button !== 0) return;
-          dragging = true; activeDragParam = param; startY = e.clientY; startVal = val; e.preventDefault();
+          dragging = true; activeDragParam = param; startY = e.clientY; startVal = val; e.preventDefault(); el.closest('.pslot')?.classList.add('turning');
           if (e.shiftKey && modFocusOn) { document.body.classList.add('drag-focus'); el.closest('.knob-cell')?.classList.add('focus-target'); }
         });
         window.addEventListener('mousemove', (e) => {
@@ -2118,6 +2137,7 @@
         });
         window.addEventListener('mouseup', () => {
           if (dragging && activeDragParam === param) activeDragParam = null;
+          if (dragging) el.closest('.pslot')?.classList.remove('turning');
           if (dragging) { document.body.classList.remove('drag-focus'); document.querySelectorAll('.focus-target').forEach(x => x.classList.remove('focus-target')); }
           dragging = false;
         });
@@ -2223,6 +2243,13 @@
         window: [687, 378, 206], strip: [152, 56, 1236, 124], globe: 0xff9a2e, styleLamp: [478, 186],
         toggles: [[165, 225, 'A/B', '#abBtnTop'], [252, 225, 'Δ', '#deltaBtnTop'], [1125, 220, 'MOTION', '#motionBtn'], [1210, 225, 'FLY', '#flyBtn'],
                   [147, 598, 'BINAURAL', '#binauralBtn'], [232, 598, 'PANELS', 'panels']] } };
+    // PDF-style hardware faces (3/4-angle renders): the painted knobs turn as the real controls.
+    const ISO_FACE = { bunker: 'bunker_iso' };
+    PLATES.bunker_iso = { w: 1376, h: 768, iso: true, src: '/modules/bunker_iso_assembled.webp', globe: 0xff9a2e, float: true,
+      knobs: [[644, 402, 27], [659, 486, 27], [672, 569, 27], [911, 330, 24], [921, 407, 24], [929, 484, 24], [1145, 266, 22], [1155, 334, 22], [1165, 402, 22]],
+      window: [784, 420, 72], vu: { circle: [1017, 350, 64], face: 'creamRound' }, strip: [868, 543, 998, 571], stripRot: -10,
+      toggles: [[679, 640, 'A/B', '#abBtnTop', 'lever', 30, 52], [750, 612, 'Δ', '#deltaBtnTop', 'lever', 30, 52], [824, 587, 'MOTION', '#motionBtn', 'lever', 30, 52],
+                [1050, 512, 'FLY', '#flyBtn', 'lever', 30, 52], [1116, 489, 'BINAURAL', '#binauralBtn', 'lever', 30, 52], [1177, 467, 'PANELS', 'panels', 'lever', 30, 52]] };
     // The six switches, in order: A/B, Δ, MOTION, FLY, BINAURAL, PANELS. Each: x, y, style (lever | lamp | btn | bar), w, h (image px).
     const PT = [['A/B', '#abBtnTop'], ['Δ', '#deltaBtnTop'], ['MOTION', '#motionBtn'], ['FLY', '#flyBtn'], ['BINAURAL', '#binauralBtn'], ['PANELS', 'panels']];
     const tg = (list) => list.map(([x, y, st, w, h], i) => [x, y, PT[i][0], PT[i][1], st || 'lever', w, h]);
@@ -2266,7 +2293,8 @@
         toggles: tg([[960, 215, 'btn', 100, 34], [1080, 215, 'btn', 100, 34], [1200, 215, 'btn', 100, 34], [420, 540, 'btn', 84, 26], [520, 540, 'btn', 84, 26], [620, 540, 'btn', 84, 26]]) },
     });
     setTimeout(() => { if (!BUILTIN_PLATES) BUILTIN_PLATES = JSON.parse(JSON.stringify(PLATES)); }, 0);
-    function plateFor() { return PLATES[(SKINS[currentSkin] || {}).plate] || PLATES[currentSkin]; }
+    function plateFor() { if (isoFace && ISO_FACE[xKey] && PLATES[ISO_FACE[xKey]]) return PLATES[ISO_FACE[xKey]]; return PLATES[(SKINS[currentSkin] || {}).plate] || PLATES[currentSkin]; }
+    let isoFace = true;
     document.addEventListener('pointerdown', e => { if (globeBig && !e.target.closest('#plate [data-win]')) { globePinned = false; setGlobeBig(false); } }, true);
     let plateFit = true, plateHome = [], plateOn = false, globeStyle = 'glass', globeBig = false, globePinned = false, globeHoverT = 0;
     function setGlobeBig(on) { if (globeBig === on) return; globeBig = on; layoutPlate(); }
@@ -2277,7 +2305,7 @@
     function enterPlate(map) {
       const main = document.querySelector('.main'); let pl = document.getElementById('plate');
       if (!pl) { pl = document.createElement('div'); pl.id = 'plate'; main.appendChild(pl); }
-      pl.className = (map.ink ? 'ink-' + map.ink : '') + (plateFx.night ? ' night' : ''); pl.innerHTML = ''; const imgUrl = "url('" + (map.src || '/skins/' + currentSkin + '.jpg') + "')"; pl.style.backgroundImage = imgUrl;
+      pl.className = (map.ink ? 'ink-' + map.ink : '') + (map.iso ? ' iso' : '') + (plateFx.night ? ' night' : ''); pl.innerHTML = ''; const imgUrl = "url('" + (map.src || '/skins/' + currentSkin + '.jpg') + "')"; pl.style.backgroundImage = imgUrl;
       ['pbg', 'pglow'].forEach(c => { const d = document.createElement('div'); d.className = c; d.style.backgroundImage = imgUrl; pl.appendChild(d); });
       if (map.vu && plateFx.vu) { const c = document.createElement('canvas'); c.className = 'pslot pvu'; c.dataset.vu = 1; pl.appendChild(c); }
       plateHome = [];
@@ -2304,6 +2332,7 @@
       teardownHardware();
       for (let i = plateHome.length - 1; i >= 0; i--) { const [el, parent, next] = plateHome[i]; parent.insertBefore(el, next && next.parentNode === parent ? next : null); }
       const vp = document.getElementById('vp'); if (vp) vp.style.width = vp.style.height = '';
+      document.querySelectorAll('.knob-cap').forEach(c => { c.style.backgroundImage = c.style.backgroundSize = c.style.backgroundPosition = ''; });
       plateHome = []; plateOn = false; globeBig = false; globePinned = false; document.documentElement.classList.remove('plate-on'); if (window.gl3d && window.gl3d.setGlobe) window.gl3d.setGlobe(false);
       const pl = document.getElementById('plate'); if (pl) pl.innerHTML = '';
       window.dispatchEvent(new Event('resize'));
@@ -2317,6 +2346,10 @@
         const [x, y, r] = map.knobs[+slot.dataset.k], cell = slot.firstChild, big = cell && cell.classList.contains('big');
         slot.style.left = x * k + 'px'; slot.style.top = y * k + 'px'; slot.style.width = slot.style.height = 2 * r * k + 'px';
         slot.style.setProperty('--ks', (2 * r * k * 1.04 / (big ? 72 : 58)).toFixed(3)); slot.style.setProperty('--rpx', r * k + 'px');
+        if (map.iso && cell) { const cap = cell.querySelector('.knob-cap'); if (cap) {
+          const capCss = big ? 52 : 40, wrapCss = big ? 72 : 58, capImg = capCss / wrapCss * 2 * r * 1.04, sc = capCss / capImg;
+          cap.style.backgroundImage = "url('" + map.src + "')"; cap.style.backgroundSize = (map.w * sc) + 'px ' + (map.h * sc) + 'px';
+          cap.style.backgroundPosition = (-(x - capImg / 2) * sc) + 'px ' + (-(y - capImg / 2) * sc) + 'px'; } }
       });
       const rw = map.window.rect, [cx, cy, cr] = rw ? [(rw[0] + rw[2]) / 2, (rw[1] + rw[3]) / 2, Math.min(rw[2] - rw[0], rw[3] - rw[1]) / 2] : map.window, win = pl.querySelector('[data-win]');
       win.style.left = cx * k + 'px'; win.style.top = cy * k + 'px'; const vp = document.getElementById('vp');
@@ -2325,7 +2358,7 @@
       win.classList.toggle('rect', !!rw && !globeBig); win.classList.toggle('zoomed', globeBig);
       if (globeBig) { win.style.top = Math.max(big / 2 + 2, Math.min(map.h * k - big / 2 - 2, cy * k)) + 'px'; }
       const [x0, y0, x1, y1] = map.strip, st = pl.querySelector('[data-strip]');
-      st.classList.toggle('thin', (y1 - y0) * k < 40);
+      st.classList.toggle('thin', (y1 - y0) * k < 40); st.style.transform = map.stripRot ? 'translate(-50%, -50%) rotate(' + map.stripRot + 'deg)' : '';
       const tg = pl.querySelector('[data-tach]'); if (tg && map.tach) { const [tx, ty, trr] = map.tach; tg.style.left = tx * k + 'px'; tg.style.top = ty * k + 'px'; tg.style.width = tg.style.height = 2 * trr * k + 'px'; }
       st.style.left = (x0 + x1) / 2 * k + 'px'; st.style.top = (y0 + y1) / 2 * k + 'px'; st.style.width = (x1 - x0) * k + 'px'; st.style.height = (y1 - y0) * k + 'px';
       const vuc = pl.querySelector('[data-vu]');
@@ -2342,7 +2375,7 @@
         const on = !!b && (b.classList.contains('active') || /: ON/.test(b.textContent)); t.classList.toggle('on', on); });
     }
     function refreshPlate() {
-      const want = plateFit && !!plateFor() && !document.documentElement.hasAttribute('data-theme');
+      const want = plateFit && !!plateFor() && (!document.documentElement.hasAttribute('data-theme') || !!(plateFor() || {}).iso);
       if (plateOn) exitPlate();
       if (want) enterPlate(plateFor());
     }
@@ -2362,6 +2395,7 @@
     // click = solo that stage (monitoring only, never bounced), double-click = bypass it (saved with the session).
     const XMOD = {
       bunker: { title: 'THE BUNKER', chassis: 'bunker_chassis', board: 'bunker_board', lid: 'bunker_lid',
+        iso: { chassis: 'bunker_iso_chassis', board: 'bunker_iso_board', lid: 'bunker_iso_lid', face: 'bunker_iso_faceplate', cards: ['bunker_iso_card_input', 'bunker_iso_card_sub', 'bunker_iso_card_shelf', 'bunker_iso_card_ms', 'bunker_iso_card_ceiling'] },
         cards: [
           { img: 'bunker_card_input',   name: 'INPUT STAGE',        act: 0, solo: 0, bit: 0, hue: '#38bdf8', read: v => v > 1e-4 ? (20 * Math.log10(v)).toFixed(1) + ' dBFS' : 'silent' },
           { img: 'bunker_card_sub',     name: 'SUB-HARMONIC SYNTH', act: 1, solo: 2, bit: 1, hue: '#ff8a1c', read: v => v > 1e-4 ? 'sub ' + (20 * Math.log10(v)).toFixed(1) + ' dB' : 'idle' },
@@ -2372,8 +2406,25 @@
     let xOn = false, xExploded = false, xSolo = -1, xBypass = 0;
     const xMap = () => XMOD[xKey];
     function xLayer(cls, img) { const d = document.createElement('div'); d.className = 'xlayer ' + cls; if (img) d.style.backgroundImage = "url('/modules/" + img + ".webp')"; return d; }
+    // where each part sits when exploded (centre x, centre y, width; fractions of the face)
+    const ISO_POS = { lid: [0.52, 0.19, 0.36], face: [0.21, 0.70, 0.29], board: [0.58, 0.64, 0.35], chassis: [0.62, 0.87, 0.28],
+                      cards: [[0.30, 0.40], [0.40, 0.40], [0.50, 0.40], [0.60, 0.40], [0.70, 0.40]], cardW: 0.07 };
+    function setupIso() {
+      const m = xMap(), pl = document.getElementById('plate'); if (!m || !m.iso || !pl || xOn) return;
+      const main = document.querySelector('.main'); let rig = document.getElementById('xrig');
+      if (!rig) { rig = document.createElement('div'); rig.id = 'xrig'; rig.innerHTML = '<div id="xworld" class="isoworld"></div><svg id="xlines"></svg><div id="xlabels"></div>'; main.appendChild(rig); }
+      const w = document.getElementById('xworld'); w.innerHTML = '';
+      const part = (cls, img, pos) => { const d = document.createElement('img'); d.className = 'xlayer ' + cls; d.src = '/modules/' + img + '.webp'; d.dataset.pos = JSON.stringify(pos); d.draggable = false; w.appendChild(d); return d; };
+      part('xchassis', m.iso.chassis, ISO_POS.chassis); part('xboard', m.iso.board, ISO_POS.board);
+      m.iso.cards.forEach((img, i) => { const c = m.cards[i], d = part('xcard', img, [...ISO_POS.cards[i], ISO_POS.cardW]); d.dataset.i = i; d.style.setProperty('--hue', c.hue); let t = null;
+        d.addEventListener('click', e => { e.stopPropagation(); if (!xExploded) return; clearTimeout(t); t = setTimeout(() => xToggleSolo(i), 230); });
+        d.addEventListener('dblclick', e => { e.stopPropagation(); clearTimeout(t); if (xExploded) xToggleBypass(i); }); });
+      part('xlid', m.iso.lid, ISO_POS.lid); part('xface', m.iso.face, ISO_POS.face);
+      document.documentElement.classList.add('hw-on', 'hw-iso'); xOn = true; xLayout(); xApply();
+    }
     function setupHardware() {
       const m = xMap(), pl = document.getElementById('plate'); if (!m || !pl || xOn) return;
+      if ((plateFor() || {}).iso) { setupIso(); return; }
       const main = document.querySelector('.main'); let rig = document.getElementById('xrig');
       if (!rig) { rig = document.createElement('div'); rig.id = 'xrig'; rig.innerHTML = '<div id="xworld"></div><svg id="xlines"></svg><div id="xlabels"></div>'; main.appendChild(rig); }
       const w = document.getElementById('xworld'); w.innerHTML = '';
@@ -2390,12 +2441,17 @@
     function teardownHardware() {
       if (!xOn) return; const pl = document.getElementById('plate'), main = document.querySelector('.main');
       if (xExploded) xExplode(false, true);
-      if (pl) { pl.classList.remove('inworld'); main.appendChild(pl); }
+      if (pl && pl.classList.contains('inworld')) { pl.classList.remove('inworld'); main.appendChild(pl); }
       const rig = document.getElementById('xrig'); if (rig) rig.remove();
-      document.documentElement.classList.remove('hw-on'); xOn = false;
+      document.documentElement.classList.remove('hw-on', 'hw-iso'); xOn = false;
     }
     function xLayout() {
       if (!xOn) return; const pl = document.getElementById('plate'), w = document.getElementById('xworld'); if (!pl || !w) return;
+      if (w.classList.contains('isoworld')) {
+        Object.assign(w.style, { left: pl.style.left, top: pl.style.top, width: pl.offsetWidth + 'px', height: pl.offsetHeight + 'px' });
+        w.querySelectorAll('.xlayer').forEach(d => { const [cx, cy, wd] = JSON.parse(d.dataset.pos); d.style.width = (wd * 100) + '%'; d.style.left = ((cx - wd / 2) * 100) + '%'; d.style.top = (cy * 100) + '%'; });
+        return;
+      }
       const L = parseFloat(pl.style.left) || 0, T = parseFloat(pl.style.top) || 0, W = pl.offsetWidth, H = pl.offsetHeight;
       if (L === 0 && T === 0 && w.style.width) return;   // already placed
       Object.assign(w.style, { left: L + 'px', top: T + 'px', width: W + 'px', height: H + 'px' });
@@ -2407,6 +2463,7 @@
     function xApply() {
       const w = document.getElementById('xworld'); if (!w) return;
       w.classList.toggle('exploded', xExploded);
+      const plf = document.getElementById('plate'); if (plf && w.classList.contains('isoworld')) plf.classList.toggle('xfaded', xExploded);
       w.querySelectorAll('.xcard').forEach((d, i) => { const c = xMap().cards[i];
         d.classList.toggle('solo', xSolo === c.solo && c.solo !== null); d.classList.toggle('byp', c.guard ? !guardOn : (c.bit !== null && !!(xBypass >> c.bit & 1))); });
       document.getElementById('xlabels').style.display = document.getElementById('xlines').style.display = xExploded ? '' : 'none';
@@ -2435,7 +2492,7 @@
         d.style.setProperty('--g', (xBypass >> (c.bit || 99) & 1) ? 0 : g.toFixed(3)); });
       if (!xExploded) return;
       const rig = document.getElementById('xrig').getBoundingClientRect(), lab = document.getElementById('xlabels'), svg = document.getElementById('xlines');
-      const items = [['xlid', 'LID · SMOKED GLASS'], ['xboard', 'MAIN BOARD · RACK LINK BUS'], ['xchassis', 'CHASSIS · 1971 SPLIT-BUMPER']];
+      const items = [['xlid', 'LID · SMOKED GLASS'], ['xboard', 'MAIN BOARD · RACK LINK BUS'], ['xchassis', 'CHASSIS · 1971 SPLIT-BUMPER'], ['xface', 'FACEPLATE · CONTROLS']];
       let html = '', lines = '';
       const placed = { l: [], r: [] };
       const put = (el, text, sub, right, cls, ancY) => { const r = el.getBoundingClientRect(); const ax = (right ? r.right : r.left) - rig.left, ay = (ancY !== undefined ? r.top + r.height * ancY : r.top + r.height * 0.5) - rig.top;
@@ -2445,8 +2502,8 @@
         col.push(ly);
         lines += `<polyline points="${ax},${ay} ${(ax + lx) / 2},${ly} ${lx},${ly}" />`;
         html += `<div class="xlab ${cls || ''}" style="${right ? 'left' : 'right'}:${right ? lx + 4 : rig.width - lx + 4}px;top:${ly - 9}px">${text}${sub ? '<small>' + sub + '</small>' : ''}</div>`; };
-      items.forEach(([c, t]) => { const el = w.querySelector('.' + c); if (el) put(el, t, '', true); });
-      const pl = document.getElementById('plate'); if (pl) put(pl, 'FACEPLATE · LIVE CONTROLS', '', true);
+      items.forEach(([c, t]) => { const el = w.querySelector('.' + c); if (el) put(el, t, '', c !== 'xface'); });
+      const pl = document.getElementById('plate'); if (pl && !w.classList.contains('isoworld')) put(pl, 'FACEPLATE · LIVE CONTROLS', '', true);
       w.querySelectorAll('.xcard').forEach((d, i) => { const c = m.cards[i], v = +st[c.act] || 0;
         const state = d.classList.contains('solo') ? 'SOLO · ' : d.classList.contains('byp') && !c.guard ? 'BYPASSED · ' : '';
         put(d, c.name, state + c.read(v), i >= 3, d.classList.contains('solo') ? 'solo' : d.classList.contains('byp') ? 'byp' : ''); });
@@ -2521,12 +2578,14 @@
     const vuState = [{ p: -20, v: 0 }, { p: -20, v: 0 }];
     function drawPlateVu(c, face, vals) {
       const x = c.getContext('2d'), W = c.width, H = c.height; x.clearRect(0, 0, W, H);
-      const n = vals.length, round = face === 'dark';
+      const n = vals.length, round = face === 'dark' || face === 'creamRound', cream = face === 'creamRound';
       for (let m = 0; m < n; m++) {
         const cw = W / n, ox = m * cw, cx = ox + cw / 2, cy = round ? H * 0.62 : H * 0.95, R = round ? Math.min(cw, H) * 0.4 : Math.min(cw * 0.48, H * 0.8);
+        if (cream) { const gg = x.createRadialGradient(cx, cy - R * 0.3, R * 0.1, cx, cy - R * 0.1, R * 1.25); gg.addColorStop(0, '#fbf0cf'); gg.addColorStop(1, '#d8bd85');
+          x.fillStyle = gg; x.beginPath(); x.ellipse(W / 2, H / 2, W / 2 - 1, H / 2 - 1, 0, 0, Math.PI * 2); x.fill(); }
         if (!round) { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#f6e7bf'); g.addColorStop(1, '#d6bb80'); x.fillStyle = g; x.fillRect(ox + 3, 3, cw - 6, H - 6);
           const gl = x.createRadialGradient(cx, H, 2, cx, H, cw * 0.7); gl.addColorStop(0, 'rgba(255,190,100,0.4)'); gl.addColorStop(1, 'rgba(255,190,100,0)'); x.fillStyle = gl; x.fillRect(ox + 3, 3, cw - 6, H - 6); }
-        const a0 = -Math.PI * 0.78, a1 = -Math.PI * 0.22, ang = (db) => a0 + (a1 - a0) * Math.max(0, Math.min(1, (db + 20) / 23)), ink = round ? 'rgba(255,170,90,0.92)' : '#2b2118';
+        const a0 = -Math.PI * 0.78, a1 = -Math.PI * 0.22, ang = (db) => a0 + (a1 - a0) * Math.max(0, Math.min(1, (db + 20) / 23)), ink = round && !cream ? 'rgba(255,170,90,0.92)' : '#2b2118';
         x.lineWidth = Math.max(1, R * 0.02); x.strokeStyle = ink; x.beginPath(); x.arc(cx, cy, R, a0, ang(0)); x.stroke();
         x.strokeStyle = '#c62828'; x.lineWidth = Math.max(2, R * 0.05); x.beginPath(); x.arc(cx, cy, R, ang(0), a1); x.stroke();
         x.textAlign = 'center'; x.font = `600 ${Math.max(7, R * 0.11)}px PlateFont, sans-serif`;
@@ -2535,7 +2594,7 @@
           x.fillStyle = col; x.fillText(db > 0 ? '+' + db : String(Math.abs(db)), cx + Math.cos(a) * R * 1.13, cy + Math.sin(a) * R * 1.13 + R * 0.04); });
         x.font = `700 ${Math.max(8, R * 0.16)}px PlateFont, sans-serif`; x.fillStyle = ink; x.fillText('VU', cx, cy - R * 0.4);
         if (n > 1) { x.font = `600 ${Math.max(6, R * 0.09)}px PlateFont, sans-serif`; x.fillText(m ? 'R' : 'L', cx, cy - R * 0.22); }
-        const a = ang(vals[m]); x.strokeStyle = round ? '#ff7a2a' : '#111'; x.lineWidth = Math.max(1.5, R * 0.025); x.shadowColor = round ? '#ff7a2a' : 'rgba(0,0,0,0.45)'; x.shadowBlur = round ? 8 : 3; x.shadowOffsetY = round ? 0 : 2;
+        const a = ang(vals[m]); const glowN = round && !cream; x.strokeStyle = glowN ? '#ff7a2a' : '#111'; x.lineWidth = Math.max(1.5, R * 0.025); x.shadowColor = glowN ? '#ff7a2a' : 'rgba(0,0,0,0.45)'; x.shadowBlur = glowN ? 8 : 3; x.shadowOffsetY = glowN ? 0 : 2;
         x.beginPath(); x.moveTo(cx + Math.cos(a) * R * 0.08, cy + Math.sin(a) * R * 0.08); x.lineTo(cx + Math.cos(a) * R * 1.02, cy + Math.sin(a) * R * 1.02); x.stroke(); x.shadowBlur = 0; x.shadowOffsetY = 0;
         x.fillStyle = round ? '#222' : '#1a1410'; x.beginPath(); x.arc(cx, cy, Math.max(3, R * 0.07), 0, Math.PI * 2); x.fill();
       }
