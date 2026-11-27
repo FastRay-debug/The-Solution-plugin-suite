@@ -755,6 +755,14 @@
     @keyframes cineSweep { from { background-position: 120% 0; } to { background-position: -120% 0; } }
     html.gfx-low #underglow, html.gfx-low #plateRefl, html.gfx-low #plate #heatHaze { display: none !important; }
     #plate .plamp { border-radius: 50%; }
+    /* the quiet explode stud on the body: a dark machined button that wakes up when you come near */
+    #plate .xstud { position: absolute; transform: translate(-50%, -50%); z-index: 5; border-radius: 50%; cursor: pointer;
+      background: radial-gradient(circle at 40% 35%, #3a3f46, #0d0f12 70%); box-shadow: inset 0 1px 1px rgba(255,255,255,0.18), inset 0 -1px 2px rgba(0,0,0,0.8), 0 1px 2px rgba(0,0,0,0.7);
+      transition: box-shadow 0.25s, transform 0.15s; }
+    #plate .xstud::after { content: ''; position: absolute; inset: 32%; border-radius: 50%; background: var(--accent); opacity: 0.18; box-shadow: 0 0 4px var(--accent); transition: opacity 0.25s; }
+    #plate .xstud:hover { box-shadow: inset 0 1px 1px rgba(255,255,255,0.25), 0 0 12px var(--accent); }
+    #plate .xstud:hover::after { opacity: 0.9; } #plate .xstud:active { transform: translate(-50%, -48%) scale(0.94); }
+    #plate.iso { cursor: grab; }
     html.gfx-low #plate .pglow { display: none; }
     html.gfx-low #plate, html.gfx-low #plate .pslot, html.gfx-low #plate .pslot[data-win] { transition: none; }
     html.gfx-low #plate { transform: none !important; }
@@ -844,6 +852,7 @@
     <label><input type="checkbox" data-fx="ticks"> Knob ticks &amp; switch clunks</label>
     <label>Globe scene <select id="sceneSel" onchange="setGlobeScene(this.value)" style="margin-left:auto;font-size:10px;">
       <option value="glass">Deep ocean</option><option value="wire">Wireframe</option><option value="stars">Starfield</option><option value="fire">Fire</option><option value="lava">Lava lamp</option><option value="rain">Rain</option></select></label>
+    <label>View <select id="viewSel" onchange="setIsoView(this.value)" style="margin-left:auto;font-size:10px;"><option value="left">From the left</option><option value="right">From the right</option></select></label>
     <label>Room <select id="envSel" onchange="setEnv(this.value)" style="margin-left:auto;font-size:10px;"><option value="studio">Studio desk at night</option><option value="garage">Midnight garage</option><option value="showroom">Showroom</option><option value="void">Dark-glass void</option><option value="none">None</option></select></label>
     <label><input type="checkbox" data-viz="underglow" checked> Underglow breathes with the kick</label>
     <label><input type="checkbox" data-viz="rise" checked> Globe rises on loud parts</label>
@@ -2302,6 +2311,7 @@
     PLATES.bunker_iso = { w: 1376, h: 768, iso: true, src: '/modules/bunker_iso_assembled.webp', globe: 0xff9a2e, float: true,
       knobs: [[644, 402, 27], [659, 486, 27], [672, 569, 27], [911, 330, 24], [921, 407, 24], [929, 484, 24], [1145, 266, 22], [1155, 334, 22], [1165, 402, 22]],
       window: [784, 420, 72], vu: { circle: [1017, 350, 64], face: 'creamRound' }, strip: [868, 543, 998, 571], stripRot: -10,
+      xbtn: [118, 302],
       toggles: [[679, 640, 'A/B', '#abBtnTop', 'lever', 30, 52], [750, 612, 'Δ', '#deltaBtnTop', 'lever', 30, 52], [824, 587, 'MOTION', '#motionBtn', 'lever', 30, 52],
                 [1050, 512, 'FLY', '#flyBtn', 'lever', 30, 52], [1116, 489, 'BINAURAL', '#binauralBtn', 'lever', 30, 52], [1177, 467, 'PANELS', 'panels', 'lever', 30, 52]] };
     // The six switches, in order: A/B, Δ, MOTION, FLY, BINAURAL, PANELS. Each: x, y, style (lever | lamp | btn | bar), w, h (image px).
@@ -2347,7 +2357,7 @@
         toggles: tg([[960, 215, 'btn', 100, 34], [1080, 215, 'btn', 100, 34], [1200, 215, 'btn', 100, 34], [420, 540, 'btn', 84, 26], [520, 540, 'btn', 84, 26], [620, 540, 'btn', 84, 26]]) },
     });
     setTimeout(() => { if (!BUILTIN_PLATES) BUILTIN_PLATES = JSON.parse(JSON.stringify(PLATES)); }, 0);
-    function plateFor() { if (isoFace && ISO_FACE[xKey] && PLATES[ISO_FACE[xKey]]) return PLATES[ISO_FACE[xKey]]; return PLATES[(SKINS[currentSkin] || {}).plate] || PLATES[currentSkin]; }
+    function plateFor() { if (isoFace && ISO_FACE[xKey] && PLATES[ISO_FACE[xKey]]) { const k = typeof isoKeyFor === 'function' ? isoKeyFor(isoView) : ISO_FACE[xKey]; return PLATES[k] || PLATES[ISO_FACE[xKey]]; } return PLATES[(SKINS[currentSkin] || {}).plate] || PLATES[currentSkin]; }
     let isoFace = true;
     document.addEventListener('pointerdown', e => { if (globeBig && !e.target.closest('#plate [data-win]')) { globePinned = false; setGlobeBig(false); } }, true);
     let plateFit = true, plateHome = [], plateOn = false, globeStyle = 'glass', globeBig = false, globePinned = false, globeHoverT = 0;
@@ -2378,6 +2388,7 @@
         pl.appendChild(t);
       });
       if (map.tach) { const g = document.createElement('div'); g.className = 'pslot ptach'; g.dataset.tach = 1; pl.appendChild(g); const tr = document.querySelector('.tach.right'); if (tr) { park(tr); g.appendChild(tr); } }
+      if (map.xbtn && XMOD[xKey]) { const xb = document.createElement('div'); xb.className = 'xstud'; xb.dataset.xbtn = 1; xb.setAttribute('data-tip', 'Look inside: explode the hardware (E)'); xb.onclick = (e) => { e.stopPropagation(); xExplode(); }; pl.appendChild(xb); }
       if (map.styleLamp) { const t = document.createElement('div'); t.className = 'ptog plamp'; t.dataset.lamp = 1; t.title = 'Globe style: glass sphere / holographic wireframe (Ctrl+Alt+Y)'; t.onclick = () => cycleGlobeStyle(); pl.appendChild(t); }
       if (plateFx.power && !window._platePowered) { window._platePowered = true; if (map.iso && vizFx.cine && !gfxLowNow()) setTimeout(() => cinematic(pl), 0); else powerUp(pl); }
       document.documentElement.classList.add('plate-on'); plateOn = true; setTimeout(setupHardware, 0); if (window.gl3d && window.gl3d.setGlobe) { window.gl3d.setGlobe(true); applyGlobeLook(); } layoutPlate(); syncPlateToggles();
@@ -2419,6 +2430,7 @@
       if (vuc && map.vu) { const v = map.vu, r = v.rect || [v.circle[0] - v.circle[2], v.circle[1] - v.circle[2], v.circle[0] + v.circle[2], v.circle[1] + v.circle[2]];
         vuc.style.left = (r[0] + r[2]) / 2 * k + 'px'; vuc.style.top = (r[1] + r[3]) / 2 * k + 'px'; vuc.style.width = (r[2] - r[0]) * k + 'px'; vuc.style.height = (r[3] - r[1]) * k + 'px';
         const dpr = Math.min(2, window.devicePixelRatio || 1); vuc.width = Math.round((r[2] - r[0]) * k * dpr); vuc.height = Math.round((r[3] - r[1]) * k * dpr); }
+      const xs = pl.querySelector('[data-xbtn]'); if (xs && map.xbtn) { xs.style.left = map.xbtn[0] * k + 'px'; xs.style.top = map.xbtn[1] * k + 'px'; xs.style.width = xs.style.height = Math.max(14, 30 * k) + 'px'; }
       const lamp = pl.querySelector('[data-lamp]'); if (lamp) { lamp.style.left = map.styleLamp[0] * k + 'px'; lamp.style.top = map.styleLamp[1] * k + 'px'; lamp.style.width = lamp.style.height = 40 * k + 'px'; }
       pl.querySelectorAll('.ptog:not([data-lamp])').forEach(t => { const [x, y, , , , w, h] = map.toggles[+t.dataset.t]; t.style.left = x * k + 'px'; t.style.top = y * k + 'px'; t.style.width = (w || 46) * k + 'px'; t.style.height = (h || 80) * k + 'px'; });
       window.dispatchEvent(new Event('resize')); if (xOn) xLayout(); layoutViz();
@@ -2613,7 +2625,7 @@
     }
     let repaintSeq = 0;
     async function repaintHardware() {
-      const map = PLATES[ISO_FACE[xKey]]; if (!map) return; map.srcOrig = map.srcOrig || map.src;
+      const map = PLATES[isoKeyFor(isoView)] || PLATES[ISO_FACE[xKey]]; if (!map) return; map.srcOrig = map.srcOrig || map.src;
       const plain = !paint.color && paint.finish === 'factory', seq = ++repaintSeq;
       map.src = plain ? map.srcOrig : await repaintImage(map.srcOrig, paint.color || '#ff6a1a', paint.finish);
       if (seq !== repaintSeq) return;
@@ -2726,6 +2738,49 @@
       const blob = new Blob(chunks, { type: 'video/webm' }), fr = new FileReader();
       fr.onload = () => { emit('saveClip', { webm: fr.result }); window._lastClip = fr.result; flashHint('🎬 Clip saved to Documents / Billet Audio / Snapshots'); }; fr.readAsDataURL(blob);
     }
+
+    // ===================== Viewing angle: drag the unit sideways to swing it round =====================
+    // Each angle is its own render. The other side is the same render mirrored (there's no text on it), so every knob still lines up.
+    let isoView = 'left';
+    const ISO_VIEWS = ['left', 'right'];          // 'front' joins when its render exists (see docs/GEMINI_BUNKER_PACK.md, part 2)
+    function isoKeyFor(view) { const base = ISO_FACE[xKey]; if (!base) return null; return view === 'right' ? base + '_r' : view === 'front' && PLATES[base + '_f'] ? base + '_f' : base; }
+    function mirrorPlate(base) {
+      const m = PLATES[base], W = m.w, mx = (p) => [W - p[0], ...p.slice(1)];
+      const r = JSON.parse(JSON.stringify(m)); r.mirrored = true; r.srcOrig = null;
+      r.knobs = m.knobs.map(mx); r.window = mx(m.window); r.vu = { ...m.vu, circle: mx(m.vu.circle) };
+      r.strip = [W - m.strip[2], m.strip[1], W - m.strip[0], m.strip[3]]; r.stripRot = -(m.stripRot || 0);
+      r.toggles = m.toggles.map(mx); if (m.xbtn) r.xbtn = mx(m.xbtn); r.engrave = m.engrave ? [W - m.engrave[0], m.engrave[1], -m.engrave[2], m.engrave[3]] : [W - 780, 524, 11, 150];
+      if (m.heat) r.heat = mx(m.heat);
+      return new Promise(res => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const x = c.getContext('2d');
+        x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(img, 0, 0); r.src = c.toDataURL('image/webp', 0.94); PLATES[base + '_r'] = r; res(r); }; img.src = m.srcOrig || m.src; });
+    }
+    async function setIsoView(view, silent) {
+      if (!hasHardware() || !ISO_VIEWS.includes(view)) return;
+      const base = ISO_FACE[xKey]; if (view === 'right' && !PLATES[base + '_r']) await mirrorPlate(base);
+      const pl = document.getElementById('plate'), dir = (ISO_VIEWS.indexOf(view) > ISO_VIEWS.indexOf(isoView)) ? 1 : -1;
+      if (view === isoView) return;
+      const swing = pl && plateOn && !silent && !gfxLowNow();
+      if (swing) { pl.style.transition = 'transform 0.28s ease-in, opacity 0.28s'; pl.style.transform = `perspective(1600px) rotateY(${-dir * 38}deg) scale(0.94)`; pl.style.opacity = '0.2'; await new Promise(r => setTimeout(r, 280)); }
+      isoView = view; if (!silent) emit('setUiProp', { key: 'isoView', value: view });
+      const was = xExploded; if (was) xExplode(false, true);
+      await repaintHardware(); refreshPlate();
+      const p2 = document.getElementById('plate');
+      if (swing && p2) { p2.style.transition = 'none'; p2.style.transform = `perspective(1600px) rotateY(${dir * 38}deg) scale(0.94)`; p2.style.opacity = '0.2'; void p2.offsetWidth;
+        p2.style.transition = 'transform 0.45s cubic-bezier(.2,.8,.2,1), opacity 0.35s'; p2.style.transform = ''; p2.style.opacity = '';
+        setTimeout(() => { p2.style.transition = ''; }, 500); }
+      const vs = document.getElementById('viewSel'); if (vs) vs.value = isoView;
+    }
+    // drag on the body (not on a control) to swing it; the unit follows the hand a little while dragging
+    (function () {
+      let d = null;
+      document.addEventListener('pointerdown', e => { const pl = document.getElementById('plate');
+        if (!plateOn || !pl || !(plateFor() || {}).iso || xExploded || e.target !== pl || e.button !== 0) return; d = { x: e.clientX, pl }; pl.setPointerCapture?.(e.pointerId); });
+      document.addEventListener('pointermove', e => { if (!d) return; const dx = e.clientX - d.x; d.dx = dx;
+        d.pl.style.transition = 'none'; d.pl.style.transform = `perspective(1600px) rotateY(${Math.max(-22, Math.min(22, dx * 0.08))}deg)`; d.pl.style.cursor = 'grabbing'; });
+      document.addEventListener('pointerup', () => { if (!d) return; const { pl, dx = 0 } = d; d = null; pl.style.cursor = '';
+        const i = ISO_VIEWS.indexOf(isoView), next = dx < -70 ? ISO_VIEWS[i + 1] : dx > 70 ? ISO_VIEWS[i - 1] : null;
+        if (next) setIsoView(next); else { pl.style.transition = 'transform 0.35s cubic-bezier(.2,.8,.2,1)'; pl.style.transform = ''; setTimeout(() => { pl.style.transition = ''; }, 400); } });
+    })();
 
     // ===================== Graphics quality =====================
     // High: everything. Auto: 3D drops bloom/resolution when the GPU can't keep up. Low: 30 fps, no bloom, no glow/parallax/blur effects.
@@ -3267,6 +3322,7 @@
       if (!mod && !e.altKey && e.key === '/' && !e.target.closest('input,select,textarea')) { e.preventDefault(); openPalette(); return; }
       if (mod && e.altKey && k === 'z') { e.preventDefault(); openHistory(); return; }
       if (!mod && !e.altKey && k === 'e' && !typing) { e.preventDefault(); xExplode(); return; }
+      if (mod && e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && hasHardware() && isoFace) { e.preventDefault(); const i = ISO_VIEWS.indexOf(isoView), n = ISO_VIEWS[i + (e.key === 'ArrowLeft' ? 1 : -1)]; if (n) setIsoView(n); return; }
       if (mod && e.altKey && k === 'n') { e.preventDefault(); setFx('night', !plateFx.night); flashHint(plateFx.night ? 'Night mode' : 'Day mode'); return; }
       if (mod && e.altKey && k === 'j') { e.preventDefault(); snapshotCard(); return; }
       if (mod && e.altKey && k === 'e' && plateOn) { e.preventDefault(); toggleGlobePin(); return; }
@@ -3844,6 +3900,7 @@
         if (m.ui && m.ui.console3d !== undefined) toggleConsole3d(m.ui.console3d === '1', true);
         if (m.ui && m.ui.face) isoFace = m.ui.face !== 'skin';
         if (m.ui && m.ui.env) setEnv(m.ui.env, true);
+        if (m.ui && m.ui.isoView && m.ui.isoView !== isoView) setIsoView(m.ui.isoView, true);
         if (m.ui && m.ui.engrave !== undefined) setEngrave(m.ui.engrave, true);
         if (m.ui && m.ui.vizFx) { try { const f = JSON.parse(m.ui.vizFx); Object.keys(vizFx).forEach(k => { if (typeof f[k] === 'boolean') setViz(k, f[k], true); }); } catch (e) {} }
         if (hasHardware()) { document.getElementById('hwOpt').hidden = false; if (isoFace) { const sel = document.getElementById('skinSelect'); if (sel) sel.value = '__hw'; } }
