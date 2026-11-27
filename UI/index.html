@@ -649,7 +649,7 @@
     #xworld.exploded .xchassis { transform: translateZ(-400px); }
     #xworld.exploded .xboard { transform: translateZ(-265px); }
     #xworld.exploded .xcard { opacity: 1; transform: translateZ(-120px) scale(1.15); }
-    #xworld.exploded .xlid { opacity: 0.5; transform: translateZ(35px); }
+    #xworld.exploded .xlid { opacity: 1; transform: translateZ(35px); }
     #xworld.exploded #plate.inworld { transform: translateZ(210px) !important; }
     #xworld .xcard.byp { filter: grayscale(1) brightness(0.45); }
     #xworld .xcard.solo { outline: 3px solid var(--hue); outline-offset: 4px; border-radius: 6px; }
@@ -1432,6 +1432,7 @@
       <div id="monWarn" style="display:none;font-size:11px;color:#EF4444;border:1px solid #EF4444;border-radius:4px;padding:4px 6px;">MONITORING MODE ON - turn off A/B, Δ, Streaming Preview and Listening Rooms before you bounce.</div>
 
       <label style="font-size:11px;"><input type="checkbox" data-sync="safe_bounce" checked onchange="bind('safe_bounce', this.checked ? 1 : 0, '', 1)"> SAFE BOUNCE - automatically bypass A/B, Δ, Streaming Preview, Listening Rooms, Room Correction and Stem SOLO during offline bounces</label>
+      <label style="font-size:11px;" data-tip="The universal -0.5 dBFS true-peak ceiling on this plugin's output. Off = nothing stops overs (your DAW or a mastering limiter must). Also: double-click the ceiling card in the exploded view (E), or the guard badge."><input type="checkbox" id="guardChk" checked onchange="if (this.checked !== guardOn) toggleCeilingGuard()"> SAFETY CEILING (-0.5 dBFS) - turn off only if a limiter later in the chain handles your peaks</label>
       <div style="font-size:11px;color:var(--accent2);margin-top:4px;">GAIN STAGING</div>
       <div style="display:flex;gap:6px;align-items:center;">
         <button onclick="window.__JUCE__ && window.__JUCE__.backend.emitEvent('autoStage', {})" data-tip="Listens for 3 s, then sets Input Trim so the module is driven at about -18 dBFS (the analog sweet spot) and Output Trim to keep your level">🎚 AUTO GAIN STAGE</button>
@@ -2327,7 +2328,7 @@
           { img: 'bunker_card_sub',     name: 'SUB-HARMONIC SYNTH', act: 1, solo: 2, bit: 1, hue: '#ff8a1c', read: v => v > 1e-4 ? 'sub ' + (20 * Math.log10(v)).toFixed(1) + ' dB' : 'idle' },
           { img: 'bunker_card_shelf',   name: 'DYNAMIC LOW SHELF',  act: 2, solo: 3, bit: 2, hue: '#e879f9', read: v => v > 0.05 ? '−' + v.toFixed(1) + ' dB @ 120 Hz' : 'idle' },
           { img: 'bunker_card_ms',      name: 'SPLIT-CORE M/S',     act: 3, solo: 4, bit: 3, hue: '#67e8f9', read: v => 'side ' + Math.round(v * 100) + '%' },
-          { img: 'bunker_card_ceiling', name: '−0.5 dB SAFETY CEILING', act: 4, solo: null, bit: null, hue: '#ef4444', read: v => v > 0.05 ? 'catching −' + v.toFixed(1) + ' dB' : 'standing by' } ] } };
+          { img: 'bunker_card_ceiling', name: '−0.5 dB SAFETY CEILING', act: 4, solo: null, bit: null, guard: true, hue: '#ef4444', read: v => !guardOn ? 'OFF · double-click to turn on' : v > 0.05 ? 'catching −' + v.toFixed(1) + ' dB' : 'standing by' } ] } };
     const xKey = (new URLSearchParams(location.search).get('module') || '').toLowerCase().replace(/^the\s+/, '').replace(/\s+/g, '');
     let xOn = false, xExploded = false, xSolo = -1, xBypass = 0;
     const xMap = () => XMOD[xKey];
@@ -2368,7 +2369,7 @@
       const w = document.getElementById('xworld'); if (!w) return;
       w.classList.toggle('exploded', xExploded);
       w.querySelectorAll('.xcard').forEach((d, i) => { const c = xMap().cards[i];
-        d.classList.toggle('solo', xSolo === c.solo && c.solo !== null); d.classList.toggle('byp', c.bit !== null && !!(xBypass >> c.bit & 1)); });
+        d.classList.toggle('solo', xSolo === c.solo && c.solo !== null); d.classList.toggle('byp', c.guard ? !guardOn : (c.bit !== null && !!(xBypass >> c.bit & 1))); });
       document.getElementById('xlabels').style.display = document.getElementById('xlines').style.display = xExploded ? '' : 'none';
     }
     function xExplode(on, silent) {
@@ -2380,9 +2381,11 @@
       if (xExploded && globeBig) setGlobeBig(false);
       xApply(); if (!silent) { fxClunk(); flashHint(xExploded ? 'Exploded view: click a card to solo it, double-click to bypass · E or Esc to close' : 'Assembled'); }
     }
-    function xToggleSolo(i) { const c = xMap().cards[i]; if (c.solo === null) { flashHint(c.name + ': safety stage, always on'); return; }
+    function xToggleSolo(i) { const c = xMap().cards[i]; if (c.solo === null) { flashHint(c.name + ': double-click to turn it ' + (guardOn ? 'off' : 'on')); return; }
       xSolo = xSolo === c.solo ? -1 : c.solo; emit('stage', { solo: xSolo }); fxTick(); xApply(); flashHint(xSolo === -1 ? 'Solo off' : 'SOLO: ' + c.name + ' (monitoring only)'); }
-    function xToggleBypass(i) { const c = xMap().cards[i]; if (c.bit === null || c.bit === 0) { flashHint(c.name + (c.bit === 0 ? ': the input can\'t be bypassed - click to hear it' : ': safety stage, always on')); return; }
+    function xToggleBypass(i) { const c = xMap().cards[i];
+      if (c.guard) { toggleCeilingGuard(); fxClunk(); flashHint(guardOn ? 'Safety ceiling ON (-0.5 dBFS)' : 'Safety ceiling OFF - nothing stops overs now'); return; }
+      if (c.bit === null || c.bit === 0) { flashHint(c.name + (c.bit === 0 ? ': the input can\'t be bypassed - click to hear it' : ': safety stage, always on')); return; }
       xBypass ^= (1 << c.bit); emit('stage', { bypass: xBypass }); fxClunk(); xApply(); flashHint(c.name + (xBypass >> c.bit & 1 ? ' BYPASSED' : ' back in')); }
     // live glow + labels (labels are drawn flat on top, with leader lines, like the schematics)
     function xFrame() {
@@ -2406,7 +2409,7 @@
       items.forEach(([c, t]) => { const el = w.querySelector('.' + c); if (el) put(el, t, '', true); });
       const pl = document.getElementById('plate'); if (pl) put(pl, 'FACEPLATE · LIVE CONTROLS', '', true);
       w.querySelectorAll('.xcard').forEach((d, i) => { const c = m.cards[i], v = +st[c.act] || 0;
-        const state = d.classList.contains('solo') ? 'SOLO · ' : d.classList.contains('byp') ? 'BYPASSED · ' : '';
+        const state = d.classList.contains('solo') ? 'SOLO · ' : d.classList.contains('byp') && !c.guard ? 'BYPASSED · ' : '';
         put(d, c.name, state + c.read(v), i >= 3, d.classList.contains('solo') ? 'solo' : d.classList.contains('byp') ? 'byp' : ''); });
       lab.innerHTML = html; svg.innerHTML = lines;
     }
@@ -2914,6 +2917,8 @@
       b.style.borderColor = guardOn ? 'var(--gold)' : '#EF4444';
       b.style.color = guardOn ? 'var(--gold)' : '#EF4444';
       bind('stage_ceiling_guard', guardOn ? 1 : 0, '', 1);
+      const ck = document.getElementById('guardChk'); if (ck) ck.checked = guardOn;
+      if (typeof xApply === 'function' && xOn) xApply();
     }
     let calOn = false;
     function toggleCalTone() {
