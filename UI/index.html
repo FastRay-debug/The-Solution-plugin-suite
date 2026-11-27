@@ -634,6 +634,12 @@
     #plate .meter-strip-hdr, #plate .meter-strip-hdr span { font-family: var(--plate-font) !important; font-weight: 600; letter-spacing: 0.14em; color: #d9d2c2 !important; font-size: max(7px, calc(var(--s) * 12px)); text-shadow: 0 -1px 0 rgba(0,0,0,0.85); }
     #plate .ptog { position: absolute; transform: translate(-50%, -50%); cursor: pointer; border-radius: 6px; }
     #plate .plamp { border-radius: 50%; }
+    html.gfx-low #plate .pglow { display: none; }
+    html.gfx-low #plate, html.gfx-low #plate .pslot, html.gfx-low #plate .pslot[data-win] { transition: none; }
+    html.gfx-low #plate { transform: none !important; }
+    html.gfx-low #plate .pslot { transform: translate(-50%, -50%) !important; }
+    html.gfx-low #plate .knob-svg, html.gfx-low #plate .pslot .knob-wrap, html.gfx-low .knob-wrap { filter: none !important; }
+    html.gfx-low *, html.gfx-low *::before, html.gfx-low *::after { backdrop-filter: none !important; animation-duration: 0.001s !important; }
     /* ---- faceplate FX ---- */
     #plate .pbg, #plate .pglow { position: absolute; inset: 0; background-size: 100% 100%; border-radius: inherit; pointer-events: none; }
     #plate .pglow { mix-blend-mode: screen; filter: brightness(0.8) contrast(4.5) saturate(1.7) blur(1.2px); opacity: var(--glow, 0); }
@@ -704,6 +710,7 @@
 </head>
 <body>
   <div id="fxPop">
+    <label>Graphics <select id="gfxSel" onchange="setGfx(this.value)" style="margin-left:auto;font-size:10px;"><option value="auto">Auto (drops when slow)</option><option value="high">High</option><option value="low">Low (light CPU/GPU)</option></select></label>
     <label><input type="checkbox" data-fx="glow"> Audio glow (lamps, neon, river pulse)</label>
     <label><input type="checkbox" data-fx="power"> Power-up when it opens</label>
     <label><input type="checkbox" data-fx="vu"> Analog VU needles</label>
@@ -2278,6 +2285,17 @@
     setInterval(syncPlateToggles, 400);
     new MutationObserver(() => refreshPlate()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
+    // ===================== Graphics quality =====================
+    // High: everything. Auto: 3D drops bloom/resolution when the GPU can't keep up. Low: 30 fps, no bloom, no glow/parallax/blur effects.
+    // Classic OS (the OS button) is the lightest look of all and also runs Low.
+    let gfxMode = 'auto';
+    function gfxLowNow() { return gfxMode === 'low' || document.body.classList.contains('classic-os') || (gfxMode === 'auto' && window.gl3d && window.gl3d.lowQuality); }
+    function setGfx(m, silent) {
+      gfxMode = ['auto', 'high', 'low'].includes(m) ? m : 'auto'; const sel = document.getElementById('gfxSel'); if (sel) sel.value = gfxMode;
+      applyGfx(); if (!silent) { emit('setUiProp', { key: 'gfx', value: gfxMode }); flashHint('Graphics: ' + { auto: 'Auto', high: 'High', low: 'Low' }[gfxMode]); }
+    }
+    function applyGfx() { const low = gfxMode === 'low' || document.body.classList.contains('classic-os');
+      document.documentElement.classList.toggle('gfx-low', low); if (window.gl3d) window.gl3d.quality = low ? 'low' : gfxMode; }
     // ===================== Faceplate FX =====================
     const plateFx = { glow: true, power: true, vu: true, parallax: true, night: false, ticks: false };
     function saveFx() { emit('setUiProp', { key: 'plateFx', value: JSON.stringify(plateFx) }); }
@@ -2292,7 +2310,7 @@
     document.querySelectorAll('#fxPop [data-fx]').forEach(cb => { cb.checked = plateFx[cb.dataset.fx]; cb.onchange = () => setFx(cb.dataset.fx, cb.checked); });
     function openFxPop(btn) { const p = document.getElementById('fxPop'), r = btn.getBoundingClientRect(); p.classList.add('open');
       p.style.left = Math.max(6, Math.min(innerWidth - p.offsetWidth - 6, r.left - 60)) + 'px'; p.style.top = Math.max(6, r.top - p.offsetHeight - 6) + 'px';
-      document.getElementById('sceneSel').value = globeStyle; }
+      document.getElementById('sceneSel').value = globeStyle; document.getElementById('gfxSel').value = gfxMode; }
     function closeFxPop() { document.getElementById('fxPop').classList.remove('open'); }
     document.addEventListener('mousedown', e => { if (!e.target.closest('#fxPop,#fxBtn')) closeFxPop(); });
 
@@ -2324,7 +2342,7 @@
 
     // floating parallax: the plate tilts a touch toward the mouse, the knobs and globe float above it
     document.addEventListener('mousemove', e => {
-      if (!plateOn || !plateFx.parallax || globeBig) return; const pl = document.getElementById('plate'); if (!pl) return;
+      if (!plateOn || !plateFx.parallax || globeBig || gfxLowNow()) return; const pl = document.getElementById('plate'); if (!pl) return;
       const r = pl.getBoundingClientRect(), nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1)), ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
       pl.style.setProperty('--px', nx.toFixed(3)); pl.style.setProperty('--py', ny.toFixed(3));
     });
@@ -2360,7 +2378,7 @@
       const lv = window._lvl || { l: -60, r: -60, peak: -60 }, map = plateFor() || {};
       const target = Math.max(0, Math.min(1, (Math.max(lv.l, lv.r) + 42) / 36));
       glowLvl += (target - glowLvl) * (target > glowLvl ? 0.35 : 0.06);
-      let g = plateFx.glow ? glowLvl * 0.6 : 0;
+      let g = plateFx.glow && !gfxLowNow() ? glowLvl * 0.6 : 0;
       if (map.flicker && plateFx.glow && lv.peak > -4 && Math.random() < 0.35) g = Math.random() < 0.5 ? g * 0.15 : Math.min(1, g + 0.4);   // Evil Twin neon stutters on peaks
       pl.style.setProperty('--glow', g.toFixed(3));
       const vuc = pl.querySelector('[data-vu]');
@@ -3157,6 +3175,7 @@
           if (m.ui.modFocus !== undefined) setModFocus(m.ui.modFocus !== '0', true); if (typeof renderMacros === 'function' && diagOpen) renderMacros(); }
         if (m.ui && (m.ui.paintColor !== undefined || m.ui.paintFinish)) { paint.color = m.ui.paintColor || ''; paint.finish = m.ui.paintFinish || 'factory'; setPaint(null, null, true); }
         if (m.ui && m.ui.plateFit !== undefined && (m.ui.plateFit === '1') !== plateFit) togglePlateFit(m.ui.plateFit === '1', true);
+        if (m.ui && m.ui.gfx && m.ui.gfx !== gfxMode) setGfx(m.ui.gfx, true);
         if (m.ui && m.ui.globeStyle && m.ui.globeStyle !== globeStyle) setGlobeScene(m.ui.globeStyle, true);
         if (m.ui && m.ui.plateFx) { try { const f = JSON.parse(m.ui.plateFx); Object.keys(plateFx).forEach(k => { if (typeof f[k] === 'boolean' && f[k] !== plateFx[k]) setFx(k, f[k], true); }); } catch (e) {} }
         if (m.ui && m.ui.console3d !== undefined) toggleConsole3d(m.ui.console3d === '1', true);
@@ -3732,7 +3751,7 @@
         pctx.clearRect(0, 0, pcvs.width, pcvs.height);
         drawOscilloscope(pctx, pcvs.width, pcvs.height, getComputedStyle(document.documentElement).getPropertyValue('--accent2').trim() || '#38BDF8', 'rgba(245,158,11,0.8)');
       }
-      requestAnimationFrame(draw);
+      if (gfxLowNow()) setTimeout(() => requestAnimationFrame(draw), 24); else requestAnimationFrame(draw);   // Low graphics: ~30 fps
     }
 
     // ---------- interaction ----------
