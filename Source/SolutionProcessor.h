@@ -475,6 +475,15 @@ private:
         if (offloadFellBack.exchange (false)) { disconnectOffload(); offloadNotice = "The DSP node fell behind - processing locally again"; }
     }
 public:
+    // Several controls at once as ONE named undo step (Basic view quick moves, A/B recall, morph, paste, actions).
+    // Values arrive in real units (Hz, dB, %...) and are converted to the 0..1 the history works in.
+    int applyLabelledValues (const std::map<juce::String, float>& realValues, const juce::String& label)
+    {
+        std::map<juce::String, float> norm;
+        for (auto& [id, v] : realValues)
+            if (auto* q = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (id))) norm[id] = q->convertTo0to1 (q->getNormalisableRange().snapToLegalValue (v));
+        return applyHistoryValues (norm, label);
+    }
     std::array<std::atomic<float>, SolutionDSP::Unmask::numBands> unmaskDipDb {};
 private:
     SolutionDSP::Smoother smoother;

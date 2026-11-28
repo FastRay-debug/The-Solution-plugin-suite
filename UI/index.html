@@ -132,7 +132,34 @@
     #bxTabs { display: flex; gap: 2px; border-bottom: 1px solid #2a3240; flex-wrap: wrap; } #bxTabs button { font-size: 12px; border-radius: 6px 6px 0 0; border-bottom: none; }
     #bxTabs button.active { background: #1a2230; color: #f5d08a; }
     #vanList { flex: 1 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); column-gap: 24px; align-content: start; }
-    .van-row > span:last-child { white-space: nowrap; }
+    #bxTools, #bxMoves, #bxAB { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font: 12px system-ui, sans-serif; color: #cbd5e1; }
+    .bx-cap { font: 600 10px system-ui; letter-spacing: .12em; color: #94a3b8; margin-right: 2px; }
+    .bx-seg { display: inline-flex; border: 1px solid #2a3240; border-radius: 6px; overflow: hidden; } .bx-seg button { border: none; border-radius: 0; font-size: 11px; }
+    .bx-seg button.on { background: var(--accent); color: #111; }
+    #bxMoves button, #bxAB button { font-size: 11px; } #bxAB input[type=range] { width: 160px; } #bxAB b { font: 12px ui-monospace, monospace; color: var(--accent); min-width: 34px; }
+    #bxFavs:empty { display: none; } #bxFavs { border: 1px dashed #3a3220; border-radius: 6px; padding: 6px; }
+    .bx-kgrid { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; padding: 4px 0 8px; }
+    .bxk { position: relative; outline: none; } .bxk:focus-visible, .van-row:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+    .bxk-top { display: flex; align-items: center; gap: 3px; max-width: 100%; } .bxk.sm svg { width: 46px; height: 46px; }
+    .bx-star { font-style: normal; color: #3a4350; cursor: pointer; font-size: 11px; } .bx-star.on { color: #facc15; } .bx-star:hover { color: #fde68a; }
+    .bxk .bx-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .bx-desc { display: block; font-size: 10px; color: #8b95a7; line-height: 1.25; text-align: center; max-width: 100%; }
+    .van-row .bx-desc { text-align: left; } #vanillaView.no-explain .bx-desc { display: none; }
+    .bx-act { display: inline-flex; align-items: center; gap: 4px; font-style: normal; color: #fbbf24; }
+    .bx-act i { display: inline-block; height: 4px; width: 0; max-width: 40px; min-width: 2px; background: #fbbf24; border-radius: 2px; }
+    .bx-badge { font: 700 9px system-ui; letter-spacing: .08em; } .bx-badge.auto { color: #22d3ee; animation: bxPulse 0.8s infinite; } .bx-badge.mod { color: #e879f9; }
+    .bxk .bx-badge { position: absolute; top: 3px; right: 5px; }
+    @keyframes bxPulse { 50% { opacity: 0.35; } }
+    .van-row { grid-template-columns: minmax(140px, 1.2fr) 1.3fr auto auto 16px !important; }
+    .bx-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; } .bx-name .bx-desc { flex-basis: 100%; }
+    .bx-reset { font-style: normal; cursor: pointer; color: #3a4350; visibility: hidden; } .van-row.changed .bx-reset { visibility: visible; color: #94a3b8; } .bx-reset:hover { color: var(--accent) !important; }
+    .van-row.changed .bx-name, .bxk.changed b { color: #fde68a; }
+    .bx-sw { position: relative; display: inline-block; width: 34px; height: 18px; } .bx-sw input { opacity: 0; width: 0; height: 0; }
+    .bx-sw span { position: absolute; inset: 0; background: #262e3b; border-radius: 9px; cursor: pointer; transition: background .15s; }
+    .bx-sw span::after { content: ''; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #cbd5e1; transition: transform .15s; }
+    .bx-sw input:checked + span { background: var(--accent); } .bx-sw input:checked + span::after { transform: translateX(16px); }
+    .van-sec button { margin-left: 8px; font-size: 10px; }
+    .bx-numw { white-space: nowrap; }
     #vanillaView input[type=range], #vanillaView input[type=checkbox] { accent-color: var(--accent); }
     .van-num { width: 76px; background: #0b0d10; border: 1px solid #262e3b; border-radius: 4px; color: #d1d5db; font: 12px ui-monospace, monospace; text-align: right; padding: 1px 4px; }
     .van-sec { grid-column: 1 / -1; font: 600 11px system-ui; letter-spacing: .12em; color: #f5d08a; padding: 8px 0 2px; position: sticky; top: 0; background: #0b0d10; }
@@ -1451,8 +1478,12 @@
       <input id="vanSearch" placeholder="Find any control…" oninput="renderVanilla()">
       <span class="dg-hint bx-hint">No graphics · double-click = default · type exact numbers · Ctrl+Alt+0</span><span style="flex:1"></span>
       <button onclick="setLookMode('custom')">⬢ BACK TO HARDWARE</button></div>
+    <div id="bxTools"></div>
     <div id="bxHero"></div>
     <div id="bxSwitches"></div>
+    <div id="bxMoves"></div>
+    <div id="bxAB"></div>
+    <div id="bxFavs"></div>
     <div id="bxTabs"></div>
     <div id="vanList"></div>
   </div>
@@ -3878,7 +3909,7 @@
       if (el) el.textContent = (num * mult).toFixed(mult === 100 ? 0 : 1) + unit;
     }
     function bind(id, val, unit, mult = 1) {
-      const num = parseFloat(val);
+      const num = parseFloat(val); if (window._bxUserT) window._bxUserT[id] = Date.now();
       state[id] = num;
       if (typeof learnTouch === 'function') learnTouch(id, num);
       showValue(id, num, unit, mult);
@@ -3890,6 +3921,7 @@
     function syncFromPlugin(values) {
       for (const [id, v] of Object.entries(values)) {
         if (id === activeDragParam) continue;
+        if (typeof bxNoteHostChange === 'function') bxNoteHostChange(id, state[id], v);
         state[id] = v;
         const k = knobRegistry[id];
         if (k) { k.set(v); showValue(id, v, k.unit, k.mult); }
@@ -3954,6 +3986,11 @@
         if (m.ui && m.ui.hintsOff) m.ui.hintsOff.split(',').filter(Boolean).forEach(h => hintsOff.add(h));
         if (m.ui && m.ui.infoStrip !== undefined) document.body.classList.toggle('no-info', m.ui.infoStrip === '0');
         if (m.ui && m.ui.ribbonLabels !== undefined) { const on = m.ui.ribbonLabels !== '0'; document.body.classList.toggle('no-labels', !on); const c = document.getElementById('labelsChk'); if (c) c.checked = on; }
+        if (m.ui && m.ui.basicStyle) bxStyle = m.ui.basicStyle;
+        if (m.ui && m.ui.basicExplain !== undefined) bxExplain = m.ui.basicExplain !== '0';
+        if (m.ui && m.ui.basicSmart !== undefined) bxSmart = m.ui.basicSmart !== '0';
+        if (m.ui && m.ui.basicFavs !== undefined) { bxFavs.clear(); m.ui.basicFavs.split(',').filter(Boolean).forEach(x => bxFavs.add(x)); }
+        ['A', 'B'].forEach(k => { if (m.ui && m.ui['basicSnap' + k]) { try { bxSnaps[k] = JSON.parse(m.ui['basicSnap' + k]); } catch (e) {} } });
         if (m.ui && m.ui.gfx && m.ui.gfx !== gfxMode) setGfx(m.ui.gfx, true);
         if (m.ui && m.ui.globeStyle && m.ui.globeStyle !== globeStyle) setGlobeScene(m.ui.globeStyle, true);
         if (m.ui && m.ui.plateFx) { try { const f = JSON.parse(m.ui.plateFx); Object.keys(plateFx).forEach(k => { if (typeof f[k] === 'boolean' && f[k] !== plateFx[k]) setFx(k, f[k], true); }); } catch (e) {} }
@@ -5699,91 +5736,234 @@
       if ((mode === 'classic') !== classic) toggleClassicOS();
       document.body.classList.toggle('vanilla-view', mode === 'vanilla'); window._basicOn = mode === 'vanilla';
       document.getElementById('vanillaView').style.display = mode === 'vanilla' ? 'flex' : 'none';
-      if (mode === 'vanilla') { renderVanilla(); clearInterval(vanillaTimer); vanillaTimer = setInterval(refreshVanilla, 250); } else clearInterval(vanillaTimer);
+      if (mode === 'vanilla') { emit('matrix', { cmd: 'get' }); renderVanilla(); clearInterval(vanillaTimer); vanillaTimer = setInterval(refreshVanilla, 250); } else clearInterval(vanillaTimer);
       if (!quiet) { emit('setUiProp', { key: 'lookMode', value: mode }); flashHint({ custom: '🎨 Custom look', classic: '⬛ Classic OS: no gradients or animation', vanilla: '▤ Basic view: no graphics, every control (Ctrl+Alt+0 · O to switch)' }[mode]); }
     }
     function cycleLookMode() { setLookMode({ custom: 'classic', classic: 'vanilla', vanilla: 'custom' }[lookMode]); }
     const vanFmt = (p, v) => p.bool ? (v > 0.5 ? 'On' : 'Off') : p.choices ? (p.choices[Math.round(v)] || '') : (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)) + (p.label ? ' ' + p.label : '');
-    // ---- Basic view: 9 main knobs on top (same order as the hardware), quick switches, tabs of sliders with typed numbers ----
-    let bxTab = 'module';
-    const BX_TABS = [['module', 'This module'], ['space', 'Space'], ['output', 'Output & safety'], ['pro', 'Pro'], ['all', 'All']];
-    function bxHero() {
+    // ===================== BASIC VIEW (2D, no graphics): knobs + sliders, smart helpers =====================
+    let bxTab = 'module', bxStyle = 'auto', bxExplain = true, bxSmart = true;
+    const bxFavs = new Set(), bxSnaps = { A: null, B: null }, bxUserT = {}, bxMoving = {};
+    window._bxUserT = bxUserT;
+    const BX_TABS = [['changed', 'Changed'], ['module', 'This module'], ['space', 'Space'], ['output', 'Output & safety'], ['pro', 'Pro'], ['all', 'All']];
+    function bxHeroList() {
       return [...document.querySelectorAll('.knob-wrap[data-param]')].slice(0, 9).map(el => ({ id: el.dataset.param, min: +el.dataset.min, max: +el.dataset.max,
         unit: el.dataset.unit || '', mult: +(el.dataset.mult || 1), def: +(el.dataset.val || 0),
-        name: ((el.closest('.knob-cell') || {}).querySelector ? (el.closest('.knob-cell').querySelector('.knob-lbl') || {}).textContent || el.dataset.param : el.dataset.param).trim() }));
+        name: (((el.closest('.knob-cell') || {}).querySelector && el.closest('.knob-cell').querySelector('.knob-lbl')) || { textContent: el.dataset.param }).textContent.trim() }));
     }
-    function bxGroup(p, heroIds) {
-      const id = p.id;
+    function bxInfo(id) {                                         // one description per control, from the face knob or the plugin's list
+      const h = bxHeroList().find(x => x.id === id); if (h) return Object.assign({ kindHint: 'knob' }, h);
+      const p = paramInfo.find(x => x.id === id); if (!p) return null;
+      return { id, name: p.name, min: p.min, max: p.max, def: p.def, unit: p.label ? ' ' + p.label : '', mult: 1, bool: p.bool, choices: p.choices, step: p.step, label: p.label };
+    }
+    function bxAll() {
+      const hero = bxHeroList(), ids = new Set(hero.map(h => h.id)), out = hero.map(h => bxInfo(h.id));
+      paramInfo.forEach(p => { if (!ids.has(p.id)) out.push(bxInfo(p.id)); });
+      return out.filter(Boolean);
+    }
+    function bxGroup(h, heroIds) {
+      const id = h.id;
       if (heroIds.has(id) || (xKey && id.startsWith(xKey + '_'))) return 'module';
       if (/(trim_|ceiling|guard|safe_bounce|limiter|lookahead|dc_|mono_lows|phase_guard|stream_preview|out_)/.test(id)) return 'output';
       if (/^(stage_|motion|binaural|listen|room|head|spatial|dist|land_|void_)/.test(id)) return 'space';
       if (/(ab_bypass|delta|smooth|phone_bass|dqs|auto_safe|char_|stem_|unmask|dialogue|link_|infra|transient|aether_|orbit_|anchor_|mosaic_|bunker_|bridge_|mod_)/.test(id)) return 'pro';
       return 'other';
     }
-    const bxFmt = (h, v) => (Math.abs(v * h.mult) >= 100 ? (v * h.mult).toFixed(0) : (v * h.mult).toFixed(1)) + h.unit;
-    function bxSetHero(h, v) { v = Math.max(h.min, Math.min(h.max, v)); if (knobRegistry[h.id]) knobRegistry[h.id].set(v); bind(h.id, v, h.unit, h.mult); bxPaintHero(); }
-    function bxPaintHero() {
-      document.querySelectorAll('#bxHero .bxk').forEach(k => { const h = k._h, v = state[h.id] ?? h.def, n = (v - h.min) / (h.max - h.min || 1);
-        k.querySelector('.bxarc').setAttribute('stroke-dasharray', (n * 127).toFixed(1) + ' 170'); k.querySelector('.bxptr').setAttribute('transform', 'rotate(' + (-135 + n * 270) + ' 32 32)');
-        const val = k.querySelector('.bxval'); if (document.activeElement !== val) val.value = bxFmt(h, v); });
+    function bxKind(h) {
+      if (h.bool) return 'switch'; if (h.choices) return 'choice';
+      if (bxStyle === 'knobs') return 'knob'; if (bxStyle === 'sliders') return 'slider';
+      const s = (h.id + ' ' + (h.label || '') + ' ' + (h.unit || '') + ' ' + h.name).toLowerCase();
+      if (/(\bdb\b| db|trim|gain|ceiling|thresh|width|w_low|w_mid|w_high|pan|azimuth|elevation|spread|level|volume)/.test(s)) return 'slider';
+      if (/(hz|\bms\b| ms|%|amount|drive|mix|depth|char|ratio|rate|feedback|_q\b|freq|x1|x2|sub|tamer|dyn|time|attack|release|size|decay|haas|matcher)/.test(s)) return 'knob';
+      return 'slider';
+    }
+    const bxVal = (h) => state[h.id] ?? h.def;
+    function bxFmt(h, v) { if (h.bool) return v > 0.5 ? 'On' : 'Off'; if (h.choices) return h.choices[Math.round(v)] || '';
+      const r = Math.abs(h.max - h.min) * h.mult, d = r <= 2.5 ? 2 : r <= 60 ? 1 : 0; return (v * h.mult).toFixed(d) + h.unit; }
+    const bxChanged = (h) => { const v = bxVal(h); return h.bool || h.choices ? Math.round(v) !== Math.round(h.def) : Math.abs(v - h.def) > Math.abs(h.max - h.min) * 0.005; };
+    function bxDesc(id) {
+      const el = document.querySelector(`[data-param="${id}"], [data-sync="${id}"]`), tipEl = el && el.closest('[data-tip]'), t = tipEl ? tipEl.getAttribute('data-tip') : '';
+      if (!t) return ''; let s = t.replace(/\s*\([^()]*\)\s*$/, '').split(/\.\s|;\s|\s[-–]\s/)[0]; return s.length > 96 ? s.slice(0, 94) + '…' : s;
+    }
+    // live: what each control is doing right now (where the engine reports it)
+    function bxActivity(id) {
+      const st = window._stages || [], t = window._tele || {};
+      if (id === 'stage_ceiling_guard') return !guardOn ? ['off', 0] : (+st[4] > 0.05 ? ['catching −' + (+st[4]).toFixed(1) + ' dB', Math.min(1, st[4] / 3)] : ['standing by', 0]);
+      if (id === 'bunker_sub' && +st[1] > 1e-4) return ['adding sub ' + (20 * Math.log10(st[1])).toFixed(0) + ' dB', Math.min(1, st[1] * 6)];
+      if (id === 'bunker_dyn' && +st[2] > 0.05) return ['cutting ' + (+st[2]).toFixed(1) + ' dB', Math.min(1, st[2] / 6)];
+      if (/^bunker_w_/.test(id) && st[3] !== undefined) return ['side ' + Math.round(st[3] * 100) + '%', Math.min(1, st[3] * 2)];
+      if (id === 'aether_dly_duck' && t.aetherDuck !== undefined) return ['ducking ' + (20 * Math.log10(Math.max(1e-3, t.aetherDuck))).toFixed(1) + ' dB', 1 - t.aetherDuck];
+      if (/^anchor_drive/.test(id) && t.anchorDist !== undefined) return ['distortion ' + (+t.anchorDist).toFixed(1) + '%', Math.min(1, t.anchorDist / 10)];
+      return null;
+    }
+    // where a value came from when nobody touched it: DAW automation/MIDI (AUTO) or The Matrix (MOD)
+    function bxModRouted(id) { const me = (window._rackState || {}).selfSlot; return (typeof mmRoutes !== 'undefined' ? mmRoutes : []).some(r => r.id === id && (me === undefined || r.slot === me)); }
+    function bxNoteHostChange(id, oldV, newV) { if (oldV === undefined) { const h = window._basicOn && bxInfo(id); oldV = h ? h.def : newV; } if (Math.abs(oldV - newV) < 1e-6) return; if (Date.now() - (bxUserT[id] || 0) < 800) return; bxMoving[id] = Date.now(); }
+    // setting values: one control (live) or a labelled batch (one undo step)
+    function bxSet(h, v, live) {
+      if (!h.bool && !h.choices) v = Math.max(Math.min(h.min, h.max), Math.min(Math.max(h.min, h.max), v));
+      bxUserT[h.id] = Date.now();
+      if (knobRegistry[h.id]) { knobRegistry[h.id].set(v); bind(h.id, v, h.unit, h.mult); } else { state[h.id] = v; emit('setParam', { id: h.id, value: v }); if (typeof syncFromPlugin === 'function') syncFromPlugin({ [h.id]: v }); }
+      if (!live) bxRefresh();
+    }
+    function bxApply(label, values) {
+      const now = Date.now(); Object.entries(values).forEach(([id, v]) => { bxUserT[id] = now; state[id] = v; if (knobRegistry[id]) knobRegistry[id].set(v); });
+      emit('applyValues', { label, values }); if (typeof syncFromPlugin === 'function') syncFromPlugin(values);
+      flashHint('↺ ' + label + ' (one undo step)'); bxRefresh(true);
+    }
+    // ---- quick moves ----
+    const has = (id) => !!(knobRegistry[id] || paramInfo.find(p => p.id === id) || state[id] !== undefined);
+    function bxMoves() {
+      const m = [], cur = (id, d) => state[id] ?? d;
+      if (has('stage_width')) { m.push(['Wider', () => ({ stage_width: Math.min(2, cur('stage_width', 1) + 0.2) })]); m.push(['Narrower', () => ({ stage_width: Math.max(0, cur('stage_width', 1) - 0.2) })]); }
+      m.push(['Safer for streaming', () => { const v = { stage_ceiling_guard: 1 }; if (has('trim_out_db')) v.trim_out_db = Math.max(-24, cur('trim_out_db', 0) - 1); if (has('mono_lows_hz')) v.mono_lows_hz = Math.max(cur('mono_lows_hz', 0), 120); return v; }]);
+      if (xKey === 'bunker') {
+        m.push(['Tighter low end', () => ({ bunker_dyn: Math.max(cur('bunker_dyn', 0), 60), bunker_w_low: Math.min(cur('bunker_w_low', 100), 60) })]);
+        m.push(['More sub', () => ({ bunker_sub: Math.min(100, cur('bunker_sub', 0) + 20) })]);
+        m.push(['Warmer', () => ({ bunker_sub: Math.min(100, cur('bunker_sub', 0) + 10), bunker_sub_hz: 90 })]);
+        m.push(['Cleaner lows', () => ({ bunker_dyn: Math.max(cur('bunker_dyn', 0), 40), bunker_w_low: 0 })]);
+      }
+      m.push(['Back to default', () => { const v = {}; bxAll().forEach(h => { if (bxChanged(h)) v[h.id] = h.def; }); return v; }]);
+      return m;
+    }
+    // ---- A/B snapshots + morph ----
+    function bxSnapshot() { const s = {}; bxAll().forEach(h => s[h.id] = bxVal(h)); return s; }
+    function bxSaveSnap(k) { bxSnaps[k] = bxSnapshot(); emit('setUiProp', { key: 'basicSnap' + k, value: JSON.stringify(bxSnaps[k]) }); flashHint('Saved ' + k); bxRenderAB(); }
+    function bxMorphValues(t) {
+      const A = bxSnaps.A, B = bxSnaps.B; if (!A || !B) return null; const v = {};
+      Object.keys(Object.assign({}, A, B)).forEach(id => { const h = bxInfo(id); const a = A[id] ?? B[id], b = B[id] ?? A[id]; if (!h) return;
+        v[id] = h.bool || h.choices ? (t < 0.5 ? a : b) : a + (b - a) * t; });
+      return v;
+    }
+    let bxMorphT = 0;
+    function bxMorph(pct, done) {
+      const v = bxMorphValues(pct / 100); if (!v) { flashHint('Save A and B first'); return; }
+      if (done) { bxApply('Morph A→B ' + Math.round(pct) + '%', v); return; }
+      const now = performance.now(); if (now - bxMorphT < 33) return; bxMorphT = now;
+      Object.entries(v).forEach(([id, x]) => { const h = bxInfo(id); if (h) bxSet(h, x, true); });
+    }
+    function bxRenderAB() {
+      const el = document.getElementById('bxAB'); if (!el) return;
+      el.innerHTML = `<span class="bx-cap">A/B</span><button onclick="bxSaveSnap('A')">Save A</button><button onclick="bxSaveSnap('B')">Save B</button>
+        <button ${bxSnaps.A ? '' : 'disabled'} onclick="bxApply('Recall A', bxSnaps.A)">A</button><button ${bxSnaps.B ? '' : 'disabled'} onclick="bxApply('Recall B', bxSnaps.B)">B</button>
+        <span class="bx-cap">MORPH</span><input type="range" id="bxMorph" min="0" max="100" value="0" ${bxSnaps.A && bxSnaps.B ? '' : 'disabled'} oninput="bxMorph(+this.value)" onchange="bxMorph(+this.value, true)"><b id="bxMorphV">A</b>`;
+      const r = document.getElementById('bxMorph'); if (r) r.addEventListener('input', () => { document.getElementById('bxMorphV').textContent = r.value <= 0 ? 'A' : r.value >= 100 ? 'B' : r.value + '%'; });
+    }
+    // ---- building blocks ----
+    function bxKnobHTML(h, small) {
+      return `<div class="bxk${small ? ' sm' : ''}" data-ctl="${h.id}" tabindex="0"><div class="bxk-top"><b title="${escapeHtml(h.name)}">${escapeHtml(h.name)}</b><i class="bx-star${bxFavs.has(h.id) ? ' on' : ''}" title="Pin to favourites (F)">★</i></div>
+        <svg viewBox="0 0 64 64" class="bxdial"><circle cx="32" cy="32" r="27" fill="none" stroke="#1f2630" stroke-width="5" stroke-dasharray="127 170" transform="rotate(135 32 32)"/>
+        <circle class="bxarc" cx="32" cy="32" r="27" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" transform="rotate(135 32 32)"/><circle cx="32" cy="32" r="19" fill="#1a1f27" stroke="#3a4350"/>
+        <line class="bxptr" x1="32" y1="32" x2="32" y2="15" stroke="#e5e7eb" stroke-width="3" stroke-linecap="round"/></svg><input class="bxval" type="text" aria-label="${escapeHtml(h.name)} value">
+        <small class="bx-desc"></small><span class="bx-badge"></span></div>`;
+    }
+    function bxRowHTML(h) {
+      const v = bxVal(h), k = bxKind(h);
+      const ctl = k === 'switch' ? `<label class="bx-sw"><input type="checkbox" ${v > 0.5 ? 'checked' : ''}><span></span></label>`
+        : k === 'choice' ? `<select>${h.choices.map((c, i) => `<option value="${i}" ${i === Math.round(v) ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}</select>`
+        : `<input type="range" min="${h.min}" max="${h.max}" step="${h.step > 0 ? h.step : (h.max - h.min) / 1000}" value="${v}">`;
+      const num = k === 'slider' ? `<span class="bx-numw"><input class="van-num" type="text" value="${escapeHtml(bxFmt(h, v))}"></span>` : `<b class="van-val">${escapeHtml(bxFmt(h, v))}</b>`;
+      return `<div class="van-row" data-ctl="${h.id}" data-id="${h.id}" tabindex="0"><span class="bx-name"><i class="bx-star${bxFavs.has(h.id) ? ' on' : ''}" title="Pin (F)">★</i>${escapeHtml(h.name)}<small class="bx-desc"></small></span>${ctl}${num}<span class="bx-badge"></span><i class="bx-reset" title="Back to default (R)">↺</i></div>`;
+    }
+    function bxOrder(list) {
+      if (!bxSmart || typeof learnBucket !== 'function') return list;
+      const P = (learnBucket() || {}).params || {}; return list.map((h, i) => [h, i]).sort((a, b) => ((P[b[0].id] || {}).edits || 0) - ((P[a[0].id] || {}).edits || 0) || a[1] - b[1]).map(x => x[0]);
+    }
+    function bxSection(list) {          // knobs as a grid, then sliders, then switches/choices
+      const ks = list.filter(h => bxKind(h) === 'knob'), rest = list.filter(h => bxKind(h) !== 'knob');
+      return (ks.length ? `<div class="bx-kgrid">${ks.map(h => bxKnobHTML(h, true)).join('')}</div>` : '') + rest.sort((a, b) => (bxKind(a) === 'slider' ? 0 : 1) - (bxKind(b) === 'slider' ? 0 : 1)).map(bxRowHTML).join('');
     }
     function renderBasicTop() {
-      const hero = document.getElementById('bxHero'); hero.innerHTML = '';
-      bxHero().forEach(h => { const k = document.createElement('div'); k.className = 'bxk'; k._h = h; k.setAttribute('data-tip', h.name + ' (drag · Shift = fine · wheel · double-click = default · click the number to type)');
-        k.innerHTML = `<b>${escapeHtml(h.name)}</b><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="#1f2630" stroke-width="5" stroke-dasharray="127 170" transform="rotate(135 32 32)"/>
-          <circle class="bxarc" cx="32" cy="32" r="27" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" transform="rotate(135 32 32)"/><circle cx="32" cy="32" r="19" fill="#1a1f27" stroke="#3a4350"/>
-          <line class="bxptr" x1="32" y1="32" x2="32" y2="15" stroke="#e5e7eb" stroke-width="3" stroke-linecap="round"/></svg><input class="bxval" type="text">`;
-        const svg = k.querySelector('svg'); let d = null;
-        svg.addEventListener('pointerdown', e => { d = { y: e.clientY, v: state[h.id] ?? h.def }; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
-        svg.addEventListener('pointermove', e => { if (!d) return; bxSetHero(h, d.v + (d.y - e.clientY) / 160 * (h.max - h.min) * (e.shiftKey ? 0.2 : 1)); });
-        svg.addEventListener('pointerup', () => { d = null; });
-        svg.addEventListener('dblclick', () => bxSetHero(h, h.def));
-        svg.addEventListener('wheel', e => { e.preventDefault(); bxSetHero(h, (state[h.id] ?? h.def) - Math.sign(e.deltaY) * (h.max - h.min) / (e.shiftKey ? 400 : 100)); }, { passive: false });
-        svg.addEventListener('contextmenu', e => { const w = document.querySelector('.knob-wrap[data-param="' + h.id + '"]'); if (w) { e.preventDefault(); w.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: e.clientX, clientY: e.clientY })); } });
-        const val = k.querySelector('.bxval');
-        val.addEventListener('focus', () => { val.value = +((state[h.id] ?? h.def) * h.mult).toFixed(2); val.select(); });
-        val.addEventListener('keydown', e => { if (e.key === 'Enter') { const n = parseFloat(val.value); if (!isNaN(n)) bxSetHero(h, n / h.mult); val.blur(); } if (e.key === 'Escape') val.blur(); e.stopPropagation(); });
-        val.addEventListener('blur', bxPaintHero);
-        hero.appendChild(k); });
-      const sw = document.getElementById('bxSwitches'); sw.innerHTML = '';
+      const sw = document.getElementById('bxSwitches');
+      sw.innerHTML = '';
       [['A/B · ORIGINAL', () => toggleParamBtn('ab_bypass'), () => state.ab_bypass > 0.5], ['Δ · DELTA', () => toggleParamBtn('delta_listen'), () => state.delta_listen > 0.5],
        ['SAFETY CEILING', () => toggleCeilingGuard(), () => guardOn], ['MOTION', () => toggleMotion(), () => state.motion_on > 0.5], ['BINAURAL', () => toggleBinaural(), () => binauralOn]]
         .forEach(([n, fn, on]) => { const b = document.createElement('button'); b.textContent = n; b._on = on; b.onclick = () => { fn(); setTimeout(bxPaintSwitches, 30); }; sw.appendChild(b); });
+      document.getElementById('bxTools').innerHTML = `<span class="bx-seg">${['auto', 'knobs', 'sliders'].map(s => `<button data-style="${s}" class="${bxStyle === s ? 'on' : ''}">${{ auto: 'Auto', knobs: 'Knobs', sliders: 'Sliders' }[s]}</button>`).join('')}</span>
+        <label><input type="checkbox" id="bxExplainChk" ${bxExplain ? 'checked' : ''}> Explain</label><label><input type="checkbox" id="bxSmartChk" ${bxSmart ? 'checked' : ''}> Most-used first</label>`;
+      document.querySelectorAll('#bxTools .bx-seg button').forEach(b => b.onclick = () => { bxStyle = b.dataset.style; emit('setUiProp', { key: 'basicStyle', value: bxStyle }); renderBasicTop(); renderVanilla(); });
+      document.getElementById('bxExplainChk').onchange = (e) => { bxExplain = e.target.checked; document.getElementById('vanillaView').classList.toggle('no-explain', !bxExplain); emit('setUiProp', { key: 'basicExplain', value: bxExplain ? '1' : '0' }); };
+      document.getElementById('bxSmartChk').onchange = (e) => { bxSmart = e.target.checked; emit('setUiProp', { key: 'basicSmart', value: bxSmart ? '1' : '0' }); renderVanilla(); };
+      document.getElementById('bxMoves').innerHTML = '<span class="bx-cap">QUICK</span>' + bxMoves().map(([n], i) => `<button data-move="${i}">${escapeHtml(n)}</button>`).join('');
+      document.querySelectorAll('#bxMoves button').forEach(b => b.onclick = () => { const mv = bxMoves()[+b.dataset.move]; const v = mv[1](); if (!Object.keys(v).length) { flashHint('Nothing to change'); return; } bxApply(mv[0], v); });
+      bxRenderAB();
       const tabs = document.getElementById('bxTabs'); tabs.innerHTML = '';
       BX_TABS.forEach(([id, n]) => { const b = document.createElement('button'); b.textContent = n; b.dataset.tab = id; b.onclick = () => { bxTab = id; renderVanilla(); }; tabs.appendChild(b); });
-      bxPaintHero(); bxPaintSwitches();
+      document.getElementById('vanillaView').classList.toggle('no-explain', !bxExplain);
     }
     function bxPaintSwitches() { document.querySelectorAll('#bxSwitches button').forEach(b => b.classList.toggle('on', !!b._on())); }
     function renderVanilla() {
-      if (!document.getElementById('bxHero').children.length) renderBasicTop();
-      const q = (document.getElementById('vanSearch').value || '').toLowerCase().trim(), hero = bxHero(), heroIds = new Set(hero.map(h => h.id));
-      const list = paramInfo.length ? paramInfo : hero.map(h => ({ id: h.id, name: h.name, min: h.min, max: h.max, step: 0, def: h.def, label: h.unit.trim() }));
-      document.querySelectorAll('#bxTabs button').forEach(b => b.classList.toggle('active', !q && b.dataset.tab === bxTab));
-      let rows = list.map(p => ({ p, g: bxGroup(p, heroIds) }));
-      rows = q ? rows.filter(({ p }) => p.name.toLowerCase().includes(q) || p.id.includes(q)) : bxTab === 'all' ? rows : rows.filter(r => r.g === bxTab);
-      const row = (p) => { const v = state[p.id] ?? p.def, id = p.id;
-        const ctl = p.bool ? `<input type="checkbox" ${v > 0.5 ? 'checked' : ''} onchange="vanSet('${id}', this.checked ? 1 : 0)">`
-          : p.choices ? `<select onchange="vanSet('${id}', +this.value)">${p.choices.map((c, i) => `<option value="${i}" ${i === Math.round(v) ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}</select>`
-          : `<input type="range" min="${p.min}" max="${p.max}" step="${p.step > 0 ? p.step : (p.max - p.min) / 1000}" value="${v}" oninput="vanSet('${id}', +this.value)" ondblclick="vanSet('${id}', ${p.def}); this.value=${p.def}">`;
-        const num = p.bool || p.choices ? `<b class="van-val">${escapeHtml(vanFmt(p, v))}</b>` : `<span><input class="van-num" type="number" step="any" value="${+v.toFixed(3)}" onkeydown="event.stopPropagation(); if (event.key === 'Enter') { vanSet('${id}', Math.min(${p.max}, Math.max(${p.min}, +this.value))); this.blur(); }" onchange="vanSet('${id}', Math.min(${p.max}, Math.max(${p.min}, +this.value)))"> <small>${escapeHtml(p.label || '')}</small></span>`;
-        return `<div class="van-row" data-id="${id}"><span title="${id}">${escapeHtml(p.name)}</span>${ctl}${num}</div>`; };
+      if (!document.getElementById('bxTools').children.length) renderBasicTop();
+      const q = (document.getElementById('vanSearch').value || '').toLowerCase().trim(), all = bxAll(), heroIds = new Set(bxHeroList().map(h => h.id));
+      document.getElementById('bxHero').innerHTML = bxHeroList().map(h => bxKnobHTML(bxInfo(h.id))).join('');
+      const favs = all.filter(h => bxFavs.has(h.id)); const fv = document.getElementById('bxFavs');
+      fv.innerHTML = favs.length ? '<span class="bx-cap">★ FAVOURITES</span>' + `<div class="bx-kgrid">${favs.map(h => bxKind(h) === 'knob' || bxKind(h) === 'slider' ? bxKnobHTML(h, true) : '').join('')}</div>` + favs.filter(h => bxKind(h) === 'switch' || bxKind(h) === 'choice').map(bxRowHTML).join('') : '';
+      const changedN = all.filter(bxChanged).length;
+      document.querySelectorAll('#bxTabs button').forEach(b => { b.classList.toggle('active', !q && b.dataset.tab === bxTab); if (b.dataset.tab === 'changed') b.textContent = 'Changed' + (changedN ? ' (' + changedN + ')' : ''); });
+      let rows = all.map(h => ({ h, g: bxGroup(h, heroIds) }));
       let html = '';
-      if (bxTab === 'all' && !q) { const names = { module: 'THIS MODULE', space: 'SPACE', output: 'OUTPUT & SAFETY', pro: 'PRO', other: 'EVERYTHING ELSE' };
-        ['module', 'space', 'output', 'pro', 'other'].forEach(g => { const rs = rows.filter(r => r.g === g); if (rs.length) html += `<div class="van-sec">${names[g]}</div>` + rs.map(r => row(r.p)).join(''); }); }
-      else html = rows.map(r => row(r.p)).join('');
+      if (q) html = bxSection(rows.filter(({ h }) => h.name.toLowerCase().includes(q) || h.id.includes(q) || bxDesc(h.id).toLowerCase().includes(q)).map(r => r.h));
+      else if (bxTab === 'changed') { const ch = rows.filter(r => bxChanged(r.h)).map(r => r.h); html = ch.length ? `<div class="van-sec">YOUR CHANGES <button id="bxResetAll">Reset all changes</button></div>` + bxSection(ch) : '<div class="dg-hint" style="padding:10px">Everything is at its default.</div>'; }
+      else if (bxTab === 'all') { const names = { module: 'THIS MODULE', space: 'SPACE', output: 'OUTPUT & SAFETY', pro: 'PRO', other: 'EVERYTHING ELSE' };
+        ['module', 'space', 'output', 'pro', 'other'].forEach(g => { const rs = bxOrder(rows.filter(r => r.g === g).map(r => r.h)); if (rs.length) html += `<div class="van-sec">${names[g]}</div>` + bxSection(rs); }); }
+      else html = bxSection(bxOrder(rows.filter(r => r.g === bxTab).map(r => r.h)));
       document.getElementById('vanList').innerHTML = html || '<div class="dg-hint">No control matches.</div>';
+      const ra = document.getElementById('bxResetAll'); if (ra) ra.onclick = () => { const v = {}; all.forEach(h => { if (bxChanged(h)) v[h.id] = h.def; }); bxApply('Reset all changes', v); };
+      bxRefresh(true);
     }
-    function vanSet(id, v) { state[id] = v; emit('setParam', { id, value: v }); if (typeof syncFromPlugin === 'function') syncFromPlugin({ [id]: v }); const p = paramInfo.find(x => x.id === id), r = document.querySelector(`.van-row[data-id="${id}"] .van-val`); if (p && r) r.textContent = vanFmt(p, v); }
-    function refreshVanilla() {
-      bxPaintHero(); bxPaintSwitches();
-      if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#vanList')) return;   // don't fight the hand on a control
-      document.querySelectorAll('.van-row').forEach(row => {
-        const p = paramInfo.find(x => x.id === row.dataset.id); if (!p) return; const v = state[p.id] ?? p.def, el = row.querySelector('input,select');
-        if (p.bool) el.checked = v > 0.5; else if (p.choices) el.value = Math.round(v); else if (Math.abs(+el.value - v) > 1e-6) el.value = v;
-        const vv = row.querySelector('.van-val'); if (vv) vv.textContent = vanFmt(p, v);
-        const nb = row.querySelector('.van-num'); if (nb && document.activeElement !== nb) nb.value = +(+v).toFixed(3);
+    function bxRefresh(force) {
+      const view = document.getElementById('vanillaView'); if (!view) return; const now = Date.now();
+      view.querySelectorAll('[data-ctl]').forEach(el => {
+        const h = bxInfo(el.dataset.ctl); if (!h) return; const v = bxVal(h), n = (v - h.min) / (h.max - h.min || 1);
+        const arc = el.querySelector('.bxarc'); if (arc) { arc.setAttribute('stroke-dasharray', (Math.max(0, Math.min(1, n)) * 127).toFixed(1) + ' 170'); el.querySelector('.bxptr').setAttribute('transform', 'rotate(' + (-135 + Math.max(0, Math.min(1, n)) * 270) + ' 32 32)'); }
+        const val = el.querySelector('.bxval, .van-num'); if (val && document.activeElement !== val) val.value = bxFmt(h, v);
+        const vv = el.querySelector('.van-val'); if (vv) vv.textContent = bxFmt(h, v);
+        const rng = el.querySelector('input[type=range]'); if (rng && document.activeElement !== rng && Math.abs(+rng.value - v) > 1e-6) rng.value = v;
+        const cb = el.querySelector('.bx-sw input'); if (cb) cb.checked = v > 0.5; const sel = el.querySelector('select'); if (sel && document.activeElement !== sel) sel.value = Math.round(v);
+        const d = el.querySelector('.bx-desc'); if (d && (force || !d.dataset.done)) { d.dataset.done = 1; d.dataset.base = bxDesc(h.id); }
+        if (d) { const act = bxActivity(h.id); d.innerHTML = escapeHtml(d.dataset.base || '') + (act ? ` <em class="bx-act"><i style="width:${Math.round(act[1] * 100)}%"></i>${escapeHtml(act[0])}</em>` : ''); }
+        const bd = el.querySelector('.bx-badge'), mov = now - (bxMoving[h.id] || 0) < 1500, mod = bxModRouted(h.id);
+        if (bd) { bd.textContent = mod ? 'MOD' : mov ? 'AUTO' : ''; bd.className = 'bx-badge' + (mod ? ' mod' : mov ? ' auto' : ''); }
+        el.classList.toggle('changed', bxChanged(h));
       });
     }
+    function refreshVanilla() { bxPaintSwitches(); if (!document.activeElement || !document.activeElement.closest || !document.activeElement.closest('#vanillaView input[type=range]')) bxRefresh(); }
+    function vanSet(id, v) { const h = bxInfo(id); if (h) bxSet(h, v); }
+    // interaction (delegated): drag / wheel / double-click knobs, sliders, number boxes, stars, resets, keyboard
+    (function () {
+      const view = document.getElementById('vanillaView'); if (!view) return; let drag = null;
+      const ctlOf = (e) => e.target.closest('[data-ctl]'), info = (el) => el && bxInfo(el.dataset.ctl);
+      view.addEventListener('pointerdown', e => { const dial = e.target.closest('.bxdial'); if (!dial) return; const el = ctlOf(e), h = info(el); drag = { h, y: e.clientY, v: bxVal(h) }; dial.setPointerCapture(e.pointerId); e.preventDefault(); el.focus({ preventScroll: true }); });
+      view.addEventListener('pointermove', e => { if (!drag) return; bxSet(drag.h, drag.v + (drag.y - e.clientY) / 160 * (drag.h.max - drag.h.min) * (e.shiftKey ? 0.2 : 1)); });
+      view.addEventListener('pointerup', () => { drag = null; });
+      view.addEventListener('dblclick', e => { if (!e.target.closest('.bxdial, input[type=range]')) return; const h = info(ctlOf(e)); if (h) bxSet(h, h.def); });
+      view.addEventListener('wheel', e => { if (!e.target.closest('.bxdial')) return; e.preventDefault(); const h = info(ctlOf(e)); bxSet(h, bxVal(h) - Math.sign(e.deltaY) * (h.max - h.min) / (e.shiftKey ? 400 : 100)); }, { passive: false });
+      view.addEventListener('contextmenu', e => { const el = ctlOf(e); if (!el) return; const w = document.querySelector('.knob-wrap[data-param="' + el.dataset.ctl + '"]'); if (w) { e.preventDefault(); w.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: e.clientX, clientY: e.clientY })); } });
+      view.addEventListener('input', e => { const el = ctlOf(e), h = info(el); if (!h) return;
+        if (e.target.type === 'range' && e.target.id !== 'bxMorph') bxSet(h, +e.target.value, true); });
+      view.addEventListener('change', e => { const el = ctlOf(e), h = info(el); if (!h) return;
+        if (e.target.type === 'checkbox') bxSet(h, e.target.checked ? 1 : 0); else if (e.target.tagName === 'SELECT') bxSet(h, +e.target.value); else if (e.target.type === 'range') bxRefresh(); });
+      const commitNum = (inp) => { const h = info(inp.closest('[data-ctl]')); if (!h) return; const n = parseFloat(String(inp.value).replace(',', '.')); if (!isNaN(n)) bxSet(h, n / (h.mult || 1)); else bxRefresh(); };
+      view.addEventListener('focusin', e => { if (e.target.matches('.bxval, .van-num')) { const h = info(ctlOf(e)); e.target.value = +(bxVal(h) * h.mult).toFixed(3); e.target.select(); } });
+      view.addEventListener('focusout', e => { if (e.target.matches('.bxval, .van-num')) commitNum(e.target); });
+      view.addEventListener('click', e => {
+        if (e.target.classList.contains('bx-star')) { const id = ctlOf(e).dataset.ctl; bxFavs.has(id) ? bxFavs.delete(id) : bxFavs.add(id); emit('setUiProp', { key: 'basicFavs', value: [...bxFavs].join(',') }); renderVanilla(); return; }
+        if (e.target.classList.contains('bx-reset')) { const h = info(ctlOf(e)); if (h) bxSet(h, h.def); }
+      });
+      view.addEventListener('keydown', e => {
+        if (e.target.matches('.bxval, .van-num')) { if (e.key === 'Enter') { commitNum(e.target); e.target.blur(); } if (e.key === 'Escape') { e.target.blur(); } e.stopPropagation(); return; }
+        if (e.target.id === 'vanSearch') { e.stopPropagation(); return; }
+        const el = e.target.closest('[data-ctl]'); if (!el || e.ctrlKey || e.metaKey || e.altKey) return; const h = info(el);
+        const ctls = [...view.querySelectorAll('[data-ctl]')], i = ctls.indexOf(el);
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const n = ctls[i + (e.key === 'ArrowDown' ? 1 : -1)]; if (n) n.focus(); }
+        else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const s = (e.key === 'ArrowRight' ? 1 : -1) * (h.bool || h.choices ? 1 : (h.max - h.min) / (e.shiftKey ? 500 : 100)); bxSet(h, h.bool ? (s > 0 ? 1 : 0) : h.choices ? Math.max(0, Math.min(h.choices.length - 1, Math.round(bxVal(h)) + s)) : bxVal(h) + s); }
+        else if (e.key === 'Enter' || /^[0-9.\-]$/.test(e.key)) { const nb = el.querySelector('.bxval, .van-num'); if (nb) { nb.focus(); if (e.key !== 'Enter') nb.value = e.key; } else return; }
+        else if (e.key.toLowerCase() === 'f') { el.querySelector('.bx-star')?.click(); }
+        else if (e.key.toLowerCase() === 'r') { bxSet(h, h.def); }
+        else return;
+        e.preventDefault(); e.stopPropagation();
+      }, true);
+    })();
     if (window.__JUCE__ && window.__JUCE__.backend) window.__JUCE__.backend.addEventListener('paramInfo', (l) => { paramInfo = Array.isArray(l) ? l : []; if (lookMode === 'vanilla') renderVanilla(); });
 
     // ===================== HISTORY: selective undo per module + across the rack =====================

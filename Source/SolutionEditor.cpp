@@ -180,6 +180,15 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
                    if (o->hasProperty ("bypass")) { const int m = (int) o->getProperty ("bypass"); audioProcessor.stageBypassMask.store (m); audioProcessor.setUiProperty ("stageBypass", juce::String (m)); }
                }
            })
+           .withEventListener ("applyValues", [this] (const juce::var& data)
+           {
+               const juce::var d (data);
+               auto* obj = d.getDynamicObject(); if (obj == nullptr) return;
+               std::map<juce::String, float> values;
+               if (auto* v = obj->getProperty ("values").getDynamicObject())
+                   for (auto& p : v->getProperties()) values[p.name.toString()] = (float) (double) p.value;
+               audioProcessor.applyLabelledValues (values, obj->getProperty ("label").toString().substring (0, 80));
+           })
            .withEventListener ("setUiSize", [this] (const juce::var& data)
            {
                // UI size slider: 50% - 200% of the standard 1080 x 640 window (keeps your aspect if you dragged the corner)

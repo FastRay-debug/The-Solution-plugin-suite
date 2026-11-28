@@ -2483,6 +2483,12 @@ static void testSpatialOutput()
         EXPECT (soloSub > 0.05 && std::abs (soloSub - input) > 0.02, "solo sub card plays only the generated sub (%.3f, input %.3f)", soloSub, input);
         EXPECT (std::abs (bypassed - input) < 0.01, "bypassing the sub card = the input card (%.3f vs %.3f)", bypassed, input);
     }
+    // Basic view: several controls in real units become one labelled step
+    { SolutionAudioProcessor p ("TheBunker");
+      const int n = p.applyLabelledValues ({ { "bunker_sub", 40.0f }, { "trim_out_db", -3.0f }, { "no_such_param", 1.0f } }, "Quick move");
+      auto* sub = p.apvts.getParameter ("bunker_sub"); auto* trim = dynamic_cast<juce::RangedAudioParameter*> (p.apvts.getParameter ("trim_out_db"));
+      const float subReal = dynamic_cast<juce::RangedAudioParameter*> (sub)->convertFrom0to1 (sub->getValue()), trimReal = trim->convertFrom0to1 (trim->getValue());
+      EXPECT (n == 2 && std::abs (subReal - 40.0f) < 0.2f && std::abs (trimReal + 3.0f) < 0.05f, "labelled batch applies real-unit values (%d applied, sub %.1f %%, trim %.2f dB)", n, subReal, trimReal); }
     // every layout the host can offer is accepted
     { SolutionAudioProcessor p ("TheStage"); int ok = 0, total = 0;
       for (auto out : { CS::mono(), CS::stereo(), CS::createLCR(), CS::createLCRS(), CS::quadraphonic(), CS::create5point0(), CS::create5point1(), CS::create6point0(), CS::create6point1(),
