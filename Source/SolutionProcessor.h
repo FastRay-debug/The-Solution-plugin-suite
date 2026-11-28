@@ -37,6 +37,7 @@
 #include "AnchorCore.h"
 #include "AetherCore.h"
 #include "MosaicCore.h"
+#include "CrateLibrary.h"
 #include "VoidCore.h"
 #include "OrbitCore.h"
 #include "LandCore.h"
@@ -222,7 +223,7 @@ public:
 
     // Stem Focus adds latency only while it's on; the host is told on the message thread.
     void updateLatencyNow();
-    int getBaseLatency() const { return moduleEngine.getLatencySamples() + anchorLatency() + mosaicLatency() + bridgeLatencyNow + ceilingLimiter.getLatency(); }
+    int getBaseLatency() const { return moduleEngine.getLatencySamples() + anchorLatency() + mosaicLatency() + crateLatency() + bridgeLatencyNow + ceilingLimiter.getLatency(); }
     int bridgeLatency() const { return moduleId == SolutionDSP::ModuleId::Bridge ? const_cast<SolutionBridge::Host&> (bridge).totalLatency() : 0; }
     // The Bridge (message thread)
     SolutionBridge::Host bridge;
@@ -234,6 +235,15 @@ public:
     int getBridgeGen() const { return bridgeGen; }
     int anchorLatency() const { return moduleId == SolutionDSP::ModuleId::Anchor ? anchorCore.getLatency() : 0; }
     SolutionDSP::ModuleId getModuleId() const { return moduleId; }
+    // ---- The Crate: beat swapper (message thread API)
+    bool isCrate() const { return moduleId == SolutionDSP::ModuleId::Crate; }
+    SolutionDSP::Crate::Library* crateLibrary() { return crateLib.get(); }
+    // Loads a beat in the background and plays it (on the next bar unless `immediate`). Calls back with "" or an error.
+    void cratePlay (const juce::String& path, bool immediate, std::function<void (juce::String)> done = {});
+    void crateStop();
+    void crateSetPreview (bool on) { cratePreview.store (on); if (on) cratePreviewPpq = 0.0; }
+    juce::var crateStatus() const;
+    int crateLatency() const { return crateVocalLatOn ? crateCore.vocalShiftLatency() : 0; }
     bool mosaicActive() const { return moduleId == SolutionDSP::ModuleId::Mosaic && apvts.getRawParameterValue ("mosaic_on")->load() > 0.5f; }
     int mosaicLatency() const { return mosaicLatencyOn ? SolutionDSP::MosaicCore::latency() : 0; }
     // Mosaic: capture what's playing into a corner of the pad / read the corners back (message thread)
@@ -356,7 +366,7 @@ public:
 
     // Saved-state format version. Bump it and extend migrateState() whenever a
     // parameter is renamed, removed or changes range, so old sessions still load.
-    static constexpr int stateVersion = 32;  // v32: surround / Atmos / ambisonic output  // v31: Foley from picture  // v30: sidechain over Rack Link  // v29: The Bridge plugin hosting  // v28: The Land outdoor acoustics  // v27: The Matrix modulation  // v26: The Orbit tube + Regen Throttle loop  // v25: The Void acoustic modeller  // v24: The Mosaic spectral morph  // v23: The Aether particle cloud + delay  // v22: The Anchor clipper suite  // v21: The Bunker core (sub synth, dynamic lows, split-core M/S)  // v20: Auto Safe Mode  // v19: AI Analyze (cues, emotional resonance)  // v18: dialogue ducking + transient shaper, v17: lookahead limiter, v16: Infrasonic Lift, v15: stage creature, v14: DQS  // v12: Safe Bounce, v13: 3D stage (distance, motion)  // v7 115 Hz notch, v8 Pro Tricks, v9 listening rooms, v10 Unmask, v11 Auto-Align
+    static constexpr int stateVersion = 33;  // v33: The Crate beat swapper  // v32: surround / Atmos / ambisonic output  // v31: Foley from picture  // v30: sidechain over Rack Link  // v29: The Bridge plugin hosting  // v28: The Land outdoor acoustics  // v27: The Matrix modulation  // v26: The Orbit tube + Regen Throttle loop  // v25: The Void acoustic modeller  // v24: The Mosaic spectral morph  // v23: The Aether particle cloud + delay  // v22: The Anchor clipper suite  // v21: The Bunker core (sub synth, dynamic lows, split-core M/S)  // v20: Auto Safe Mode  // v19: AI Analyze (cues, emotional resonance)  // v18: dialogue ducking + transient shaper, v17: lookahead limiter, v16: Infrasonic Lift, v15: stage creature, v14: DQS  // v12: Safe Bounce, v13: 3D stage (distance, motion)  // v7 115 Hz notch, v8 Pro Tricks, v9 listening rooms, v10 Unmask, v11 Auto-Align
 
     // UI-only settings (e.g. chosen skin) saved with the session. Message thread only.
     juce::String getUiProperty (const juce::String& key) const { return apvts.state.getProperty ("ui_" + key).toString(); }
@@ -392,8 +402,9 @@ private:
         offloadStateDirty = true;
         if (id == "limiter_lookahead") { lookaheadChanged = true; triggerAsyncUpdate(); }
         if (id == "mosaic_on") { mosaicChanged = true; triggerAsyncUpdate(); }
+        if (id == "crate_key_mode") { crateChanged = true; triggerAsyncUpdate(); }
     }
-    std::atomic<bool> lookaheadChanged { false }, mosaicChanged { false };
+    std::atomic<bool> lookaheadChanged { false }, mosaicChanged { false }, crateChanged { false };
     double limiterLookaheadMs() const { return apvts.getRawParameterValue ("limiter_lookahead")->load() > 0.5f ? 5.0 : 1.5; }
 
     std::atomic<bool> paramsChanged { true };
@@ -468,6 +479,7 @@ private:
         updateVoidRoom();
         pollMood();
         recordTrajectory();
+        if (isCrate()) crateTick();
         if (offloadActive.load() && offload != nullptr && offloadStateDirty.exchange (false))
         {
             juce::MemoryBlock st; getStateInformation (st); offload->sendState (st);       // the node sounds identical
@@ -493,6 +505,20 @@ private:
     std::atomic<int> autoStageState { 0 };
     std::atomic<float> autoStageResultDb { -100.0f };
     double autoStageSum = 0.0; long long autoStageCount = 0;
+    // ---- The Crate
+    SolutionDSP::Crate::CrateCore crateCore;
+    std::unique_ptr<SolutionDSP::Crate::Library> crateLib;
+    std::vector<SolutionDSP::Crate::BeatPtr> crateKeep;       // message thread keeps every beat the audio thread might use
+    SolutionDSP::Crate::BeatPtr crateNow;                     // the last beat asked for
+    std::atomic<int> crateVocalKey { -1 }; std::atomic<double> crateVocalCents { 0.0 };
+    std::atomic<bool> cratePreview { false };
+    double cratePreviewPpq = 0.0;                               // audio thread: own clock when the DAW is stopped
+    bool crateVocalLatOn = false;
+    int crateTicks = 0; int crateLoadSerial = 0;
+    juce::String crateError;
+    bool crateWantsVocalLatency() const { return isCrate() && (int) apvts.getRawParameterValue ("crate_key_mode")->load() == SolutionDSP::Crate::CrateCore::keyMoveVocals; }
+    void crateTick();
+    std::shared_ptr<bool> crateAlive = std::make_shared<bool> (true);
     SolutionDSP::StemSplitter stemSplitter;
     juce::AudioBuffer<float> stemRest;
     SolutionDSP::IntegerDelay restDelay;
@@ -513,6 +539,14 @@ private:
             suspendProcessing (true);
             mosaicLatencyOn = mosaicActive(); mosaicCore.reset();
             dryDelay.prepare (2, moduleEngine.getLatencySamples() + anchorLatency() + mosaicLatency());
+            suspendProcessing (false);
+        }
+        // The Crate "move vocals" mode: the vocal pitch-shifter's latency comes and goes with it
+        if (crateChanged.exchange (false) && preparedSampleRate > 0.0 && crateWantsVocalLatency() != crateVocalLatOn)
+        {
+            suspendProcessing (true);
+            crateVocalLatOn = crateWantsVocalLatency();
+            dryDelay.prepare (2, moduleEngine.getLatencySamples() + anchorLatency() + mosaicLatency() + crateLatency());
             suspendProcessing (false);
         }
         updateLatencyNow();

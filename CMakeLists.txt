@@ -38,8 +38,16 @@ FetchContent_Declare(
     GIT_SHALLOW    TRUE
 )
 
+# Signalsmith Stretch (MIT): time-stretch + pitch-shift for The Crate. Pinned release.
+FetchContent_Declare(
+    signalsmith_stretch
+    GIT_REPOSITORY https://github.com/Signalsmith-Audio/signalsmith-stretch.git
+    GIT_TAG        1.4.0
+    GIT_SHALLOW    TRUE
+)
+
 set(RTNEURAL_STL ON CACHE BOOL "Use STL backend for RTNeural" FORCE)
-FetchContent_MakeAvailable(JUCE clap_juce_extensions RTNeural)
+FetchContent_MakeAvailable(JUCE clap_juce_extensions RTNeural signalsmith_stretch)
 
 # Ensure Windows WebView2 SDK headers are globally visible to all targets
 if(WIN32)
@@ -228,6 +236,7 @@ function(add_solution_module TARGET_NAME PLUGIN_CODE PRODUCT_NAME CLAP_ID)
         PRIVATE
             SolutionSuiteUI
             RTNeural
+            signalsmith-stretch
             juce::juce_audio_utils
             juce::juce_dsp
             juce::juce_osc
@@ -252,6 +261,7 @@ add_solution_module(TheMosaic  Mos1 "The Mosaic"  "com.fastraymedia.thesolution.
 add_solution_module(Innerspace Inn1 "Innerspace"  "com.fastraymedia.thesolution.innerspace")
 add_solution_module(TheMatrix  Mtx1 "The Matrix"  "com.fastraymedia.thesolution.thematrix")
 add_solution_module(TheScope   Scp1 "The Scope"   "com.fastraymedia.thesolution.thescope")
+add_solution_module(TheCrate   Crt1 "The Crate"   "com.fastraymedia.thesolution.thecrate")
 
 # 3b. The Solution Utility - standalone Diagnostic Utility (system + every Solution plugin in every DAW)
 juce_add_gui_app(SolutionUtility
@@ -328,6 +338,7 @@ if(SOLUTION_BUILD_TESTS)
         JUCE_WEB_BROWSER=0)
     target_link_libraries(SuiteTests PRIVATE
         RTNeural
+        signalsmith-stretch
         juce::juce_audio_processors
         juce::juce_audio_formats
         juce::juce_dsp

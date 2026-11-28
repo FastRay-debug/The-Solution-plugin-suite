@@ -14,6 +14,7 @@
 #include "../Source/SystemMonitor.h"
 #include "../Source/Vendor.h"
 #include "../Source/VoiceCommands.h"
+#include "../Source/CrateLibrary.h"
 #include <atomic>
 #include <complex>
 #include <cstdio>
@@ -50,7 +51,7 @@ static const std::pair<const char*, ModuleId> modules[] = {
     { "TheVoid", ModuleId::Void }, { "TheAnchor", ModuleId::Anchor }, { "TheAether", ModuleId::Aether },
     { "TheMosaic", ModuleId::Mosaic }, { "Innerspace", ModuleId::Innerspace },
     { "TheMatrix", ModuleId::Matrix }, { "TheScope", ModuleId::Scope },
-    { "TheCrown", ModuleId::Crown }, { "Chimera", ModuleId::Chimera } };
+    { "TheCrown", ModuleId::Crown }, { "Chimera", ModuleId::Chimera }, { "TheCrate", ModuleId::Crate } };
 
 static ProcessParams randomParams (std::mt19937& rng)
 {
@@ -2583,6 +2584,188 @@ static void testEditHistory()
     std::printf ("  done\n");
 }
 
+
+//==============================================================================
+// The Crate: beat analysis (tempo, downbeat, key, tuning) and the playhead-locked stretch player.
+namespace CrateTest
+{
+    using namespace SolutionDSP::Crate;
+    // A beat: kick (60 Hz thump) on every bar's beat 1, a bright click on the other beats.
+    static juce::AudioBuffer<float> clickTrack (double sr, double bpm, double seconds, double downbeat, double tuneHz = 0.0, bool kicks = true)
+    {
+        juce::AudioBuffer<float> b (2, (int) (sr * seconds)); b.clear();
+        const double beat = 60.0 / bpm; std::mt19937 rng (7); std::uniform_real_distribution<float> u (-1.0f, 1.0f);
+        int idx = 0;
+        for (double t = downbeat - 4 * beat; t < seconds; t += beat, ++idx)
+        {
+            if (t < 0) continue;
+            const bool one = kicks && (idx % 4) == 0;
+            const int s0 = (int) std::lround (t * sr);
+            for (int i = 0; i < (int) (0.12 * sr) && s0 + i < b.getNumSamples(); ++i)
+            {
+                const double tt = i / sr;
+                float v = one ? (float) (0.9 * std::sin (2 * juce::MathConstants<double>::pi * 60.0 * tt) * std::exp (-tt * 25.0))
+                              : (float) (0.5 * u (rng) * std::exp (-tt * 120.0));
+                if (tuneHz > 0) v += (float) (0.2 * std::sin (2 * juce::MathConstants<double>::pi * tuneHz * (s0 + i) / sr));
+                b.addSample (0, s0 + i, v); b.addSample (1, s0 + i, v);
+            }
+        }
+        return b;
+    }
+    // A chord progression: I-IV-V-I (major) or i-iv-V-i (minor) in `tonic`, tuned `cents` away from A440.
+    static juce::AudioBuffer<float> progression (double sr, int tonic, bool minor, double cents)
+    {
+        const int seg = (int) (2.0 * sr); juce::AudioBuffer<float> b (1, seg * 4); b.clear();
+        const int third = minor ? 3 : 4;
+        const std::array<std::array<int, 3>, 4> chords {{ { 0, third, 7 }, { 5, 5 + (minor ? 3 : 4), 12 }, { 7, 11, 14 }, { 0, third, 7 } }};
+        for (int c = 0; c < 4; ++c)
+            for (int note : chords[(size_t) c])
+            {
+                const double midi = 48 + tonic + note, f = 440.0 * std::pow (2.0, (midi - 69) / 12.0 + cents / 1200.0);
+                for (int i = 0; i < seg; ++i)
+                    for (int h = 1; h <= 3; ++h)
+                        b.addSample (0, c * seg + i, (float) (0.15 / h * std::sin (2 * juce::MathConstants<double>::pi * f * h * i / sr)));
+            }
+        // the tonic again in the bass, all the way through
+        const double fb = 440.0 * std::pow (2.0, (36 + tonic - 69) / 12.0 + cents / 1200.0);
+        for (int i = 0; i < b.getNumSamples(); ++i) b.addSample (0, i, (float) (0.2 * std::sin (2 * juce::MathConstants<double>::pi * fb * i / sr)));
+        return b;
+    }
+    static std::shared_ptr<Beat> makeBeat (juce::AudioBuffer<float> a, double sr, bool analyse = true)
+    {
+        auto b = std::make_shared<Beat>(); b->audio = std::move (a); b->sampleRate = sr;
+        if (analyse) b->a = Analyzer::analyse (b->audio, sr);
+        b->a.lengthSec = b->audio.getNumSamples() / sr;
+        return b;
+    }
+    static juce::AudioBuffer<float> render (CrateCore& core, double sr, double bpm, double seconds, int block, const CrateCore::Params& p,
+                                            std::function<void (double)> atTime = {})
+    {
+        juce::AudioBuffer<float> out (2, (int) (sr * seconds)); out.clear();
+        for (int pos = 0; pos < out.getNumSamples(); )
+        {
+            const int n = std::min (block, out.getNumSamples() - pos);
+            if (atTime) atTime (pos / sr);
+            CrateCore::Transport t; t.playing = true; t.bpm = bpm; t.ppq = pos / sr * bpm / 60.0;
+            core.process (out.getWritePointer (0) + pos, out.getWritePointer (1) + pos, n, t, p, 0);
+            pos += n;
+        }
+        return out;
+    }
+    static double zeroCrossFreq (const float* x, int a, int b, double sr)
+    {
+        int first = -1, last = -1, count = 0;
+        for (int i = a + 1; i < b; ++i) if (x[i - 1] <= 0 && x[i] > 0) { if (first < 0) first = i; last = i; ++count; }
+        return count > 1 ? (count - 1) * sr / (last - first) : 0.0;
+    }
+}
+
+static void testCrate()
+{
+    using namespace CrateTest;
+    std::printf ("The Crate...\n");
+    // --- tempo + downbeat
+    for (double bpm : { 85.0, 92.0, 140.0, 174.0 })
+    {
+        const double down = 0.37 + 60.0 / bpm;                   // one pickup beat before bar 1
+        auto a = Analyzer::analyse (clickTrack (44100.0, bpm, 30.0, down), 44100.0);
+        EXPECT (std::abs (a.bpm - bpm) <= 0.5, "Crate tempo %.1f detected as %.2f", bpm, a.bpm);
+        const double beat = 60.0 / bpm, bar = 4 * beat;
+        double err = std::fmod (a.downbeatSec - down + 100 * bar, bar); err = std::min (err, bar - err);
+        EXPECT (err < 0.012, "Crate downbeat at %.1f BPM off by %.1f ms", bpm, err * 1000.0);
+    }
+    // --- key (24 keys) + tuning
+    int right = 0; double worstCents = 0;
+    for (int k = 0; k < 24; ++k)
+    {
+        const double cents = (k % 3 == 0) ? 22.0 : (k % 3 == 1 ? -15.0 : 0.0);
+        auto a = Analyzer::analyse (progression (44100.0, k % 12, k >= 12, cents), 44100.0);
+        if (a.key == k) ++right;
+        worstCents = std::max (worstCents, std::abs (a.tuningCents - cents));
+    }
+    EXPECT (right >= 22, "Crate key detection %d/24", right);
+    EXPECT (worstCents < 5.0, "Crate tuning detection off by %.1f cents", worstCents);
+    EXPECT (camelot (0) == "8B" && camelot (21) == "8A" && camelot (7) == "9B", "Camelot codes");
+    EXPECT (keyShift (9 + 12, 0) == 0 && keyShift (0, 7) == -5 && keyShift (0, 2) == 2, "key shift: relative minor counts, smallest move");
+    EXPECT (CrateCore::tempoFold (170.0, 86.0, CrateCore::tempoAuto) == 0.5 && CrateCore::tempoFold (92.0, 95.0, CrateCore::tempoAuto) == 1.0, "auto half/double time");
+
+    // --- stretch timing: a 90 BPM beat (44.1k) played in a 100 BPM session (48k): attacks land on the session grid
+    {
+        const double fileSr = 44100.0, sr = 48000.0;
+        auto beat = makeBeat (clickTrack (fileSr, 90.0, 40.0, 0.5, 0.0, false), fileSr);
+        CrateCore core; core.prepare (sr, 512); core.requestBeat (beat.get(), true);
+        CrateCore::Params p;
+        auto out = render (core, sr, 100.0, 9.0, 512, p);
+        // find the hits: loudest 1 ms frame within each 0.3 s stretch
+        const float* x = out.getReadPointer (0); std::vector<double> att;
+        const int fr = 48; std::vector<double> env ((size_t) (out.getNumSamples() / fr));
+        for (size_t f = 0; f < env.size(); ++f) { double e = 0; for (int j = 0; j < fr; ++j) e += x[f * fr + (size_t) j] * x[f * fr + (size_t) j]; env[f] = e; }
+        double mx = 0; for (auto e : env) mx = std::max (mx, e);
+        for (size_t f = 1; f + 1 < env.size(); ++f)
+        {
+            if (env[f] < mx * 0.02) continue;
+            bool peak = true; for (int k = -300; k <= 300 && peak; ++k) { const long g = (long) f + k; if (g >= 0 && g < (long) env.size() && env[(size_t) g] > env[f]) peak = false; }
+            if (peak && (att.empty() || f * fr / sr - att.back() > 0.3)) att.push_back ((f + 0.5) * fr / sr);
+        }
+        double worst = 0; int n = 0;
+        for (double t : att) if (t > 1.0) { const double g = 0.6; double d = std::fmod (t + 100 * g, g); d = std::min (d, g - d); worst = std::max (worst, d); ++n; }
+        EXPECT (n >= 10 && worst < 0.006, "Crate stretch: %d attacks, worst %.1f ms off the grid", n, worst * 1000.0);
+    }
+    // --- pitch: A440 beat moved to G (vocals in G) = 392 Hz, and 44.1k -> 48k doesn't change the pitch
+    {
+        const double fileSr = 44100.0, sr = 48000.0;
+        juce::AudioBuffer<float> tone (1, (int) (fileSr * 10)); for (int i = 0; i < tone.getNumSamples(); ++i) tone.setSample (0, i, 0.5f * (float) std::sin (2 * juce::MathConstants<double>::pi * 440.0 * i / fileSr));
+        auto beat = makeBeat (tone, fileSr, false); beat->a.key = 9; beat->a.tuningCents = 0;
+        CrateCore core; core.prepare (sr, 512); core.requestBeat (beat.get(), true);
+        CrateCore::Params p; auto out0 = render (core, sr, 120.0, 3.0, 512, p);
+        const double f0 = zeroCrossFreq (out0.getReadPointer (0), (int) (1.0 * sr), (int) (2.8 * sr), sr);
+        EXPECT (std::abs (f0 - 440.0) < 1.0, "Crate keeps pitch across sample rates: %.1f Hz", f0);
+        CrateCore core2; core2.prepare (sr, 512); core2.requestBeat (beat.get(), true);
+        p.keyMode = CrateCore::keyMoveBeat; p.vocalKey = 7;
+        auto out = render (core2, sr, 120.0, 3.0, 512, p);
+        const double f = zeroCrossFreq (out.getReadPointer (0), (int) (1.0 * sr), (int) (2.8 * sr), sr);
+        EXPECT (std::abs (f - 392.0) < 1.0, "Crate moves the beat to the vocal key: %.1f Hz (want 392)", f);
+    }
+    // --- switching on the bar line: no click, new beat after the bar
+    {
+        const double sr = 48000.0;
+        auto mk = [&] (double hz) { juce::AudioBuffer<float> t (2, (int) (sr * 20)); for (int i = 0; i < t.getNumSamples(); ++i) { const float v = 0.4f * (float) std::sin (2 * juce::MathConstants<double>::pi * hz * i / sr); t.setSample (0, i, v); t.setSample (1, i, v); } auto b = makeBeat (t, sr, false); return b; };
+        auto a = mk (220.0), b = mk (330.0);
+        CrateCore core; core.prepare (sr, 256); core.requestBeat (a.get(), true);
+        CrateCore::Params p; bool asked = false;
+        auto out = render (core, sr, 120.0, 6.0, 256, p, [&] (double t) { if (! asked && t >= 2.3) { core.requestBeat (b.get(), false); asked = true; } });
+        // bar = 2 s at 120 BPM: the switch must happen at 4.0 s
+        const double fBefore = zeroCrossFreq (out.getReadPointer (0), (int) (3.0 * sr), (int) (3.9 * sr), sr);
+        const double fAfter  = zeroCrossFreq (out.getReadPointer (0), (int) (4.2 * sr), (int) (5.8 * sr), sr);
+        float jump = 0; for (int i = (int) (1.0 * sr); i < out.getNumSamples(); ++i) jump = std::max (jump, std::abs (out.getSample (0, i) - out.getSample (0, i - 1)));
+        EXPECT (std::abs (fBefore - 220.0) < 2 && std::abs (fAfter - 330.0) < 2, "Crate switches on the bar line (%.0f -> %.0f Hz)", fBefore, fAfter);
+        EXPECT (jump < 0.06f, "Crate switch is click-free (largest step %.3f)", jump);
+    }
+    // --- block size doesn't change the result (a bounce sounds like playback), and no allocations on the audio thread
+    {
+        const double sr = 48000.0;
+        auto beat = makeBeat (clickTrack (44100.0, 95.0, 30.0, 0.3, 330.0), 44100.0);
+        CrateCore::Params p; p.keyMode = CrateCore::keyMoveBeat; p.vocalKey = 2;
+        CrateCore c1; c1.prepare (sr, 1024); c1.requestBeat (beat.get(), true);
+        CrateCore c2; c2.prepare (sr, 1024); c2.requestBeat (beat.get(), true);
+        auto o1 = render (c1, sr, 100.0, 6.0, 1024, p);
+        allocCount = 0; trackAllocs = true;
+        auto o2 = render (c2, sr, 100.0, 6.0, 97, p);
+        trackAllocs = false;
+        // render() itself allocates the output buffer once before tracking matters; the player must add nothing
+        EXPECT (allocCount.load() <= 1, "Crate audio thread allocated %d times", allocCount.load());
+        // same beat, same place, same level: 20 ms loudness envelopes match (a phase vocoder isn't sample-identical across block sizes)
+        const int fr = (int) (0.02 * sr); double diff = 0; int cnt = 0;
+        for (int f = (int) (1.0 * sr) / fr; (f + 1) * fr <= o1.getNumSamples(); ++f)
+        {
+            double a = 0, b = 0; for (int i = f * fr; i < (f + 1) * fr; ++i) { a += o1.getSample (0, i) * o1.getSample (0, i); b += o2.getSample (0, i) * o2.getSample (0, i); }
+            const double da = 10 * std::log10 (a / fr + 1e-12), db = 10 * std::log10 (b / fr + 1e-12);
+            if (std::max (da, db) > -40.0) { diff += std::abs (da - db); ++cnt; }
+        }
+        EXPECT (cnt > 50 && diff / cnt < 1.0, "Crate bounce vs playback: envelopes differ by %.2f dB on average", cnt ? diff / cnt : 99.0);
+    }
+}
+
 static void testDiagnostics()
 {
     std::printf ("Diagnostics: real counters + real system readings\n");
@@ -2676,6 +2859,7 @@ int main()
     testToneAnalyzer();
     testAiAnalyzeCinema();
     testDiagnostics();
+    testCrate();
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

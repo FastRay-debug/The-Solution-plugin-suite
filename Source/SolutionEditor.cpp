@@ -180,6 +180,7 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
                    if (o->hasProperty ("bypass")) { const int m = (int) o->getProperty ("bypass"); audioProcessor.stageBypassMask.store (m); audioProcessor.setUiProperty ("stageBypass", juce::String (m)); }
                }
            })
+           .withEventListener ("crate", [this] (const juce::var& data) { handleCrateCommand (data); })
            .withEventListener ("applyValues", [this] (const juce::var& data)
            {
                const juce::var d (data);
@@ -960,6 +961,66 @@ void SolutionAudioProcessorEditor::handleAssistantCommand (const juce::var& data
     sendAssistantState();
 }
 
+void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
+{
+    auto* obj = data.getDynamicObject();
+    if (obj == nullptr || ! audioProcessor.isCrate()) return;
+    const auto cmd = obj->getProperty ("cmd").toString();
+    const auto path = obj->getProperty ("path").toString();
+    auto* lib = audioProcessor.crateLibrary();
+    if (lib == nullptr) { audioProcessor.cratePlay ({}, true); lib = audioProcessor.crateLibrary(); }   // creates the library
+    if (lib == nullptr) return;
+    if (cmd == "list") sendCrateList();
+    else if (cmd == "addFolder")
+    {
+        crateChooser = std::make_unique<juce::FileChooser> ("Add a folder of beats to The Crate", juce::File::getSpecialLocation (juce::File::userMusicDirectory));
+        crateChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                                   [this] (const juce::FileChooser& fc)
+        {
+            if (auto* l = audioProcessor.crateLibrary()) if (fc.getResult().isDirectory()) l->addFolder (fc.getResult());
+            sendCrateList();
+        });
+    }
+    else if (cmd == "addPath") { juce::File f (path); if (f.exists()) lib->addFiles ({ f }); sendCrateList(); }
+    else if (cmd == "removeFolder") { lib->removeFolder (path); sendCrateList(); }
+    else if (cmd == "rescan") lib->rescan();
+    else if (cmd == "play")
+    {
+        juce::Component::SafePointer<SolutionAudioProcessorEditor> safe (this);
+        audioProcessor.cratePlay (path, (bool) obj->getProperty ("now"), [safe] (juce::String err)
+        {
+            if (safe != nullptr && err.isNotEmpty()) safe->emitToViews ("crateError", err);
+        });
+    }
+    else if (cmd == "stop") audioProcessor.crateStop();
+    else if (cmd == "preview") audioProcessor.crateSetPreview ((bool) obj->getProperty ("on"));
+    else if (cmd == "stars") lib->setStars (path, (int) obj->getProperty ("stars"));
+    else if (cmd == "notes") lib->setNotes (path, obj->getProperty ("notes").toString(), obj->getProperty ("producer").toString(), obj->getProperty ("lease").toString());
+}
+
+void SolutionAudioProcessorEditor::sendCrateList()
+{
+    auto* lib = audioProcessor.crateLibrary(); if (lib == nullptr) return;
+    crateListSent = lib->changeCount();
+    juce::Array<juce::var> items, folders;
+    for (auto& f : lib->getFolders()) folders.add (f);
+    auto r1 = [] (double v, double k) { return std::round (v * k) / k; };
+    for (auto& e : lib->entries())
+    {
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("p", e.path); o->setProperty ("n", e.name); o->setProperty ("ok", e.analysed); o->setProperty ("bad", e.failed);
+        o->setProperty ("bpm", r1 (e.a.bpm, 10)); o->setProperty ("k", e.a.key); o->setProperty ("kc", r1 (e.a.keyConfidence, 100));
+        o->setProperty ("c", (int) std::round (e.a.tuningCents)); o->setProperty ("lufs", r1 (e.a.lufs, 10)); o->setProperty ("len", r1 (e.a.lengthSec, 10));
+        o->setProperty ("st", e.stars); o->setProperty ("no", e.notes); o->setProperty ("pr", e.producer); o->setProperty ("le", e.lease);
+        juce::Array<juce::var> ch, tb; for (auto v : e.a.chroma) ch.add (r1 (v, 1000)); for (auto v : e.a.timbre) tb.add (r1 (v, 1000));
+        o->setProperty ("ch", ch); o->setProperty ("tb", tb);
+        items.add (juce::var (o));
+    }
+    auto* root = new juce::DynamicObject();
+    root->setProperty ("folders", folders); root->setProperty ("items", items);
+    emitToViews ("crateList", juce::var (root));
+}
+
 void SolutionAudioProcessorEditor::sendAssistantState()
 {
     audioProcessor.assistantPoll();
@@ -1278,6 +1339,11 @@ void SolutionAudioProcessorEditor::timerCallback()
         juce::Array<juce::var> mv; auto& mb = audioProcessor.getRackBus().mod;
         for (int i = 0; i < SolutionDSP::Mod::NumSources; ++i) mv.add (std::round (mb.value[(size_t) i].load() * 100.0f) / 100.0f);
         payload->setProperty ("mod", mv); payload->setProperty ("modRoutes", mb.routeCount.load());
+    }
+    if (audioProcessor.isCrate())
+    {
+        payload->setProperty ("crate", audioProcessor.crateStatus());
+        if (auto* lib = audioProcessor.crateLibrary()) if (lib->changeCount() != crateListSent) sendCrateList();
     }
     payload->setProperty ("bunkerShelf", std::round (audioProcessor.bunkerShelfDb.load() * 10.0f) / 10.0f);
     {

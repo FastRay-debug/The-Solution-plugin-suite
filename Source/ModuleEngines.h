@@ -15,7 +15,7 @@
 namespace SolutionDSP
 {
     // Crown and Chimera are original-design modules not (yet) built as plugins; their tuning is kept.
-    enum class ModuleId { Bunker, Stage, Land, Loft, Orbit, Bridge, Void, Anchor, Aether, Mosaic, Innerspace, Matrix, Scope, Crown, Chimera, Unknown };
+    enum class ModuleId { Bunker, Stage, Land, Loft, Orbit, Bridge, Void, Anchor, Aether, Mosaic, Innerspace, Matrix, Scope, Crown, Chimera, Crate, Unknown };
 
     inline ModuleId moduleIdFromName (const char* name)
     {
@@ -25,7 +25,7 @@ namespace SolutionDSP
             { "TheVoid", ModuleId::Void },     { "TheAnchor", ModuleId::Anchor }, { "TheAether", ModuleId::Aether },
             { "TheMosaic", ModuleId::Mosaic }, { "Innerspace", ModuleId::Innerspace },
             { "TheMatrix", ModuleId::Matrix }, { "TheScope", ModuleId::Scope },
-            { "TheCrown", ModuleId::Crown },   { "Chimera", ModuleId::Chimera } };
+            { "TheCrown", ModuleId::Crown },   { "Chimera", ModuleId::Chimera }, { "TheCrate", ModuleId::Crate } };
         for (const auto& [n, id] : table)
             if (std::strcmp (n, name) == 0)
                 return id;
@@ -36,7 +36,7 @@ namespace SolutionDSP
     {
         static constexpr const char* names[] = { "The Bunker", "The Stage", "The Land", "The Loft", "The Orbit", "The Bridge",
                                                  "The Void", "The Anchor", "The Aether", "The Mosaic", "Innerspace", "The Matrix", "The Scope",
-                                                 "The Crown", "Chimera", "Unknown" };
+                                                 "The Crown", "Chimera", "The Crate", "Unknown" };
         return names[std::clamp (static_cast<int> (id), 0, static_cast<int> (ModuleId::Unknown))];
     }
 

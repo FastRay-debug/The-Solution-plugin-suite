@@ -37,7 +37,10 @@ private:
     void handlePresetCommand (const juce::var& data);
     void sendRackState();
     void sendRoomResult();
-    std::unique_ptr<juce::FileChooser> micFileChooser, referenceChooser;
+    std::unique_ptr<juce::FileChooser> micFileChooser, referenceChooser, crateChooser;
+    void handleCrateCommand (const juce::var& data);
+    void sendCrateList();
+    int crateListSent = -1;
     void sendAssistantState();
     void sendCharacterState (const juce::String& message = {});
     void sendRemoteState (const juce::String& error = {});
