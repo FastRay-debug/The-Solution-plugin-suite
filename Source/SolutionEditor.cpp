@@ -995,6 +995,7 @@ void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
     else if (cmd == "stop") audioProcessor.crateStop();
     else if (cmd == "preview") audioProcessor.crateSetPreview ((bool) obj->getProperty ("on"));
     else if (cmd == "stars") lib->setStars (path, (int) obj->getProperty ("stars"));
+    else if (cmd == "cue") lib->setCue (path, (int) obj->getProperty ("slot"), (float) (double) obj->getProperty ("sec"));
     else if (cmd == "notes") lib->setNotes (path, obj->getProperty ("notes").toString(), obj->getProperty ("producer").toString(), obj->getProperty ("lease").toString());
 }
 
@@ -1013,7 +1014,8 @@ void SolutionAudioProcessorEditor::sendCrateList()
         o->setProperty ("c", (int) std::round (e.a.tuningCents)); o->setProperty ("lufs", r1 (e.a.lufs, 10)); o->setProperty ("len", r1 (e.a.lengthSec, 10));
         o->setProperty ("st", e.stars); o->setProperty ("no", e.notes); o->setProperty ("pr", e.producer); o->setProperty ("le", e.lease);
         juce::Array<juce::var> ch, tb; for (auto v : e.a.chroma) ch.add (r1 (v, 1000)); for (auto v : e.a.timbre) tb.add (r1 (v, 1000));
-        o->setProperty ("ch", ch); o->setProperty ("tb", tb);
+        juce::Array<juce::var> th, cu; for (auto v : e.a.thumb) th.add (r1 (v, 100)); for (auto v : e.cues) cu.add (r1 (v, 100));
+        o->setProperty ("ch", ch); o->setProperty ("tb", tb); o->setProperty ("th", th); o->setProperty ("cu", cu); o->setProperty ("db", r1 (e.a.downbeatSec, 1000));
         items.add (juce::var (o));
     }
     auto* root = new juce::DynamicObject();

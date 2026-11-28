@@ -511,7 +511,8 @@ private:
     std::vector<SolutionDSP::Crate::BeatPtr> crateKeep;       // message thread keeps every beat the audio thread might use
     SolutionDSP::Crate::BeatPtr crateNow;                     // the last beat asked for
     std::atomic<int> crateVocalKey { -1 }; std::atomic<double> crateVocalCents { 0.0 };
-    std::atomic<bool> cratePreview { false };
+    std::atomic<bool> cratePreview { false }, crateRunning { false };
+    std::atomic<double> crateHostPpq { 0.0 }, crateHostBpm { 120.0 }, crateHostBar { 4.0 };
     double cratePreviewPpq = 0.0;                               // audio thread: own clock when the DAW is stopped
     bool crateVocalLatOn = false;
     int crateTicks = 0; int crateLoadSerial = 0;

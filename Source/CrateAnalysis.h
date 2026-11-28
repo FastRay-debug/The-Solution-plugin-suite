@@ -28,6 +28,7 @@ namespace SolutionDSP { namespace Crate {
         double lengthSec = 0.0;
         std::array<float, 12> chroma {};
         std::array<float, 8> timbre {};   // centroid, rolloff, flatness, low/mid/high share, onset density, crest
+        std::array<float, 160> thumb {};  // waveform overview: peak level per 1/160th of the file (0..1)
     };
 
     inline const char* pitchName (int pc)
@@ -71,6 +72,12 @@ namespace SolutionDSP { namespace Crate {
             if (n <= 0 || sampleRate <= 0) return a;
             a.lengthSec = n / sampleRate;
             a.lufs = loudness (audio, sampleRate);
+            for (int i = 0; i < 160; ++i)
+            {
+                const int s0 = (int) ((juce::int64) n * i / 160), s1 = (int) ((juce::int64) n * (i + 1) / 160);
+                float pk = 0.0f; for (int c = 0; c < audio.getNumChannels(); ++c) pk = juce::jmax (pk, audio.getMagnitude (c, s0, juce::jmax (1, s1 - s0)));
+                a.thumb[(size_t) i] = juce::jmin (1.0f, pk);
+            }
             double fs = 0;
             const auto mono = downmix (audio, sampleRate, fs);
             tempo (mono, fs, a);

@@ -119,6 +119,19 @@ Nothing is removed from this list; items only move from ☐ to ✅. Build order 
 - [x] Full user manual: docs/USER_MANUAL.md.
 - [x] CI: macOS job validates every AU with auval and every VST3 with pluginval (report only, uploaded as TheSolution-macOS-Validation).
 
+## The Crate (14th module, beat swapper)
+- [x] Engine: tempo / downbeat / key / tuning / loudness analysis; playhead-locked stretch + pitch (Signalsmith Stretch); bar-line
+  switching with crossfade; key match beat or vocals; auto half/double time; loop on whole bars; library with index cache, watch
+  folders, relink; Rack Link sidechain vocals; tests
+- [x] Deck + List layouts, fit score, instant mix (loudness match + duck), autopilot, more like this, hot cues, beat history / undo,
+  shortlist, filters, search, keyboard control, Basic-view quick moves (next / previous / random / original beat)
+- [ ] Hook mapping, auto-arrange, pocket lock · versions pack, dig history, licence notes UI, phone swipe · beat galaxy · DJ mode
+  (two decks, jog, pitch, loops, FX, sampler, automix, controller presets, library import) · stems (model download, stem control,
+  Flip, tag mute, beat swap from a full song) · hum/beatbox search, never miss a take, blind beat battle, artist cue mix, lyrics
+- [ ] Impala skin photo for The Crate (uses the '67 GTO faceplate until then)
+
+## The Drive (15th module, remote mix check) - approved, after The Crate
+
 ## Time-savers (approved, next)
 - [ ] Copy / paste / send settings to other tracks · linked groups (relative) · action recorder · notes + session to-do · recall sheet export · session templates · smart start (listens, suggests a starting point) · song-section scenes (bar-range snapshots that glide at boundaries).
 

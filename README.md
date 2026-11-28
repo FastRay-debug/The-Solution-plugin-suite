@@ -1,6 +1,6 @@
 # The Solution — Complete Modular Audio Suite
 
-13 plugins by Billet Audio that share one engine, one look and one set of shortcuts.
+14 plugins by Billet Audio that share one engine, one look and one set of shortcuts.
 **Full instructions: [docs/USER_MANUAL.md](docs/USER_MANUAL.md)**. Inside any plugin: **F1** labels every control, **Shift+F1**
 shows every shortcut, **Ctrl+P** searches everything.
 
@@ -12,6 +12,7 @@ shows every shortcut, **Ctrl+P** searches everything.
 | Basic view | **Ctrl+Alt+0** | Plain 2D knobs and sliders with no graphics: Changed tab, favourites, plain-English lines, quick moves, A/B morph, AUTO/MOD badges |
 | Car paint | Ctrl+Alt+C / Ctrl+Alt+P | Any colour; Factory, Gloss, Metallic, Pearl, Satin, Flat, Candy, Chrome, X-ray finishes |
 | ✨ FX | footer | Audio glow, power-up, VU needles, night mode, globe scenes, rooms, patina, engraving, snapshot card, 10 s clip |
+| **The Crate** (new) | Ctrl+Alt+R | Beat swapper: browse a folder of beats and hear any of them under your vocals, in time and in key; fit scores, autopilot, more-like-this, hot cues |
 | Resizable | Ctrl+Alt+= / − | Window size slider in %, remembered; labels never overlap |
 
 
@@ -57,11 +58,11 @@ The macOS installer (`.pkg`, AU/VST3/CLAP/Standalone, universal) is built on dem
 
 `Install.bat` handles everything from a single interactive menu:
 - **Pre-flight dependency check & auto-install** (CMake, Git, Visual Studio C++ Build Tools, Microsoft WebView2 SDK)
-- **Build & Install** all 13 modules (`[0]`), specific module numbers (`1,2,4`), or missing-only (`[M]`)
+- **Build & Install** all 14 modules (`[0]`), specific module numbers (`1,2,4`), or missing-only (`[M]`)
 - **Skins toggle (`[T]`)** — `OFF` (default) installs the skin images once to `%ProgramData%\Billet Audio\The Solution\Skins`, shared by every plugin; `ON` embeds a copy in each plugin
 - **Gather & Install** already-built VST3/CLAP/Standalone plugins (`[I]`)
 - **Clean** the build folder (`[C]`, preserving `deps_cache/` and `webview2/`) or collected plugins (`[X]`)
 
 ## macOS Build & Install
 
-Run `build_mac.command` to compile all 13 modules (**The Bunker**, **The Stage**, **The Land**, **The Loft**, **The Orbit**, **The Bridge**, **The Void**, **The Anchor**, **The Aether**, **The Mosaic**, **Innerspace**, **The Matrix** and **The Scope**) as **VST3**, **AU**, **CLAP**, and **Standalone** targets with the universal `-0.5 dBFS` ceiling guard and `600 ms` delayed tooltips, then run `install_all_plugins.command`.
+Run `build_mac.command` to compile all 13 modules (**The Bunker**, **The Stage**, **The Land**, **The Loft**, **The Orbit**, **The Bridge**, **The Void**, **The Anchor**, **The Aether**, **The Mosaic**, **Innerspace**, **The Matrix**, **The Scope** and **The Crate**) as **VST3**, **AU**, **CLAP**, and **Standalone** targets with the universal `-0.5 dBFS` ceiling guard and `600 ms` delayed tooltips, then run `install_all_plugins.command`.

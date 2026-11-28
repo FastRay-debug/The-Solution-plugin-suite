@@ -738,7 +738,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout SolutionAudioProcessor::crea
         params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "crate_vocal_key", 33 }, "Vocal Key", keys, 0));
     }
     params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "crate_tempo", 33 },       "Beat Tempo", juce::StringArray { "Auto", "Half time", "Normal", "Double time" }, 0));
-    params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "crate_offset_beats", 33 }, "Bar 1 Offset (beats)", juce::NormalisableRange<float> (-16.0f, 16.0f, 0.25f), 0.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "crate_offset_beats", 33 }, "Bar 1 Offset (beats)", juce::NormalisableRange<float> (-1024.0f, 1024.0f, 0.25f), 0.0f));
+    params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "crate_loudmatch", 33 },   "Loudness Match Beats", true));
     params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "crate_offset_ms", 33 },   "Beat Nudge (ms)", juce::NormalisableRange<float> (-250.0f, 250.0f, 0.1f), 0.0f));
     params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "crate_switch_bar", 33 },  "Switch On Next Bar", true));
     params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "crate_loop", 33 },        "Loop The Beat", true));
@@ -1504,11 +1505,12 @@ void SolutionAudioProcessor::processStereoCore (juce::AudioBuffer<float>& buffer
             cp.tempoMult = (int) pv ("crate_tempo");
             cp.offsetBeats = pv ("crate_offset_beats"); cp.offsetMs = pv ("crate_offset_ms");
             cp.switchOnBar = pv ("crate_switch_bar") > 0.5f; cp.loop = pv ("crate_loop") > 0.5f;
-            cp.lowCutHz = pv ("crate_lowcut"); cp.xfadeMs = pv ("crate_xfade");
+            cp.lowCutHz = pv ("crate_lowcut"); cp.xfadeMs = pv ("crate_xfade"); cp.loudMatch = pv ("crate_loudmatch") > 0.5f;
             // duck the beat while the vocal is singing (smooth, up to -12 dB)
             const float duck = pv ("crate_duck") / 100.0f;
             if (duck > 0.0f) cp.beatGain *= juce::Decibels::decibelsToGain (-12.0f * duck * juce::jlimit (0.0f, 1.0f, crateCore.vocalActivity() * 8.0f));
             crateCore.process (buffer.getWritePointer (0), buffer.getWritePointer (1), numSamples, ct, cp, crateVocalLatOn ? crateCore.vocalShiftLatency() : 0);
+            crateHostPpq.store (ct.ppq); crateHostBpm.store (ct.bpm); crateHostBar.store (ct.beatsPerBar); crateRunning.store (ct.playing);
         }
         if (moduleId == SolutionDSP::ModuleId::Anchor)
         {
@@ -2509,6 +2511,7 @@ juce::var SolutionAudioProcessor::crateStatus() const
     o->setProperty ("vocalKey", SolutionDSP::Crate::keyName (vk)); o->setProperty ("vocalKeyIndex", vk);
     o->setProperty ("vocalCents", std::round (crateVocalCents.load()));
     o->setProperty ("preview", cratePreview.load());
+    o->setProperty ("ppq", crateHostPpq.load()); o->setProperty ("bpmHost", crateHostBpm.load()); o->setProperty ("beatsPerBar", crateHostBar.load()); o->setProperty ("running", crateRunning.load());
     o->setProperty ("error", crateError);
     if (crateLib != nullptr) { o->setProperty ("scanning", crateLib->isScanning()); o->setProperty ("scanDone", crateLib->scanDone()); o->setProperty ("scanTotal", crateLib->scanTotal()); }
     return juce::var (o);

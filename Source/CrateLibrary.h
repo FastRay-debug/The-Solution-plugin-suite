@@ -22,6 +22,7 @@ namespace SolutionDSP { namespace Crate {
         bool analysed = false, failed = false;
         int stars = 0;              // 0-5 (5 = favourite)
         juce::String notes, producer, lease;
+        std::array<float, 4> cues { -1.0f, -1.0f, -1.0f, -1.0f };   // hot cues (seconds into the file, -1 = empty)
     };
 
     class Library : private juce::Thread
@@ -78,6 +79,11 @@ namespace SolutionDSP { namespace Crate {
             { std::lock_guard<std::mutex> g (lock); auto it = byPath.find (path); if (it != byPath.end()) { it->second.notes = notes; it->second.producer = producer; it->second.lease = lease; } }
             save();
         }
+        void setCue (const juce::String& path, int slot, float sec)
+        {
+            { std::lock_guard<std::mutex> g (lock); auto it = byPath.find (path); if (it != byPath.end() && slot >= 0 && slot < 4) it->second.cues[(size_t) slot] = sec; }
+            save();
+        }
         // Moved files: find a file with the same name and size somewhere in the crate.
         juce::String relink (const juce::String& missingPath, juce::int64 size) const
         {
@@ -122,6 +128,7 @@ namespace SolutionDSP { namespace Crate {
         std::map<juce::String, Entry> byPath;
         std::atomic<bool> wantScan { false }, scanning { false };
         std::atomic<int> done { 0 }, total { 0 }, changes { 0 };
+        juce::uint32 lastScanMs = 0;
         juce::ThreadPool pool { 2 };
 
         bool inFolders (const juce::String& path) const
@@ -134,7 +141,7 @@ namespace SolutionDSP { namespace Crate {
         {
             while (! threadShouldExit())
             {
-                if (wantScan.exchange (false)) scan();
+                if (wantScan.exchange (false) || juce::Time::getMillisecondCounter() - lastScanMs > 120000) scan();   // watch folders: new beats show up
                 wait (2000);
             }
         }
@@ -170,6 +177,7 @@ namespace SolutionDSP { namespace Crate {
                 done.fetch_add (1);
             }
             save();
+            lastScanMs = juce::Time::getMillisecondCounter();
             scanning.store (false);
         }
 
@@ -208,7 +216,7 @@ namespace SolutionDSP { namespace Crate {
                     o->setProperty ("bpm", e.a.bpm); o->setProperty ("bc", e.a.bpmConfidence); o->setProperty ("fb", e.a.firstBeatSec); o->setProperty ("db", e.a.downbeatSec);
                     o->setProperty ("key", e.a.key); o->setProperty ("kc", e.a.keyConfidence); o->setProperty ("tc", e.a.tuningCents);
                     o->setProperty ("lufs", e.a.lufs); o->setProperty ("len", e.a.lengthSec);
-                    o->setProperty ("ch", arr (e.a.chroma.data(), 12)); o->setProperty ("tb", arr (e.a.timbre.data(), 8));
+                    o->setProperty ("ch", arr (e.a.chroma.data(), 12)); o->setProperty ("tb", arr (e.a.timbre.data(), 8)); o->setProperty ("th", arr (e.a.thumb.data(), 160)); o->setProperty ("cu", arr (e.cues.data(), 4));
                     o->setProperty ("st", e.stars); o->setProperty ("no", e.notes); o->setProperty ("pr", e.producer); o->setProperty ("le", e.lease);
                     items.add (juce::var (o));
                 }
@@ -234,6 +242,8 @@ namespace SolutionDSP { namespace Crate {
                     e.a.key = o["key"]; e.a.keyConfidence = o["kc"]; e.a.tuningCents = o["tc"]; e.a.lufs = o["lufs"]; e.a.lengthSec = o["len"];
                     if (auto* c = o["ch"].getArray()) for (int i = 0; i < 12 && i < c->size(); ++i) e.a.chroma[(size_t) i] = (float) (double) (*c)[i];
                     if (auto* c = o["tb"].getArray()) for (int i = 0; i < 8 && i < c->size(); ++i) e.a.timbre[(size_t) i] = (float) (double) (*c)[i];
+                    if (auto* c = o["th"].getArray()) for (int i = 0; i < 160 && i < c->size(); ++i) e.a.thumb[(size_t) i] = (float) (double) (*c)[i];
+                    if (auto* c = o["cu"].getArray()) for (int i = 0; i < 4 && i < c->size(); ++i) e.cues[(size_t) i] = (float) (double) (*c)[i];
                     e.stars = o["st"]; e.notes = o["no"].toString(); e.producer = o["pr"].toString(); e.lease = o["le"].toString();
                     byPath[e.path] = e;
                 }

@@ -2766,6 +2766,48 @@ static void testCrate()
     }
 }
 
+
+static void testCrateLibrary()
+{
+    using namespace CrateTest;
+    std::printf ("The Crate library...\n");
+    auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("crate_test_" + juce::String (juce::Random::getSystemRandom().nextInt()));
+    dir.getChildFile ("sub").createDirectory();
+    juce::WavAudioFormat wav;
+    auto write = [&] (const juce::File& f, const juce::AudioBuffer<float>& b) {
+        std::unique_ptr<juce::OutputStream> os (f.createOutputStream());
+        std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), 44100.0, 2, 16, {}, 0));
+        if (w != nullptr) { os.release(); w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples()); } };
+    write (dir.getChildFile ("Beat A.wav"), clickTrack (44100.0, 92.0, 20.0, 0.4));
+    write (dir.getChildFile ("sub").getChildFile ("Beat B.wav"), clickTrack (44100.0, 140.0, 20.0, 0.2));
+    dir.getChildFile ("notes.txt").replaceWithText ("not audio");
+    const auto index = dir.getChildFile ("index.json");
+    {
+        Library lib (index);
+        lib.addFolder (dir);
+        for (int i = 0; i < 400 && (lib.isScanning() || lib.entries().size() < 2); ++i) juce::Thread::sleep (50);
+        auto es = lib.entries();
+        EXPECT (es.size() == 2, "Crate library found %d beats (want 2, sub-folders included, text ignored)", (int) es.size());
+        bool ok = es.size() == 2 && std::abs (es[0].a.bpm - 92.0) < 0.6 && std::abs (es[1].a.bpm - 140.0) < 0.6;
+        EXPECT (ok, "Crate library analysed tempos");
+        lib.setStars (dir.getChildFile ("Beat A.wav").getFullPathName(), 5);
+        lib.setCue (dir.getChildFile ("Beat A.wav").getFullPathName(), 1, 12.5f);
+    }
+    {
+        Library lib (index);                 // a new instance (another plugin, next session) reads the cache
+        auto es = lib.entries();
+        EXPECT (es.size() == 2 && es[0].analysed && es[0].stars == 5 && std::abs (es[0].cues[1] - 12.5f) < 0.01f, "Crate index cache round-trips (stars, cues, analysis)");
+        juce::String err; auto b = lib.decode (dir.getChildFile ("Beat A.wav"), err);
+        EXPECT (b != nullptr && b->audio.getNumSamples() > 44100 * 19 && std::abs (b->a.bpm - 92.0) < 0.6, "Crate decodes a beat with its cached analysis");
+        // a moved file is found again by name + size
+        dir.getChildFile ("moved").createDirectory();
+        dir.getChildFile ("sub").getChildFile ("Beat B.wav").moveFileTo (dir.getChildFile ("moved").getChildFile ("Beat B.wav"));
+        lib.rescan(); for (int i = 0; i < 400 && (lib.isScanning() || lib.relink ("/nowhere/Beat B.wav", 0).isEmpty()); ++i) juce::Thread::sleep (50);
+        EXPECT (lib.relink ("/old/place/Beat B.wav", 0).endsWith ("moved" + juce::String (juce::File::getSeparatorString()) + "Beat B.wav"), "Crate relinks a moved beat");
+    }
+    dir.deleteRecursively();
+}
+
 static void testDiagnostics()
 {
     std::printf ("Diagnostics: real counters + real system readings\n");
@@ -2860,6 +2902,7 @@ int main()
     testAiAnalyzeCinema();
     testDiagnostics();
     testCrate();
+    testCrateLibrary();
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

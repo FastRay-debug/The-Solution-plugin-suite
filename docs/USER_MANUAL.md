@@ -2,7 +2,7 @@
 
 **Billet Audio · The Solution Suite · version 0.2.0**
 
-Thirteen plugins that share one engine, one look and one set of shortcuts. Learn one and you know them all.
+Fourteen plugins that share one engine, one look and one set of shortcuts. Learn one and you know them all.
 
 > **Ctrl = ⌘ (Cmd) on a Mac. Alt = ⌥ (Option).** Shortcuts work while the plugin window has focus (click it once).
 > Space is left to your DAW for play/stop. Every shortcut can be changed in the Shortcut Manager (**Ctrl+Shift+K**).
@@ -22,7 +22,8 @@ Thirteen plugins that share one engine, one look and one set of shortcuts. Learn
 10. [Working across tracks (Rack Link)](#10-working-across-tracks-rack-link)
 11. [Surround, Atmos beds and ambisonics](#11-surround-atmos-beds-and-ambisonics)
 12. [Control from anywhere](#12-control-from-anywhere)
-13. [The 13 modules](#13-the-13-modules)
+13. [The 14 modules](#13-the-14-modules)
+   - [The Crate: swap the beat under your vocals](#the-crate-swap-the-beat-under-your-vocals)
 14. [Safety, recovery and performance](#14-safety-recovery-and-performance)
 15. [Keyboard shortcuts (complete)](#15-keyboard-shortcuts-complete)
 16. [Files and folders](#16-files-and-folders)
@@ -273,7 +274,7 @@ Press **L** (or click **LK**) to see every Solution instance in the session.
 
 ---
 
-## 13. The 13 modules
+## 13. The 14 modules
 
 Every module starts neutral, and its extra engines are off until you turn them up.
 
@@ -292,8 +293,35 @@ Every module starts neutral, and its extra engines are off until you turn them u
 | **Innerspace** | Immersive space and depth |
 | **The Matrix** | Session-wide modulation (4 LFOs, envelopes, macros, 32 routes) |
 | **The Scope** | Analysis and session glue: diagnostics, meters, suite-wide Glue |
+| **The Crate** | Beat swapper: browse a folder of beats and hear any of them under your vocals, in time and in key (see below) |
 
 ---
+
+### The Crate: swap the beat under your vocals
+
+Don't love the beat? Put **The Crate** on your vocal track (or vocal bus), open it (**Ctrl+Alt+R**, it opens by itself the first
+time) and click **＋ FOLDER** to add a folder of beats (MP3, WAV, AIFF, FLAC, OGG; sub-folders included; new files appear by
+themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and loudness**.
+
+- **Double-click a beat (or Enter):** it plays under your vocals **stretched to your session tempo and lined up on the bar**. A new
+  beat waits for the next bar line, then crossfades in (Shift+Enter switches straight away). Bouncing renders the same thing.
+- **Key match (Shift+K): Off · Move beat · Move vocals.** Move beat pitch-shifts the beat to your vocals' key (smallest move,
+  ±6 semitones, tuning corrected to the cent). Move vocals pitch-shifts your voice to the beat's key instead (formant-preserving;
+  the DAW compensates its delay while it's on). Your vocals' key is detected from the last 30 s of singing, or set it by hand.
+- **Tempo:** Auto plays each beat at half, normal or double time, whichever is nearest your session; or force ½× / 1× / 2×.
+- **FIT score** on every beat: how well it suits your vocals (key, how far it stretches, room left for the voice, groove). Sort by it.
+- **Deck view:** Now Playing (spinning record, waveform, hot cues) and Next Up with **DROP ⇥**. **List view** for a plain list.
+- **Autopilot (4 or 8 bars):** a new best-fitting beat every few bars while you listen. **K** keeps it (shortlist), **X** skips.
+- **≈ More like this (M):** sorts the crate by how much each beat sounds like the one playing.
+- **Hot cues 1–4:** Shift+click (or Shift+1–4) sets a cue; click jumps the beat there from the next bar.
+- **Line it up:** drag across the waveform to choose where the beat sits against your song; ◄ ► nudge 10 ms (Shift = 1 ms);
+  −1 / +1 beat.
+- **Mix:** beat level, vocal level, duck the beat while you sing, low cut on the beat, **Match loudness** (on: every beat at the
+  same loudness, so a louder beat never wins just for being louder).
+- **Vocals from other tracks:** set *Sidechain Send* on those tracks' Solution plugins, then *Vocals: + Sidechain A–D* here.
+- **Preview:** DAW stopped? ▶ PREVIEW plays from The Crate's own clock.
+- **↶ BACK / Ctrl+Z** returns to the beat before; **■ STOP** turns the beat off; ★ stars beats; the filters show ★ only, beats that
+  fit your key, or a BPM range. Moved files are found again by name and size.
 
 ## 14. Safety, recovery and performance
 
@@ -374,6 +402,8 @@ Every module starts neutral, and its extra engines are off until you turn them u
 | Ctrl+Alt+U | Analog VU full screen (V flips the pop-out) |
 | Ctrl+Alt+A | Test-tone analyser |
 | Shift+E | Pre-Render check |
+| Ctrl+Alt+R | Open The Crate |
+| Ctrl+Alt+] / [ | The Crate: next / previous beat |
 | Ctrl+Alt+L · Ctrl+Alt+D | Lookahead limiter · DC Guard |
 | Ctrl+Alt+G | Auto Safe Mode |
 
@@ -413,6 +443,21 @@ Every module starts neutral, and its extra engines are off until you turn them u
 | F / Ctrl+0 | Reset view |
 | P · Shift+P | Draw motion path · motion on/off |
 | Shift+F | Fly through the mix |
+
+### The Crate (while it's open)
+
+| Key | Action |
+|---|---|
+| ↑ / ↓ | Pick a beat |
+| Enter · Shift+Enter | Play from the next bar · play now |
+| K · X | Keep (shortlist) · skip |
+| M | More like this |
+| 1–4 · Shift+1–4 | Jump to cue · set cue |
+| Shift+K | Key match mode |
+| Tab | Deck / List |
+| / | Search |
+| Ctrl+Z | Previous beat |
+| Esc | Close |
 
 ### Basic view
 

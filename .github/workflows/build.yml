@@ -110,7 +110,7 @@ jobs:
           Copy-Item "packaging/skins.json" "$out/Skins" -Force
           $n = (Get-ChildItem "$out/VST3" -Directory).Count
           Write-Host "Collected $n VST3 plugins"
-          if ($n -ne 13) { throw "Expected 13 VST3 plugins, found $n" }
+          if ($n -ne 14) { throw "Expected 14 VST3 plugins, found $n" }
 
       - name: Webcam head tracking files (offline face model)
         shell: bash
@@ -182,7 +182,7 @@ jobs:
             -exec codesign --force --deep --sign - {} \;
           n=$(ls -d "$out"/AU/*.component | wc -l | tr -d ' ')
           echo "Collected $n AU plugins"
-          [ "$n" -eq 13 ] || { echo "Expected 13 AU plugins, found $n"; exit 1; }
+          [ "$n" -eq 14 ] || { echo "Expected 14 AU plugins, found $n"; exit 1; }
 
       - name: Validate plugins (auval + pluginval, report only)
         continue-on-error: true
@@ -192,7 +192,7 @@ jobs:
           cp -R "The Solution"/AU/*.component ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar 2>/dev/null; sleep 3
           fail=0
-          for code in Bnk1 Stg1 Lnd1 Lft1 Orb1 Brg1 Vod1 Anc1 Eth1 Mos1 Inn1 Mtx1 Scp1; do
+          for code in Bnk1 Stg1 Lnd1 Lft1 Orb1 Brg1 Vod1 Anc1 Eth1 Mos1 Inn1 Mtx1 Scp1 Crt1; do
             auval -strict -v aufx $code Fstm > "validation/auval_$code.txt" 2>&1
             if grep -q "AU VALIDATION SUCCEEDED" "validation/auval_$code.txt"; then echo "auval $code: PASS"; else echo "::warning::auval $code FAILED"; fail=1; fi
           done

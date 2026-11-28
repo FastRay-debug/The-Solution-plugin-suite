@@ -67,6 +67,7 @@ Name: "modules\mosaic"; Description: "The Mosaic"; Types: full custom
 Name: "modules\innerspace"; Description: "Innerspace"; Types: full custom
 Name: "modules\matrix"; Description: "The Matrix"; Types: full custom
 Name: "modules\scope"; Description: "The Scope"; Types: full custom
+Name: "modules\crate"; Description: "The Crate (beat swapper)"; Types: full custom
 
 [Files]
 Source: "{#Src}\Utility\Solution Utility.exe"; DestDir: "{app}\Utility"; Components: utility; Flags: ignoreversion skipifsourcedoesntexist
@@ -161,6 +162,13 @@ Source: "{#Src}\CLAP\The Scope.clap"; DestDir: "{commoncf64}\CLAP\The Solution";
 Source: "{#Src}\AAX\The Scope.aaxplugin\*"; DestDir: "{commoncf64}\Avid\Audio\Plug-Ins\The Solution\The Scope.aaxplugin"; Components: formats\aax and modules\scope; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 #endif
 Source: "{#Src}\Standalone\The Scope.exe"; DestDir: "{app}\Standalone"; Components: formats\standalone and modules\scope; Flags: ignoreversion skipifsourcedoesntexist
+; The Crate
+Source: "{#Src}\VST3\The Crate.vst3\*"; DestDir: "{commoncf64}\VST3\The Solution\The Crate.vst3"; Components: formats\vst3 and modules\crate; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+Source: "{#Src}\CLAP\The Crate.clap"; DestDir: "{commoncf64}\CLAP\The Solution"; Components: formats\clap and modules\crate; Flags: ignoreversion skipifsourcedoesntexist
+#if HasAAX
+Source: "{#Src}\AAX\The Crate.aaxplugin\*"; DestDir: "{commoncf64}\Avid\Audio\Plug-Ins\The Solution\The Crate.aaxplugin"; Components: formats\aax and modules\crate; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+#endif
+Source: "{#Src}\Standalone\The Crate.exe"; DestDir: "{app}\Standalone"; Components: formats\standalone and modules\crate; Flags: ignoreversion skipifsourcedoesntexist
 ; Shared skins
 Source: "{#Src}\Skins\lincoln69.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: skins; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#Src}\FaceTracking\*"; DestDir: "{commonappdata}\Billet Audio\The Solution\FaceTracking"; Components: facetrack; Flags: ignoreversion skipifsourcedoesntexist
@@ -180,6 +188,7 @@ Name: "{group}\The Mosaic"; Filename: "{app}\Standalone\The Mosaic.exe"; Compone
 Name: "{group}\Innerspace"; Filename: "{app}\Standalone\Innerspace.exe"; Components: formats\standalone and modules\innerspace; Check: StandaloneExists('Innerspace')
 Name: "{group}\The Matrix"; Filename: "{app}\Standalone\The Matrix.exe"; Components: formats\standalone and modules\matrix; Check: StandaloneExists('The Matrix')
 Name: "{group}\The Scope"; Filename: "{app}\Standalone\The Scope.exe"; Components: formats\standalone and modules\scope; Check: StandaloneExists('The Scope')
+Name: "{group}\The Crate"; Filename: "{app}\Standalone\The Crate.exe"; Components: formats\standalone and modules\crate; Check: StandaloneExists('The Crate')
 Name: "{group}\Uninstall The Solution Suite"; Filename: "{uninstallexe}"
 
 [Code]

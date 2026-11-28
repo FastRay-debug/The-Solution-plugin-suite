@@ -64,6 +64,7 @@ namespace SolutionDSP { namespace Crate {
             double offsetBeats = 0.0, offsetMs = 0.0;
             bool switchOnBar = true, loop = true;
             float lowCutHz = 20.0f, xfadeMs = 30.0f;
+            bool loudMatch = false; double targetLufs = -16.0;   // every beat at the same loudness
         };
         struct Transport { bool playing = false; double ppq = 0.0, bpm = 120.0, beatsPerBar = 4.0; };
 
@@ -238,6 +239,8 @@ namespace SolutionDSP { namespace Crate {
                         const Beat& b = *decks[(size_t) k].beat;
                         const double s = p.keyMode == keyMoveBeat ? shiftFor (b.a.key, b.a.tuningCents, p.vocalKey, p.vocalCents) : 0.0;
                         const double rt = renderDeck (decks[(size_t) k], deckBuf[(size_t) k], n, ppq0, t, p, s);
+                        if (p.loudMatch && b.a.lufs > -60.0)
+                            deckBuf[(size_t) k].applyGain (0, n, juce::Decibels::decibelsToGain ((float) juce::jlimit (-12.0, 12.0, p.targetLufs - b.a.lufs)));
                         if (k == current) { beatShift = s; rate = rt; }
                     }
             }
