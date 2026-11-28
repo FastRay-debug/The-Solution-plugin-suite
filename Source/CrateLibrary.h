@@ -86,6 +86,60 @@ namespace SolutionDSP { namespace Crate {
             save();
         }
         void runJob (std::function<void()> job) { pool.addJob (std::move (job)); }
+
+        // Import a DJ library: rekordbox XML, iTunes / Music Library XML (file:// locations) or a Serato .crate.
+        // The folders those tracks live in join the crate. Returns how many existing tracks were found.
+        int importDjLibrary (const juce::File& f)
+        {
+            juce::StringArray paths;
+            if (f.hasFileExtension ("crate"))
+            {   // Serato: "ptrk" + 4-byte big-endian length + UTF-16BE path (relative to the drive root)
+                juce::MemoryBlock mb; if (! f.loadFileAsData (mb)) return 0;
+                const auto* d = static_cast<const juce::uint8*> (mb.getData()); const size_t n = mb.getSize();
+                for (size_t i = 0; i + 8 < n; ++i)
+                    if (d[i] == 'p' && d[i + 1] == 't' && d[i + 2] == 'r' && d[i + 3] == 'k')
+                    {
+                        const size_t len = ((size_t) d[i + 4] << 24) | ((size_t) d[i + 5] << 16) | ((size_t) d[i + 6] << 8) | d[i + 7];
+                        if (i + 8 + len > n || len > 4096) continue;
+                        juce::String sPath; for (size_t k = 0; k + 1 < len; k += 2) sPath += (juce::juce_wchar) ((d[i + 8 + k] << 8) | d[i + 9 + k]);
+                       #if JUCE_WINDOWS
+                        sPath = f.getFullPathName().substring (0, 2) + "\\" + sPath.replaceCharacter ('/', '\\');
+                       #else
+                        if (! sPath.startsWith ("/")) sPath = "/" + sPath;
+                       #endif
+                        paths.add (sPath); i += 8 + len - 1;
+                    }
+            }
+            else
+            {   // XML: every file:// location (rekordbox Location="...", iTunes <string>file://...</string>)
+                const auto text = f.loadFileAsString();
+                for (int at = text.indexOf ("file://"); at >= 0; at = text.indexOf (at + 7, "file://"))
+                {
+                    int end = at; while (end < text.length() && text[end] != '"' && text[end] != '<' && text[end] != '\n') ++end;
+                    auto url = juce::URL::removeEscapeChars (text.substring (at, end).replace ("&amp;", "&").replace ("&#38;", "&"));
+                    url = url.fromFirstOccurrenceOf ("file://", false, false);
+                    if (url.startsWith ("localhost")) url = url.substring (9);
+                   #if JUCE_WINDOWS
+                    if (url.startsWith ("/") && url.length() > 2 && url[2] == ':') url = url.substring (1);
+                    url = url.replaceCharacter ('/', '\\');
+                   #endif
+                    paths.add (url);
+                }
+            }
+            juce::StringArray folders; int found = 0;
+            for (auto& p : paths)
+            {
+                const juce::File t (p);
+                if (! t.existsAsFile() || ! extensions().contains (t.getFileExtension().toLowerCase())) continue;
+                ++found; folders.addIfNotAlreadyThere (t.getParentDirectory().getFullPathName());
+            }
+            {
+                std::lock_guard<std::mutex> g (lock);
+                for (auto& fo : folders) { bool covered = false; for (auto& ex : this->folders) if (fo.startsWithIgnoreCase (ex)) covered = true; if (! covered) this->folders.addIfNotAlreadyThere (fo); }
+            }
+            if (found > 0) { save(); rescan(); }
+            return found;
+        }
         void setCue (const juce::String& path, int slot, float sec)
         {
             { std::lock_guard<std::mutex> g (lock); auto it = byPath.find (path); if (it != byPath.end() && slot >= 0 && slot < 4) it->second.cues[(size_t) slot] = sec; }

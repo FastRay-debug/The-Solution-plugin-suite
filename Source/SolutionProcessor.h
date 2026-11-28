@@ -39,6 +39,7 @@
 #include "MosaicCore.h"
 #include "CrateLibrary.h"
 #include "CrateRender.h"
+#include "CrateDj.h"
 #include "VoidCore.h"
 #include "OrbitCore.h"
 #include "LandCore.h"
@@ -255,6 +256,10 @@ public:
     // from the Crate screen: what's next up (the phone's "next" plays it)
     void crateSetNextUp (const juce::String& path) { crateNextUp = path; }
     void crateRemoteCommand (const juce::String& cmd, const juce::var& args);
+    // DJ mode (two decks, mixer, FX, sampler, REC). Commands from the Crate screen; status for its meters.
+    void crateDjCommand (const juce::var& d);
+    juce::var crateDjStatus() const;
+    bool crateDjMode() const { return crateDjOn.load(); }
     juce::var crateStatus() const;
     int crateLatency() const { return crateVocalLatOn ? crateCore.vocalShiftLatency() : 0; }
     bool mosaicActive() const { return moduleId == SolutionDSP::ModuleId::Mosaic && apvts.getRawParameterValue ("mosaic_on")->load() > 0.5f; }
@@ -533,6 +538,13 @@ private:
     juce::String crateError;
     bool crateWantsVocalLatency() const { return isCrate() && (int) apvts.getRawParameterValue ("crate_key_mode")->load() == SolutionDSP::Crate::CrateCore::keyMoveVocals; }
     void crateTick();
+    SolutionDSP::Crate::DjEngine crateDj;
+    std::atomic<bool> crateDjOn { false };
+    std::vector<SolutionDSP::Crate::BeatPtr> crateDjKeep;        // deck + pad beats stay alive here
+    std::array<SolutionDSP::Crate::BeatPtr, 2> crateDjDeck {}; std::array<SolutionDSP::Crate::BeatPtr, SolutionDSP::Crate::DjEngine::numPads> crateDjPad {};
+    std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> crateDjWriter; juce::SpinLock crateDjWriterLock;
+    std::atomic<juce::int64> crateDjRecSamples { 0 }; juce::File crateDjRecFile;
+    juce::String crateDjBeforePath;                               // the beat-swap beat to bring back when DJ mode ends
     juce::String crateNextUp;
     // capture
     juce::TimeSliceThread crateWriterThread { "Crate take writer" };

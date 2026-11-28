@@ -933,6 +933,29 @@
     }
     @media (max-width: 760px) { .cr-row { grid-template-columns: 22px 1fr 40px 50px 44px; } .cr-row > :nth-child(n+6) { display: none; } }
     @media (max-width: 560px) { .cr-decks { grid-template-columns: 1fr; } }
+    /* ---------- The Crate: DJ mode ---------- */
+    #crDj { display: none; grid-template-columns: 1fr 210px 1fr; gap: 6px; }
+    .dj-deck { border: 1px solid var(--bezel); border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 0; background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(0,0,0,.3)); }
+    .dj-deck.active { border-color: var(--accent); }
+    .dj-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 10px; color: var(--mute); }
+    .dj-head b { color: var(--text); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dj-body { display: flex; gap: 6px; align-items: center; }
+    .dj-jog { width: 150px; height: 150px; flex: none; cursor: grab; touch-action: none; }
+    .dj-ctrls { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .dj-row { display: flex; gap: 3px; flex-wrap: wrap; align-items: center; }
+    .dj-row button { font-size: 9px; padding: 2px 5px; min-width: 24px; }
+    .dj-row button.on, .dj-pads button.on { background: var(--accent); color: #000; }
+    .dj-play { font-size: 12px !important; font-weight: 800; min-width: 44px !important; }
+    .dj-pitch { writing-mode: vertical-lr; direction: rtl; height: 140px; width: 18px; }
+    .dj-body { flex-wrap: wrap; } .dj-ctrls { min-width: 150px; }
+    .dj-mixer { border: 1px solid var(--bezel); border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px; font-size: 9px; }
+    .dj-mixer .dj-ch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .dj-mixer label { display: flex; flex-direction: column; color: var(--mute); gap: 1px; } .dj-mixer input[type=range] { width: 100%; }
+    .dj-pads { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+    .dj-pads button { font-size: 8px; padding: 6px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dj-wave { width: 100%; height: 30px; border: 1px solid var(--bezel); border-radius: 4px; background: #05070a; cursor: pointer; }
+    @media (max-height: 600px) { #crateModal .modal-box { overflow-y: auto; } #crateModal .cr-browser { flex: none; height: 220px; } }
+    @media (max-width: 900px), (max-height: 600px) { .dj-jog { width: 64px; height: 64px; } .dj-pitch { height: 60px; } .dj-ctrls { min-width: 0; } #crDj { grid-template-columns: 1fr 160px 1fr; } .dj-pads button { padding: 2px 1px; } .dj-mixer .dj-ch label { font-size: 8px; } }
   </style>
 </head>
 <body>
@@ -1966,7 +1989,7 @@
     <div class="modal-box">
       <div class="cr-top">
         <span class="cr-title">▤ THE CRATE</span>
-        <span class="cr-seg" data-tip="Layout: Deck (now playing + next up), Galaxy (your whole crate as stars: similar beats cluster, colour = key, size = fit) or a plain List. Tab switches while the Crate is open."><button data-lay="deck" onclick="crSetLayout('deck')">DECK</button><button data-lay="galaxy" onclick="crSetLayout('galaxy')">GALAXY</button><button data-lay="list" onclick="crSetLayout('list')">LIST</button></span>
+        <span class="cr-seg" data-tip="Layout: Deck (now playing + next up), Galaxy (your whole crate as stars: similar beats cluster, colour = key, size = fit) or a plain List. Tab switches while the Crate is open."><button data-lay="deck" onclick="crSetLayout('deck')">DECK</button><button data-lay="galaxy" onclick="crSetLayout('galaxy')">GALAXY</button><button data-lay="dj" onclick="crSetLayout('dj')">DJ</button><button data-lay="list" onclick="crSetLayout('list')">LIST</button></span>
         <span class="cr-seg" data-tip="Key match (Shift+K): Off · move the beat to your vocals' key · move your vocals to the beat's key"><button data-km="0" onclick="crKeyMode(0)">KEY OFF</button><button data-km="1" onclick="crKeyMode(1)">MOVE BEAT</button><button data-km="2" onclick="crKeyMode(2)">MOVE VOCALS</button></span>
         <span class="cr-seg" data-tip="Autopilot: plays the next best-fitting beat every 4 or 8 bars while you listen. K keeps one (shortlist), X skips."><button data-ap="0" onclick="crAutopilot(0)">AUTO OFF</button><button data-ap="4" onclick="crAutopilot(4)">4 BARS</button><button data-ap="8" onclick="crAutopilot(8)">8 BARS</button></span>
         <button id="crPreviewBtn" onclick="crTogglePreview()" style="font-size:9px;" data-tip="Your DAW is stopped? Play the beats from The Crate's own clock to audition them">▶ PREVIEW</button>
@@ -2019,6 +2042,43 @@
           <div class="cr-btns"><button onclick="crSkip()" data-tip="Skip to the next beat (X)">⏭ SKIP</button><button onclick="crRandom()" data-tip="Any beat at random">🎲 RANDOM</button></div>
         </div>
       </div>
+      <div id="crDj">
+        <div class="dj-deck" id="djDeck0" data-deck="0"></div>
+        <div class="dj-mixer">
+          <div style="display:flex;justify-content:space-between;align-items:center;color:var(--gold);letter-spacing:.1em;"><span>MIXER</span><button id="djRec" onclick="djRec()" style="font-size:9px;" data-tip="Record the DJ mix (decks, sampler, your vocal) to Documents/Billet Audio/Crate Mixes">● REC</button></div>
+          <div class="dj-ch">
+            <label data-tip="Deck A high">HI A<input type="range" data-sync="dj_a_hi" min="-26" max="6" step="0.1" value="0" oninput="bind('dj_a_hi', +this.value, '', 1)" ondblclick="crSetParam('dj_a_hi', 0)"></label>
+            <label data-tip="Deck B high">HI B<input type="range" data-sync="dj_b_hi" min="-26" max="6" step="0.1" value="0" oninput="bind('dj_b_hi', +this.value, '', 1)" ondblclick="crSetParam('dj_b_hi', 0)"></label>
+            <label data-tip="Deck A mid">MID A<input type="range" data-sync="dj_a_mid" min="-26" max="6" step="0.1" value="0" oninput="bind('dj_a_mid', +this.value, '', 1)" ondblclick="crSetParam('dj_a_mid', 0)"></label>
+            <label data-tip="Deck B mid">MID B<input type="range" data-sync="dj_b_mid" min="-26" max="6" step="0.1" value="0" oninput="bind('dj_b_mid', +this.value, '', 1)" ondblclick="crSetParam('dj_b_mid', 0)"></label>
+            <label data-tip="Deck A low (all the way down = kill)">LOW A<input type="range" data-sync="dj_a_lo" min="-26" max="6" step="0.1" value="0" oninput="bind('dj_a_lo', +this.value, '', 1)" ondblclick="crSetParam('dj_a_lo', 0)"></label>
+            <label data-tip="Deck B low (all the way down = kill)">LOW B<input type="range" data-sync="dj_b_lo" min="-26" max="6" step="0.1" value="0" oninput="bind('dj_b_lo', +this.value, '', 1)" ondblclick="crSetParam('dj_b_lo', 0)"></label>
+            <label data-tip="Deck A filter: left = low-pass, right = high-pass, middle = off">FILTER A<input type="range" data-sync="dj_a_filter" min="-1" max="1" step="0.001" value="0" oninput="bind('dj_a_filter', +this.value, '', 1)" ondblclick="crSetParam('dj_a_filter', 0)"></label>
+            <label data-tip="Deck B filter: left = low-pass, right = high-pass, middle = off">FILTER B<input type="range" data-sync="dj_b_filter" min="-1" max="1" step="0.001" value="0" oninput="bind('dj_b_filter', +this.value, '', 1)" ondblclick="crSetParam('dj_b_filter', 0)"></label>
+            <label data-tip="Deck A volume">VOL A<input type="range" data-sync="dj_a_vol" min="0" max="1" step="0.001" value="0.8" oninput="bind('dj_a_vol', +this.value, '', 1)"></label>
+            <label data-tip="Deck B volume">VOL B<input type="range" data-sync="dj_b_vol" min="0" max="1" step="0.001" value="0.8" oninput="bind('dj_b_vol', +this.value, '', 1)"></label>
+          </div>
+          <label data-tip="Crossfader (← / → keys). Double-click = centre.">CROSSFADER<input type="range" data-sync="dj_xfade" min="0" max="1" step="0.001" value="0.5" oninput="bind('dj_xfade', +this.value, '', 1)" ondblclick="crSetParam('dj_xfade', 0.5)"></label>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <select data-sync="dj_xcurve" onchange="bind('dj_xcurve', +this.value, '', 1)" style="font-size:9px;" data-tip="Crossfader curve: Smooth for blends, Cut for scratching"><option value="0">Smooth</option><option value="1">Cut</option></select>
+            <select data-sync="dj_fx" onchange="bind('dj_fx', +this.value, '', 1)" style="font-size:9px;" data-tip="FX unit (decks with FX on send to it)"><option value="0">Echo</option><option value="1">Reverb</option><option value="2">Flanger</option></select>
+            <select data-sync="dj_fx_beats" onchange="bind('dj_fx_beats', +this.value, '', 1)" style="font-size:9px;" data-tip="FX time, in beats"><option value="0">1/4</option><option value="1">1/2</option><option value="2">3/4</option><option value="3">1</option><option value="4">2</option></select>
+          </div>
+          <label data-tip="FX amount">FX<input type="range" data-sync="dj_fx_amt" min="0" max="1" step="0.001" value="0" oninput="bind('dj_fx_amt', +this.value, '', 1)"></label>
+          <label data-tip="Your vocal as a channel on the mixer">VOCAL<input type="range" data-sync="dj_vocal" min="-60" max="12" step="0.1" value="0" oninput="bind('dj_vocal', +this.value, '', 1)" ondblclick="crSetParam('dj_vocal', 0)"></label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <label style="flex-direction:row;gap:2px;align-items:center;" data-tip="When your DAW plays, the decks follow its tempo and bars (beat-swap style). Off = free DJ clock."><input type="checkbox" data-sync="dj_follow_daw" onchange="bind('dj_follow_daw', this.checked ? 1 : 0, '', 1)" checked>Follow DAW</label>
+            <label style="flex-direction:row;gap:2px;align-items:center;" data-tip="Automix: when a track nears its end, the best-fitting next beat is loaded on the other deck, synced, and blended in over 8 bars"><input type="checkbox" id="djAuto" onchange="djAutoOn = this.checked; flashHint(djAutoOn ? 'Automix on' : 'Automix off')">Automix</label>
+            <label style="flex-direction:row;gap:2px;align-items:center;" data-tip="Sampler pads wait for the next beat"><input type="checkbox" id="djQuant" checked onchange="emit('crate', { cmd: 'dj', args: { cmd: 'quantize', on: this.checked } })">Quantise</label>
+          </div>
+        </div>
+        <div class="dj-deck" id="djDeck1" data-deck="1"></div>
+        <div style="grid-column:1/-1;display:flex;gap:6px;align-items:center;">
+          <span style="font-size:8px;letter-spacing:.12em;color:var(--mute);">SAMPLER</span>
+          <div class="dj-pads" id="djPads" style="flex:1"></div>
+          <label style="font-size:9px;color:var(--mute);display:flex;gap:3px;align-items:center;" data-tip="Sampler level">LVL<input type="range" data-sync="dj_sampler" min="0" max="1" step="0.001" value="0.8" oninput="bind('dj_sampler', +this.value, '', 1)" style="width:70px"></label>
+        </div>
+      </div>
       <div class="cr-browser">
         <div class="cr-tools">
           <input type="search" id="crSearch" placeholder="Search beats…  (/)" oninput="crRender()">
@@ -2029,6 +2089,7 @@
           <span id="crFolders" style="display:flex;gap:4px;flex-wrap:wrap;"></span>
           <button onclick="emit('crate', { cmd: 'addFolder' })" style="font-size:9px;" data-tip="Add a folder of beats (MP3, WAV, AIFF, FLAC, OGG). Sub-folders are included; new files show up by themselves.">＋ FOLDER</button>
           <button onclick="emit('crate', { cmd: 'rescan' })" style="font-size:9px;" data-tip="Look for new or changed beats now">⟳</button>
+          <button onclick="emit('crate', { cmd: 'djImport' })" style="font-size:9px;" data-tip="Import your DJ library: rekordbox XML (File > Export Collection), iTunes / Music Library XML, or a Serato .crate - the folders your tracks live in join The Crate">⇪ IMPORT</button>
           <button id="crHistBtn" onclick="crShowHist = !crShowHist; crRender()" style="font-size:9px;" data-tip="Dig history: every beat you tried in this session, newest first (click one to play it again)">🕘 HISTORY</button>
         </div>
         <div class="cr-list" id="crList" tabindex="0"></div>
@@ -2043,7 +2104,7 @@
       </div>
       <div class="cr-foot">
         <span class="cr-short" id="crShort"><b style="color:var(--gold);letter-spacing:.1em;">SHORTLIST</b> <span style="color:var(--mute)">press K to keep beats you like</span></span>
-        <span>↑↓ pick · Enter play on bar · Shift+Enter now · K keep · X skip · M more like this · 1-4 cues · right-click = notes · Tab layout · Galaxy: F tour, R view · Esc close</span>
+        <span id="crKeysHint">↑↓ pick · Enter play on bar · Shift+Enter now · K keep · X skip · M more like this · 1-4 cues · right-click = notes · Tab layout · Galaxy: F tour, R view · Esc close</span>
       </div>
     </div>
   </div>
@@ -4203,7 +4264,7 @@
         if (m.ui && m.ui.ribbonLabels !== undefined) { const on = m.ui.ribbonLabels !== '0'; document.body.classList.toggle('no-labels', !on); const c = document.getElementById('labelsChk'); if (c) c.checked = on; }
         if (m.ui && m.ui.basicStyle) bxStyle = m.ui.basicStyle;
         if (m.ui && m.ui.crateShortList) crShortlist = m.ui.crateShortList.split('\n').filter(Boolean);
-        if (m.ui && m.ui.crateLayout) crLayout = ['list', 'galaxy'].includes(m.ui.crateLayout) ? m.ui.crateLayout : 'deck';
+        if (m.ui && m.ui.crateLayout) { crLayout = ['list', 'galaxy', 'dj'].includes(m.ui.crateLayout) ? m.ui.crateLayout : 'deck'; if (crLayout === 'dj') emit('crate', { cmd: 'dj', args: { cmd: 'mode', on: true } }); if (crOpen) { crRender(); if (crLayout === 'dj') requestAnimationFrame(djDraw); } }
         if (m.ui && m.ui.basicExplain !== undefined) bxExplain = m.ui.basicExplain !== '0';
         if (m.ui && m.ui.basicSmart !== undefined) bxSmart = m.ui.basicSmart !== '0';
         if (m.ui && m.ui.basicFavs !== undefined) { bxFavs.clear(); m.ui.basicFavs.split(',').filter(Boolean).forEach(x => bxFavs.add(x)); }
@@ -6270,6 +6331,7 @@
       'Arturia MiniLab 3':             { knobs: [74, 71, 76, 77, 93, 18, 19, 16] },
       'Arturia KeyLab Essential':      { knobs: [74, 71, 76, 77, 93, 18, 19, 16], faders: [73, 75, 79, 72, 80, 81, 82, 83] },
       'Generic 8 knobs (CC 21-28)':    { knobs: [21, 22, 23, 24, 25, 26, 27, 28] },
+      'The Crate: generic 2-deck DJ (CC 1-16)': { map: { 1: 'dj_xfade', 2: 'dj_a_vol', 3: 'dj_b_vol', 4: 'dj_a_pitch', 5: 'dj_b_pitch', 6: 'dj_a_hi', 7: 'dj_a_mid', 8: 'dj_a_lo', 9: 'dj_b_hi', 10: 'dj_b_mid', 11: 'dj_b_lo', 12: 'dj_a_filter', 13: 'dj_b_filter', 14: 'dj_fx_amt', 15: 'dj_vocal', 16: 'dj_master' } },
     };
     let midiMap = '', wizard = null;
     function openMidi() { renderMidi(); document.getElementById('midiModal').classList.add('open'); }
@@ -6281,7 +6343,7 @@
     }
     function applyMidiPreset(name) {
       const p = MIDI_PRESETS[name]; if (!p) return;
-      const parts = []; (p.knobs || []).forEach((cc, i) => MIDI_TARGETS[i] && parts.push(cc + '=' + MIDI_TARGETS[i])); (p.faders || []).forEach((cc, i) => FADER_TARGETS[i] && parts.push(cc + '=' + FADER_TARGETS[i]));
+      const parts = []; Object.entries(p.map || {}).forEach(([cc, id]) => parts.push(cc + '=' + id)); (p.knobs || []).forEach((cc, i) => MIDI_TARGETS[i] && parts.push(cc + '=' + MIDI_TARGETS[i])); (p.faders || []).forEach((cc, i) => FADER_TARGETS[i] && parts.push(cc + '=' + FADER_TARGETS[i]));
       emit('midimap', { cmd: 'replace', map: parts.join(';') }); flashHint('🎹 ' + name + ' mapped - if a knob does nothing, run the wizard');
     }
     // Wizard: for each important control, "turn the knob you want for this".
@@ -6696,7 +6758,10 @@
       document.querySelectorAll('#crateModal [data-lay]').forEach(b => b.classList.toggle('on', b.dataset.lay === crLayout));
       document.querySelectorAll('#crateModal [data-km]').forEach(b => b.classList.toggle('on', +b.dataset.km === Math.round(state.crate_key_mode || 0)));
       document.querySelectorAll('#crateModal [data-ap]').forEach(b => b.classList.toggle('on', +b.dataset.ap === crAp));
-      document.getElementById('crDecks').style.display = crLayout === 'list' ? 'none' : '';
+      document.getElementById('crDecks').style.display = crLayout === 'list' || crLayout === 'dj' ? 'none' : '';
+      document.getElementById('crDj').style.display = crLayout === 'dj' ? 'grid' : 'none';
+      { const kh = document.getElementById('crKeysHint'); if (kh) { kh.dataset.def = kh.dataset.def || kh.textContent; kh.textContent = crLayout === 'dj' ? 'DJ: Q/W cue/play A · O/P cue/play B · hold Z/X or N/M nudge · ←/→ crossfader · 1-4 hot cues (Shift sets) · L load into the active deck · Tab layout · Esc close' : kh.dataset.def; } }
+      if (crLayout === 'dj') djRender();
       document.getElementById('crFolders').innerHTML = crFoldersList.map(f => `<span class="cr-chip" data-tip="${escapeHtml(f)}"><b>${escapeHtml(f.split(/[\\/]/).filter(Boolean).pop() || f)}</b><i data-rmf="${escapeHtml(f)}" title="Remove this folder from The Crate (the files stay where they are)">✕</i></span>`).join('');
       document.querySelectorAll('#crFolders [data-rmf]').forEach(x => x.onclick = () => emit('crate', { cmd: 'removeFolder', path: x.dataset.rmf }));
       const v = crVisible(); crSel = Math.max(0, Math.min(crSel, v.length - 1));
@@ -6855,7 +6920,149 @@
     function crArrange() { emit('crate', { cmd: crSt.arranged ? 'clearArrange' : 'arrange' }); if (crSt.arranged) flashHint('Arrangement off: the beat plays straight through'); }
     function crTogglePreview() { emit('crate', { cmd: 'preview', on: !crSt.preview }); }
     function crAutopilot(n) { crAp = n; crApNextBar = null; flashHint(n ? `Autopilot: a new beat every ${n} bars (K keeps, X skips)` : 'Autopilot off'); crRender(); }
-    function crSetLayout(l) { crLayout = l; emit('setUiProp', { key: 'crateLayout', value: l }); crRender(); }
+    // ===================== THE CRATE: DJ mode =====================
+    let djSt = { decks: [{}, {}], pads: [] }, djActive = 0, djAutoOn = false, djAuto = null, djJogAng = [0, 0];
+    const djEmit = (args) => emit('crate', { cmd: 'dj', args });
+    const djDeckSt = (k) => (djSt.decks || [])[k] || {};
+    const djPid = (k, n) => 'dj_' + (k ? 'b' : 'a') + '_' + n;
+    function djBuild() {
+      [0, 1].forEach(k => {
+        const el = document.getElementById('djDeck' + k); if (!el || el.dataset.built) return; el.dataset.built = 1;
+        el.innerHTML = `<div class="dj-head"><span>DECK ${k ? 'B' : 'A'}</span><b id="djName${k}">Select a beat below, then ⇩ LOAD</b><span id="djBpm${k}"></span></div>
+          <canvas class="dj-wave" id="djWave${k}" width="500" height="30" data-tip="Click to jump there"></canvas>
+          <div class="dj-body"><canvas class="dj-jog" id="djJog${k}" width="300" height="300" data-tip="Jog: drag the platter to scratch · Shift+drag (or scroll) to nudge the tempo while it plays"></canvas>
+            <div class="dj-ctrls">
+              <div class="dj-row"><button class="dj-play" data-a="play" data-tip="Play / pause (${k ? 'P' : 'W'})">▶</button><button data-a="cue" data-tip="Back to the cue point and stop (${k ? 'O' : 'Q'})">CUE</button><button data-a="sync" data-tip="Lock tempo and beat to the master">SYNC</button><button data-a="master" data-tip="This deck is the clock the other deck syncs to">MASTER</button><button data-a="keylock" data-tip="Key lock: the pitch fader changes tempo, not key">KEY</button><button data-a="fx" data-tip="Send this deck to the FX unit">FX</button><button data-a="load" data-tip="Load the beat selected in the list (L loads into the active deck)">⇩ LOAD</button></div>
+              <div class="dj-row"><span style="font-size:8px;color:var(--mute)">LOOP</span>${[0.5, 1, 2, 4, 8, 16].map(b => `<button data-loop="${b}">${b === 0.5 ? '½' : b}</button>`).join('')}<button data-loop="0" data-tip="Exit the loop">EXIT</button></div>
+              <div class="dj-row"><span style="font-size:8px;color:var(--mute)">JUMP</span><button data-jump="-16">◄◄</button><button data-jump="-4">◄</button><button data-jump="4">►</button><button data-jump="16">►►</button><span style="font-size:8px;color:var(--mute);margin-left:4px">CUES</span>${[0, 1, 2, 3].map(i => `<button data-hc="${i}" data-tip="Hot cue ${i + 1}: click = jump · Shift+click = set">${i + 1}</button>`).join('')}</div>
+            </div>
+            <input type="range" class="dj-pitch" data-sync="${djPid(k, 'pitch')}" min="-16" max="16" step="0.01" value="0" oninput="bind('${djPid(k, 'pitch')}', +this.value, '', 1)" ondblclick="crSetParam('${djPid(k, 'pitch')}', 0)" data-tip="Pitch / tempo ±16% (double-click = 0)">
+          </div>`;
+        el.addEventListener('pointerdown', () => djSetActive(k));
+        el.querySelectorAll('[data-a]').forEach(b => b.onclick = (ev) => djAction(k, b.dataset.a, ev));
+        el.querySelectorAll('[data-loop]').forEach(b => b.onclick = () => { djEmit({ cmd: 'loop', deck: k, beats: +b.dataset.loop }); });
+        el.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => djJump(k, +b.dataset.jump));
+        el.querySelectorAll('[data-hc]').forEach(b => b.onclick = (ev) => djHotCue(k, +b.dataset.hc, ev.shiftKey));
+        document.getElementById('djWave' + k).onclick = (ev) => { const d = djDeckSt(k); if (!d.len) return; const r = ev.target.getBoundingClientRect(); djEmit({ cmd: 'seek', deck: k, sec: (ev.clientX - r.left) / r.width * d.len }); };
+        djJogBind(k);
+      });
+      const pads = document.getElementById('djPads');
+      if (pads && !pads.dataset.built) {
+        pads.dataset.built = 1;
+        pads.innerHTML = Array.from({ length: 8 }, (_, i) => `<button data-pad="${i}" data-tip="Pad ${i + 1}: click = play (on the beat) · Shift+click = load the selected beat / sound into it">${i + 1}</button>`).join('');
+        pads.querySelectorAll('[data-pad]').forEach(b => b.onclick = (ev) => djPad(+b.dataset.pad, ev.shiftKey));
+      }
+    }
+    function djSetActive(k) { djActive = k; document.querySelectorAll('.dj-deck').forEach(d => d.classList.toggle('active', +d.dataset.deck === k)); }
+    function djAction(k, a, ev) {
+      const d = djDeckSt(k);
+      if (a === 'play') djEmit({ cmd: 'play', deck: k, on: !d.playing });
+      else if (a === 'cue') { const it = crItems.find(e => e.p === d.path), c = it && it.cu && it.cu[0] >= 0 ? it.cu[0] : (d.db || 0); djEmit({ cmd: 'play', deck: k, on: false }); djEmit({ cmd: 'seek', deck: k, sec: c }); }
+      else if (a === 'sync') djEmit({ cmd: 'sync', deck: k, on: !d.sync });
+      else if (a === 'master') djEmit({ cmd: 'master', deck: djSt.master === k ? -1 : k });
+      else if (a === 'keylock') djEmit({ cmd: 'keylock', deck: k, on: !d.keylock });
+      else if (a === 'fx') djEmit({ cmd: 'fx', deck: k, on: !d.fx });
+      else if (a === 'load') { const e = crVisible()[crSel]; if (!e) return flashHint('Select a beat in the list first'); djEmit({ cmd: 'load', deck: k, path: e.p }); flashHint('Deck ' + (k ? 'B' : 'A') + ': ' + e.n); }
+    }
+    function djJump(k, beats) { const d = djDeckSt(k); if (!(d.bpm > 0)) return; djEmit({ cmd: 'seek', deck: k, sec: Math.max(0, d.pos + beats * 60 / d.bpm) }); }
+    function djHotCue(k, i, set) {
+      const d = djDeckSt(k), it = crItems.find(e => e.p === d.path); if (!it) return;
+      it.cu = it.cu || [-1, -1, -1, -1];
+      if (set || it.cu[i] < 0) { it.cu[i] = Math.round(d.pos * 100) / 100; emit('crate', { cmd: 'cue', path: it.p, slot: i, sec: it.cu[i] }); flashHint('Deck ' + (k ? 'B' : 'A') + ' cue ' + (i + 1) + ' set'); }
+      else djEmit({ cmd: 'seek', deck: k, sec: it.cu[i] });
+    }
+    function djPad(i, load) {
+      if (load || !(djSt.pads || [])[i]) { const e = crVisible()[crSel]; if (!e) return flashHint('Select a sound in the list, then Shift+click a pad'); djEmit({ cmd: 'pad', slot: i, path: e.p }); flashHint('Pad ' + (i + 1) + ': ' + e.n); return; }
+      djEmit({ cmd: 'fire', slot: i }); const b = document.querySelector(`#djPads [data-pad="${i}"]`); if (b) { b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 160); }
+    }
+    function djRec() { djEmit({ cmd: 'rec', on: !djSt.rec }); if (djSt.rec) setTimeout(() => djEmit({ cmd: 'openMixes' }), 400); }
+    function djJogBind(k) {
+      const cv = document.getElementById('djJog' + k); let drag = null;
+      const ang = (ev) => { const r = cv.getBoundingClientRect(); return Math.atan2(ev.clientY - r.top - r.height / 2, ev.clientX - r.left - r.width / 2); };
+      cv.addEventListener('pointerdown', (ev) => { cv.setPointerCapture(ev.pointerId); djSetActive(k); const d = djDeckSt(k);
+        drag = { a: ang(ev), shift: ev.shiftKey, sec: d.pos || 0 };
+        if (!drag.shift) djEmit({ cmd: 'scratch', deck: k, on: true, sec: drag.sec }); });
+      cv.addEventListener('pointermove', (ev) => { if (!drag) return; let da = ang(ev) - drag.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; drag.a = ang(ev); djJogAng[k] += da;
+        if (drag.shift) djEmit({ cmd: 'bend', deck: k, dir: da > 0.01 ? 1 : da < -0.01 ? -1 : 0 });
+        else { drag.sec = Math.max(0, drag.sec + da / (2 * Math.PI) * 1.8); djEmit({ cmd: 'scratch', deck: k, on: true, sec: drag.sec }); } });   // 33 rpm: one turn = 1.8 s
+      const up = () => { if (!drag) return; djEmit(drag.shift ? { cmd: 'bend', deck: k, dir: 0 } : { cmd: 'scratch', deck: k, on: false }); drag = null; };
+      cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+      cv.addEventListener('wheel', (ev) => { ev.preventDefault(); djEmit({ cmd: 'bend', deck: k, dir: ev.deltaY < 0 ? 1 : -1 }); clearTimeout(cv._bt); cv._bt = setTimeout(() => djEmit({ cmd: 'bend', deck: k, dir: 0 }), 160); }, { passive: false });
+    }
+    function djDraw() {
+      if (!crOpen || crLayout !== 'dj') return;
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#f59e0b';
+      [0, 1].forEach(k => {
+        const d = djDeckSt(k), it = crItems.find(e => e.p === d.path);
+        const cv = document.getElementById('djJog' + k); if (!cv) return; const c = cv.getContext('2d'), W = cv.width, R = W / 2;
+        if (d.playing) djJogAng[k] += (d.tempo || 120) / (it && it.bpm ? it.bpm : 120) * (Math.PI * 2 * 0.55) / 60;   // 33 rpm
+        c.clearRect(0, 0, W, W); c.save(); c.translate(R, R);
+        const g = c.createRadialGradient(0, 0, 4, 0, 0, R); g.addColorStop(0, '#2a2a2a'); g.addColorStop(1, '#070707'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R - 3, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = 'rgba(255,255,255,0.05)'; for (let r = R * 0.4; r < R - 6; r += 4) { c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.stroke(); }
+        c.rotate(djJogAng[k]); c.fillStyle = it ? crKeyColor(it.k) : '#374151'; c.beginPath(); c.arc(0, 0, R * 0.34, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#fff'; c.fillRect(-2, -R + 6, 4, R * 0.3);                      // the platter's marker
+        c.restore();
+        c.strokeStyle = d.sync ? '#38bdf8' : accent; c.lineWidth = 4; c.globalAlpha = 0.3 + 0.7 * Math.min(1, (d.level || 0) * 1.5);
+        c.beginPath(); c.arc(R, R, R - 2, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 1; c.lineWidth = 1;
+        if (d.looping) { c.fillStyle = '#4ade80'; c.font = 'bold 18px sans-serif'; c.textAlign = 'center'; c.fillText('LOOP', R, R + 6); }
+        crDrawWave(document.getElementById('djWave' + k), it ? Object.assign({}, it, { db: d.db }) : null, d.pos ?? -1);
+      });
+      requestAnimationFrame(djDraw);
+    }
+    function djRender() {
+      djBuild();
+      [0, 1].forEach(k => {
+        const d = djDeckSt(k), it = crItems.find(e => e.p === d.path), el = document.getElementById('djDeck' + k); if (!el) return;
+        document.getElementById('djName' + k).textContent = d.name || 'Select a beat below, then ⇩ LOAD';
+        document.getElementById('djBpm' + k).innerHTML = d.name ? `<b style="font-size:12px">${(d.tempo || d.bpm || 0).toFixed(1)}</b> BPM · <span class="cr-key" style="background:${crKeyColor(d.k)}">${crKeyName(d.k)}</span> ${d.len ? '−' + Math.floor(Math.max(0, d.len - d.pos) / 60) + ':' + String(Math.floor(Math.max(0, d.len - d.pos) % 60)).padStart(2, '0') : ''}` : '';
+        const on = { play: d.playing, sync: d.sync, master: djSt.master === k, keylock: d.keylock, fx: d.fx };
+        el.querySelectorAll('[data-a]').forEach(b => { if (on[b.dataset.a] !== undefined) b.classList.toggle('on', !!on[b.dataset.a]); if (b.dataset.a === 'play') b.textContent = d.playing ? '❚❚' : '▶'; });
+        el.querySelectorAll('[data-loop]').forEach(b => b.classList.toggle('on', d.looping && +b.dataset.loop === d.loopBeats));
+        el.querySelectorAll('[data-hc]').forEach(b => b.classList.toggle('on', !!(it && it.cu && it.cu[+b.dataset.hc] >= 0)));
+      });
+      document.querySelectorAll('#djPads [data-pad]').forEach(b => { const n = (djSt.pads || [])[+b.dataset.pad]; b.textContent = n ? n : String(+b.dataset.pad + 1); b.style.borderColor = n ? 'var(--accent)' : ''; });
+      const rb = document.getElementById('djRec'); if (rb) { rb.classList.toggle('active', !!djSt.rec); rb.textContent = djSt.rec ? `● ${Math.floor(djSt.recSec / 60)}:${String(Math.floor(djSt.recSec % 60)).padStart(2, '0')}` : '● REC'; }
+      djAutomix();
+    }
+    // Automix: near the end of the playing track, the next best fit goes on the other deck, synced, and blends in over 8 bars
+    function djAutomix() {
+      if (!djAutoOn) { djAuto = null; return; }
+      const A = djDeckSt(0), B = djDeckSt(1), p = A.playing && !B.playing ? 0 : B.playing && !A.playing ? 1 : -1;
+      if (!djAuto && p >= 0) {
+        const d = djDeckSt(p), barSec = 4 * 60 / (d.tempo || 120);
+        if (d.len && d.len - d.pos < 24 * barSec) {
+          const o = 1 - p, used = new Set([A.path, B.path]), nx = crVisible().find(e => e.ok && !used.has(e.p));
+          if (nx) { djAuto = { from: p, to: o, t0: 0, phase: 'load' }; djEmit({ cmd: 'load', deck: o, path: nx.p }); djEmit({ cmd: 'master', deck: p }); djEmit({ cmd: 'sync', deck: o, on: true }); flashHint('Automix: next up ' + nx.n); }
+        }
+      } else if (djAuto) {
+        const d = djDeckSt(djAuto.from), o = djDeckSt(djAuto.to), barSec = 4 * 60 / (d.tempo || 120);
+        if (djAuto.phase === 'load' && o.name && d.len - d.pos < 16 * barSec) { djEmit({ cmd: 'play', deck: djAuto.to, on: true }); djAuto.phase = 'blend'; djAuto.t0 = performance.now(); djAuto.x0 = state.dj_xfade ?? 0.5; }
+        if (djAuto.phase === 'blend') {
+          const t = Math.min(1, (performance.now() - djAuto.t0) / 1000 / (8 * barSec)), target = djAuto.to ? 1 : 0;
+          crSetParam('dj_xfade', djAuto.x0 + (target - djAuto.x0) * t);
+          if (t >= 1) { djEmit({ cmd: 'play', deck: djAuto.from, on: false }); djEmit({ cmd: 'master', deck: djAuto.to }); djEmit({ cmd: 'sync', deck: djAuto.to, on: false }); djAuto = null; }
+        }
+      }
+    }
+    // keys in DJ layout (returns true if handled)
+    function djKey(e, down) {
+      if (!crOpen || crLayout !== 'dj' || e.ctrlKey || e.metaKey || e.altKey) return false;
+      const k = e.key.toLowerCase(), bends = { z: [0, -1], x: [0, 1], n: [1, -1], m: [1, 1] };
+      if (bends[k]) { e.preventDefault(); if (!e.repeat) djEmit({ cmd: 'bend', deck: bends[k][0], dir: down ? bends[k][1] : 0 }); return true; }
+      if (!down) return false;
+      if (k === 'q' || k === 'o') { e.preventDefault(); djAction(k === 'q' ? 0 : 1, 'cue'); return true; }
+      if (k === 'w' || k === 'p') { e.preventDefault(); djAction(k === 'w' ? 0 : 1, 'play'); return true; }
+      if (k === 'l') { e.preventDefault(); djAction(djActive, 'load'); return true; }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); crSetParam('dj_xfade', Math.max(0, Math.min(1, (state.dj_xfade ?? 0.5) + (e.key === 'ArrowLeft' ? -0.05 : 0.05)))); return true; }
+      if (/^Digit[1-4]$/.test(e.code)) { e.preventDefault(); djHotCue(djActive, +e.code.slice(5) - 1, e.shiftKey); return true; }
+      return false;
+    }
+    window.addEventListener('keyup', (e) => djKey(e, false));
+    function crSetLayout(l) {
+      const was = crLayout; crLayout = l; emit('setUiProp', { key: 'crateLayout', value: l });
+      if ((l === 'dj') !== (was === 'dj')) { emit('crate', { cmd: 'dj', args: { cmd: 'mode', on: l === 'dj' } }); flashHint(l === 'dj' ? '🎧 DJ mode: two decks, mixer, FX, sampler - your vocal is a channel too' : 'Back to beat swapping'); }
+      crRender(); if (l === 'dj') requestAnimationFrame(djDraw);
+    }
     // ---- Beat galaxy (three.js scene in stage3d.bundle.js; 2D fallback in low graphics / Basic / no WebGL)
     let crGxSig = '';
     function crGxUpdate(v) {
@@ -6894,6 +7101,7 @@
         if (crApNextBar == null || prevPath !== s.path && crApNextBar < bar) crApNextBar = Math.floor(bar) + crAp;
         if (bar >= crApNextBar - 0.5) { const n = crNext(); crApNextBar += crAp; if (n) { emit('crate', { cmd: 'play', path: n.p, now: false }); if (s.path) crHist.push(s.path); } }
       }
+      if (s.dj) djSt = s.dj;
       if (crOpen) crRender();
       if (crOpen && crLayout === 'galaxy' && window.crateGalaxy && crateGalaxy.mounted) crateGalaxy.setNow(s.path || '', s.beatLevel || 0);
     }
@@ -6907,6 +7115,7 @@
         return false;
       }
       const inSearch = document.activeElement && document.activeElement.id === 'crSearch';
+      if (!inSearch && djKey(e, true)) return true;
       if (e.key === 'Escape') { if (inSearch && document.activeElement.value) { document.activeElement.value = ''; crRender(); } else closeCrate(); e.preventDefault(); return true; }
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); crBack(); return true; }
       if (e.ctrlKey || e.metaKey || e.altKey) return false;
@@ -6915,7 +7124,7 @@
       if (e.key === 'Enter') { e.preventDefault(); crPlay(v[crSel] && v[crSel].p !== crSt.path ? v[crSel] : crNext(v), e.shiftKey); return true; }
       if (inSearch) return false;
       if (e.key === '/') { e.preventDefault(); document.getElementById('crSearch').focus(); return true; }
-      if (e.key === 'Tab') { e.preventDefault(); const L = ['deck', 'galaxy', 'list']; crSetLayout(L[(L.indexOf(crLayout) + (e.shiftKey ? 2 : 1)) % 3]); return true; }
+      if (e.key === 'Tab') { e.preventDefault(); const L = ['deck', 'galaxy', 'list', 'dj']; crSetLayout(L[(L.indexOf(crLayout) + (e.shiftKey ? 3 : 1)) % 4]); return true; }
       if (crLayout === 'galaxy' && !e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); crGxTour(); return true; }
       if (crLayout === 'galaxy' && !e.shiftKey && e.key.toLowerCase() === 'r') { e.preventDefault(); window.crateGalaxy && crateGalaxy.resetView(); return true; }
       const k = e.key.toLowerCase();

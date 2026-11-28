@@ -15,6 +15,7 @@
 #include "../Source/Vendor.h"
 #include "../Source/VoiceCommands.h"
 #include "../Source/CrateLibrary.h"
+#include "../Source/CrateDj.h"
 #include <atomic>
 #include <complex>
 #include <cstdio>
@@ -2905,6 +2906,103 @@ static void testCrateVersions()
     dir.deleteRecursively();
 }
 
+
+static void testCrateDj()
+{
+    using namespace CrateTest;
+    std::printf ("The Crate DJ mode...\n");
+    const double sr = 48000.0;
+    auto runDj = [&] (DjEngine& dj, double seconds, const DjEngine::Mix& m, std::function<void (double)> at = {}) {
+        juce::AudioBuffer<float> out (2, (int) (sr * seconds)); out.clear();
+        for (int pos = 0; pos < out.getNumSamples(); pos += 256) { if (at) at (pos / sr); dj.process (out.getWritePointer (0) + pos, out.getWritePointer (1) + pos, std::min (256, out.getNumSamples() - pos), m, {}); }
+        return out; };
+    auto hits = [&] (const juce::AudioBuffer<float>& o, double from) {           // loudest point of each click (>= 0.25 s apart)
+        std::vector<double> h; const float* x = o.getReadPointer (0); const int fr = 48; double mx = 0;
+        for (int i = 0; i < o.getNumSamples(); ++i) mx = std::max (mx, (double) std::abs (x[i]));
+        for (int f = (int) (from * sr) / fr; (f + 1) * fr < o.getNumSamples(); ++f)
+        { double e = 0; for (int j = 0; j < fr; ++j) e = std::max (e, (double) std::abs (x[f * fr + j])); if (e > mx * 0.5 && (h.empty() || f * fr / sr - h.back() > 0.25)) h.push_back (f * fr / sr); }
+        return h; };
+    auto a = makeBeat (clickTrack (44100.0, 100.0, 30.0, 0.25, 0.0, false), 44100.0);
+    auto b = makeBeat (clickTrack (44100.0, 90.0, 30.0, 0.4, 0.0, false), 44100.0);
+    {   // pitch +10%: 100 BPM plays at 110
+        DjEngine dj; dj.prepare (sr, 256); dj.ctl[0].beat.store (a.get()); dj.ctl[0].loadSerial.fetch_add (1); dj.ctl[0].playing.store (true);
+        DjEngine::Mix m; m.xfade = 0.0f; m.vol[0] = 1.0f; m.pitch[0] = 0.10f;
+        auto o = runDj (dj, 8.0, m); auto h = hits (o, 1.0);
+        double gap = h.size() > 4 ? (h.back() - h.front()) / (h.size() - 1) : 0;
+        EXPECT (std::abs (gap - 60.0 / 110.0) < 0.004, "DJ deck pitch +10%%: beat every %.1f ms (want %.1f)", gap * 1000, 60000.0 / 110.0);
+        EXPECT (std::abs (dj.ctl[0].tempo.load() - 110.0) < 0.2, "DJ deck reports 110 BPM (%.2f)", dj.ctl[0].tempo.load());
+    }
+    {   // sync: deck B (90 BPM) locks to deck A (100 BPM, master) - tempo and phase
+        DjEngine dj; dj.prepare (sr, 256);
+        for (int k = 0; k < 2; ++k) { dj.ctl[(size_t) k].beat.store ((k ? b : a).get()); dj.ctl[(size_t) k].loadSerial.fetch_add (1); dj.ctl[(size_t) k].playing.store (true); }
+        dj.master.store (0); dj.ctl[1].sync.store (true);
+        DjEngine::Mix m; m.xfade = 1.0f; m.vol[1] = 1.0f;                     // listen to B only
+        auto o = runDj (dj, 10.0, m); auto h = hits (o, 3.0);
+        double gap = h.size() > 4 ? (h.back() - h.front()) / (h.size() - 1) : 0;
+        // where is A's grid? A started at its downbeat at t=0 -> beats at 0.6 s multiples
+        double worst = 0; for (double t : h) { double d = std::fmod (t + 60.0, 0.6); d = std::min (d, 0.6 - d); worst = std::max (worst, d); }
+        EXPECT (std::abs (gap - 0.6) < 0.004 && worst < 0.015, "DJ sync: deck B at %.1f ms per beat, worst %.1f ms off deck A's beat", gap * 1000, worst * 1000);
+    }
+    {   // loop 1 beat, crossfader, EQ kill, scratch
+        DjEngine dj; dj.prepare (sr, 256); dj.ctl[0].beat.store (a.get()); dj.ctl[0].loadSerial.fetch_add (1); dj.ctl[0].playing.store (true);
+        DjEngine::Mix m; m.xfade = 0.0f; m.vol[0] = 1.0f;
+        runDj (dj, 2.0, m);
+        dj.ctl[0].loopBeats.store (1.0); dj.ctl[0].loopSerial.fetch_add (1);
+        runDj (dj, 1.0, m);
+        const double p0 = dj.ctl[0].pos.load(); runDj (dj, 3.0, m); const double p1 = dj.ctl[0].pos.load();
+        EXPECT (dj.ctl[0].looping.load() && std::abs (p1 - p0) < 0.6 + 1e-3, "DJ loop holds the playhead inside one beat (%.3f -> %.3f s)", p0, p1);
+        DjEngine::Mix mx = m; mx.xfade = 1.0f;                                  // crossfader all the way to B (empty): silence
+        auto o = runDj (dj, 1.0, mx); EXPECT (o.getMagnitude (0, 0, o.getNumSamples()) < 1e-4f, "DJ crossfader cuts deck A at the B side");
+        dj.ctl[0].loopBeats.store (0.0); dj.ctl[0].loopSerial.fetch_add (1); runDj (dj, 0.1, m);   // loop off
+        allocCount = 0; trackAllocs = true; dj.ctl[0].scratching.store (true);
+        juce::AudioBuffer<float> sb (2, 256);
+        for (int i = 0; i < 100; ++i) { sb.clear(); dj.ctl[0].scratchPos.store (3.0 + 0.2 * std::sin (i * 0.3)); dj.process (sb.getWritePointer (0), sb.getWritePointer (1), 256, m, {}); }
+        trackAllocs = false; dj.ctl[0].scratching.store (false);
+        EXPECT (allocCount.load() == 0, "DJ engine allocated %d times on the audio thread", allocCount.load());
+        EXPECT (std::abs (dj.ctl[0].pos.load() - (3.0 + 0.2 * std::sin (99 * 0.3))) < 0.02, "DJ scratch: the playhead follows the platter");
+    }
+    {   // EQ low kill removes a 60 Hz tone
+        juce::AudioBuffer<float> t (2, (int) (sr * 10)); for (int i = 0; i < t.getNumSamples(); ++i) { const float v = 0.5f * (float) std::sin (2 * juce::MathConstants<double>::pi * 60.0 * i / sr); t.setSample (0, i, v); t.setSample (1, i, v); }
+        auto lowBeat = makeBeat (t, sr, false); lowBeat->a.bpm = 120.0;
+        DjEngine dj; dj.prepare (sr, 256); dj.ctl[0].beat.store (lowBeat.get()); dj.ctl[0].loadSerial.fetch_add (1); dj.ctl[0].playing.store (true);
+        DjEngine::Mix m; m.xfade = 0.0f; m.vol[0] = 1.0f; m.eq[0][0] = -26.0f;
+        auto o = runDj (dj, 3.0, m);
+        EXPECT (o.getRMSLevel (0, (int) sr, (int) sr) < 0.02f, "DJ low kill: 60 Hz down to %.3f", o.getRMSLevel (0, (int) sr, (int) sr));
+    }
+    {   // sampler pad waits for the next beat (quantise)
+        juce::AudioBuffer<float> one (1, 4800); one.clear(); for (int i = 0; i < 480; ++i) one.setSample (0, i, 0.8f);
+        auto pad = makeBeat (one, sr, false);
+        DjEngine dj; dj.prepare (sr, 256); dj.pads[0].store (pad.get());
+        DjEngine::Mix m; bool fired = false;
+        auto o = runDj (dj, 2.0, m, [&] (double t) { if (! fired && t >= 0.13) { dj.padFire[0].store (true); fired = true; } });   // own clock: 120 BPM, beats at 0.5 s
+        int first = -1; for (int i = 0; i < o.getNumSamples(); ++i) if (std::abs (o.getSample (0, i)) > 0.1f) { first = i; break; }
+        EXPECT (std::abs (first / sr - 0.5) < 0.01, "DJ sampler pad lands on the beat (%.3f s)", first / sr);
+    }
+    {   // DJ library import: rekordbox XML + Serato crate
+        auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("crate_dj_" + juce::String (juce::Random::getSystemRandom().nextInt()));
+        dir.getChildFile ("music").createDirectory();
+        auto track = dir.getChildFile ("music").getChildFile ("My Beat.wav");
+        { juce::WavAudioFormat wav; std::unique_ptr<juce::OutputStream> os (track.createOutputStream()); std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), 44100.0, 2, 16, {}, 0)); os.release(); auto cb = clickTrack (44100.0, 95.0, 6.0, 0.2); w->writeFromAudioSampleBuffer (cb, 0, cb.getNumSamples()); }
+        const auto url = juce::URL (track).toString (false).replace (" ", "%20");
+        dir.getChildFile ("rb.xml").replaceWithText ("<?xml version=\"1.0\"?><DJ_PLAYLISTS><COLLECTION><TRACK Name=\"My Beat\" Location=\"" + url.replace ("file:///", "file://localhost/") + "\"/></COLLECTION></DJ_PLAYLISTS>");
+        Library lib (dir.getChildFile ("index.json"));
+        EXPECT (lib.importDjLibrary (dir.getChildFile ("rb.xml")) == 1 && lib.getFolders().contains (dir.getChildFile ("music").getFullPathName()), "rekordbox XML import");
+        juce::MemoryOutputStream crate; crate.write ("vrsn", 4);
+        auto rel = track.getFullPathName();
+       #if JUCE_WINDOWS
+        rel = rel.substring (3).replaceCharacter ('\\', '/');
+       #else
+        rel = rel.substring (1);
+       #endif
+        crate.write ("otrk", 4); const juce::uint32 innerLen = (juce::uint32) (8 + rel.length() * 2); for (int sft = 24; sft >= 0; sft -= 8) crate.writeByte ((char) ((innerLen >> sft) & 0xff));
+        crate.write ("ptrk", 4); const juce::uint32 len = (juce::uint32) (rel.length() * 2); for (int sft = 24; sft >= 0; sft -= 8) crate.writeByte ((char) ((len >> sft) & 0xff));
+        for (auto ch : rel) { crate.writeByte ((char) ((ch >> 8) & 0xff)); crate.writeByte ((char) (ch & 0xff)); }
+        dir.getChildFile ("beats.crate").replaceWithData (crate.getData(), crate.getDataSize());
+        EXPECT (lib.importDjLibrary (dir.getChildFile ("beats.crate")) == 1, "Serato crate import");
+        dir.deleteRecursively();
+    }
+}
+
 static void testDiagnostics()
 {
     std::printf ("Diagnostics: real counters + real system readings\n");
@@ -3002,6 +3100,7 @@ int main()
     testCrateLibrary();
     testCrateStructure();
     testCrateVersions();
+    testCrateDj();
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

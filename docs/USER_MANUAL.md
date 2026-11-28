@@ -311,6 +311,21 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 - **Tempo:** Auto plays each beat at half, normal or double time, whichever is nearest your session; or force ½× / 1× / 2×.
 - **FIT score** on every beat: how well it suits your vocals (key, how far it stretches, room left for the voice, groove). Sort by it.
 - **Deck view:** Now Playing (spinning record, waveform, hot cues) and Next Up with **DROP ⇥**. **List view** for a plain list.
+- **DJ view (the DJ button, or Tab):** The Crate also works as DJ software, with your vocal as a channel on the mixer.
+  - **Two decks:** waveform (click to jump), jog wheel (drag = scratch, Shift+drag or scroll = nudge), pitch fader ±16%, KEY lock,
+    SYNC to the master (MASTER picks which deck leads), CUE, loops (½–16 beats, EXIT), beat jump (4 / 16 beats), 4 hot cues,
+    ⇩ LOAD (loads the beat selected in the list).
+  - **Mixer:** HI / MID / LOW per deck (all the way down = kill), one-knob FILTER (left = low-pass, right = high-pass), channel
+    volumes, crossfader (Smooth or Cut curve), FX unit (echo / reverb / flanger in 1/4 to 2 beats; FX on a deck sends it there),
+    VOCAL channel fader, ● REC (records the whole mix to *Documents/Billet Audio/Crate Mixes*).
+  - **Sampler:** 8 pads - Shift+click loads the selected sound, click plays it (on the next beat with Quantise on).
+  - **Follow DAW:** while your DAW plays, the decks follow its tempo and bars; off = a free DJ clock.
+  - **Automix:** near the end of a track the next best fit loads on the other deck, syncs, and blends in over 8 bars.
+  - **Keys:** Q/W cue/play deck A · O/P cue/play deck B · hold Z/X or N/M to nudge · ←/→ crossfader · 1-4 hot cues (Shift sets)
+    · L loads into the active deck.
+  - **Controllers:** every knob and fader (crossfader, volumes, pitch, EQ, filters, FX, vocal, master) is a plugin parameter, so it
+    can be automated and MIDI-learned; the MIDI panel has a *generic 2-deck DJ (CC 1-16)* preset.
+  - **⇪ IMPORT:** bring in your DJ library from a rekordbox XML, an iTunes / Music Library XML or a Serato .crate.
 - **Galaxy view:** your whole crate as a 3D star field. Left-right = energy, up-down = brightness, depth = mood (dark to bright);
   similar beats cluster together. Colour = key (Camelot), size = fit with your vocals, ★ beats shine brighter, filtered-out beats
   fade. Lines join the selected beat to its 5 closest relatives; the playing beat has a ring that pulses with the music.
@@ -476,7 +491,11 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 | M | More like this |
 | 1–4 · Shift+1–4 | Jump to cue · set cue |
 | Shift+K | Key match mode |
-| Tab | Deck / Galaxy / List |
+| Tab | Deck / Galaxy / List / DJ |
+| Q/W · O/P | DJ: cue/play deck A · deck B |
+| Z/X · N/M (hold) | DJ: nudge deck A · deck B |
+| ← / → | DJ: crossfader |
+| L | DJ: load into the active deck |
 | F · R | Galaxy: tour · whole view |
 | / | Search |
 | Ctrl+Z | Previous beat |

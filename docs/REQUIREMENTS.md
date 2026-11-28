@@ -128,6 +128,7 @@ Nothing is removed from this list; items only move from ☐ to ✅. Build order 
 - [x] Learns the song from the vocal (bars, hook, verse/hook phrases, swing); align hook; auto-arrange (bar map, saved with the session); pocket lock; tuning check
 - [x] Capture the vocal take; versions pack (offline renders + contact sheet); dig history; play counts; beat notes / licence; phone swipe card (keep / skip / next / stars)
 - [x] Beat galaxy: 3D star field (energy / brightness / mood), key colours, fit sizes, constellations to similar beats, pulsing now-playing ring, tour, 2D fallback
+- [x] DJ mode: two decks (stretch, pitch, key lock, sync/master with phase lock, loops, beat jump, hot cues, jog scratch + nudge), 3-band EQ with kills + filter, crossfader curves, FX (echo/reverb/flanger, beat-synced), 8-pad quantised sampler, vocal channel, REC, automix, follow-DAW clock, MIDI-mappable parameters + generic DJ preset, rekordbox / iTunes / Serato import
 - [ ] (rest:), dig history, licence notes UI, phone swipe · beat galaxy · DJ mode
   (two decks, jog, pitch, loops, FX, sampler, automix, controller presets, library import) · stems (model download, stem control,
   Flip, tag mute, beat swap from a full song) · hum/beatbox search, never miss a take, blind beat battle, artist cue mix, lyrics

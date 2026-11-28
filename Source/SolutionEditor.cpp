@@ -1008,6 +1008,13 @@ void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
         emitToViews ("crateError", err.isEmpty() ? juce::String ("OK:Rendering the versions pack...") : err);
     }
     else if (cmd == "openVersions") { const auto f = audioProcessor.crateVersionsFolder(); if (f.isDirectory()) f.revealToUser(); }
+    else if (cmd == "dj") audioProcessor.crateDjCommand (obj->getProperty ("args"));
+    else if (cmd == "djImport")
+    {
+        crateChooser = std::make_unique<juce::FileChooser> ("Import a DJ library: rekordbox XML, iTunes / Music Library XML or a Serato .crate", juce::File::getSpecialLocation (juce::File::userMusicDirectory), "*.xml;*.crate");
+        crateChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& fc)
+        { if (fc.getResult().existsAsFile()) { juce::DynamicObject::Ptr a = new juce::DynamicObject(); a->setProperty ("cmd", "import"); a->setProperty ("path", fc.getResult().getFullPathName()); audioProcessor.crateDjCommand (juce::var (a.get())); sendCrateList(); } });
+    }
     else if (cmd == "remote") audioProcessor.crateRemoteCommand (obj->getProperty ("what").toString(), obj->getProperty ("args"));
     else if (cmd == "forgetSong") audioProcessor.crateForgetSong();
     else if (cmd == "preview") audioProcessor.crateSetPreview ((bool) obj->getProperty ("on"));

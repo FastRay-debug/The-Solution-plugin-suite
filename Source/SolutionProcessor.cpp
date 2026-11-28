@@ -56,6 +56,7 @@ SolutionAudioProcessor::~SolutionAudioProcessor()
     crateVerCancel.store (true); crateAlive.reset();
     crateLib.reset();    // waits for any Crate render / decode job before the members it uses go away
     { const juce::SpinLock::ScopedLockType sl (crateWriterLock); crateWriter.reset(); }
+    { const juce::SpinLock::ScopedLockType sl (crateDjWriterLock); crateDjWriter.reset(); }
     for (auto* p : getParameters())
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
             apvts.removeParameterListener (ranged->getParameterID(), this);
@@ -743,6 +744,29 @@ juce::AudioProcessorValueTreeState::ParameterLayout SolutionAudioProcessor::crea
     params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "crate_tempo", 33 },       "Beat Tempo", juce::StringArray { "Auto", "Half time", "Normal", "Double time" }, 0));
     params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "crate_offset_beats", 33 }, "Bar 1 Offset (beats)", juce::NormalisableRange<float> (-1024.0f, 1024.0f, 0.25f), 0.0f));
     params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "crate_loudmatch", 33 },   "Loudness Match Beats", true));
+    // The Crate DJ mode: the continuous controls are parameters, so any MIDI controller / automation can drive them
+    {
+        using PF = juce::AudioParameterFloat; using NR = juce::NormalisableRange<float>;
+        params.push_back (std::make_unique<PF> (juce::ParameterID { "dj_xfade", 33 }, "DJ Crossfader", NR (0.0f, 1.0f, 0.001f), 0.5f));
+        params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "dj_xcurve", 33 }, "DJ Crossfader Curve", juce::StringArray { "Smooth", "Cut" }, 0));
+        for (auto d : { "a", "b" })
+        {
+            const juce::String D (d), U = D.toUpperCase();
+            params.push_back (std::make_unique<PF> (juce::ParameterID { "dj_" + D + "_vol", 33 }, "DJ Deck " + U + " Volume", NR (0.0f, 1.0f, 0.001f), 0.8f));
+            params.push_back (std::make_unique<PF> (juce::ParameterID { "dj_" + D + "_pitch", 33 }, "DJ Deck " + U + " Pitch (%)", NR (-16.0f, 16.0f, 0.01f), 0.0f));
+            params.push_back (std::make_unique<PF> (juce::ParameterID { "dj_" + D + "_lo", 33 }, "DJ Deck " + U + " Low (dB)", NR (-26.0f, 6.0f, 0.1f), 0.0f));
+            params.push_back (std::make_unique<PF> (juce::ParameterID { "dj_" + D + "_mid", 33 }, "DJ Deck " + U + " Mid (dB)", NR (-26.0f, 6.0f, 0.1f), 0.0f));
+            params.push_back (std::make_unique<PF> (juce::ParameterID { "dj_" + D + "_hi", 33 }, "DJ Deck " + U + " High (dB)", NR (-26.0f, 6.0f, 0.1f), 0.0f));
+            params.push_back (std::make_unique<PF> (juce::ParameterID { "dj_" + D + "_filter", 33 }, "DJ Deck " + U + " Filter", NR (-1.0f, 1.0f, 0.001f), 0.0f));
+        }
+        params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "dj_fx", 33 }, "DJ FX", juce::StringArray { "Echo", "Reverb", "Flanger" }, 0));
+        params.push_back (std::make_unique<PF> (juce::ParameterID { "dj_fx_amt", 33 }, "DJ FX Amount", NR (0.0f, 1.0f, 0.001f), 0.0f));
+        params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "dj_fx_beats", 33 }, "DJ FX Time", juce::StringArray { "1/4", "1/2", "3/4", "1", "2" }, 2));
+        params.push_back (std::make_unique<PF> (juce::ParameterID { "dj_vocal", 33 }, "DJ Vocal Channel (dB)", NR (-60.0f, 12.0f, 0.1f), 0.0f));
+        params.push_back (std::make_unique<PF> (juce::ParameterID { "dj_sampler", 33 }, "DJ Sampler Level", NR (0.0f, 1.0f, 0.001f), 0.8f));
+        params.push_back (std::make_unique<PF> (juce::ParameterID { "dj_master", 33 }, "DJ Master (dB)", NR (-60.0f, 6.0f, 0.1f), 0.0f));
+        params.push_back (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "dj_follow_daw", 33 }, "DJ Decks Follow The DAW", true));
+    }
     params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "crate_pocket", 33 },      "Pocket Lock (%)", juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f), 0.0f));
     params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "crate_offset_ms", 33 },   "Beat Nudge (ms)", juce::NormalisableRange<float> (-250.0f, 250.0f, 0.1f), 0.0f));
     params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "crate_switch_bar", 33 },  "Switch On Next Bar", true));
@@ -1017,7 +1041,7 @@ void SolutionAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     if (moduleId == SolutionDSP::ModuleId::Aether) { aetherCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock)); foley.prepare (sampleRate); }
     if (moduleId == SolutionDSP::ModuleId::Mosaic) mosaicCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock));
     if (moduleId == SolutionDSP::ModuleId::Bridge) { bridge.prepare (sampleRate, juce::jmax (16, samplesPerBlock)); scBuf.setSize (2, juce::jmax (16, samplesPerBlock) * 2); }
-    if (isCrate()) { crateCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock)); scBuf.setSize (2, juce::jmax (16, samplesPerBlock) * 2); crateVocalLatOn = crateWantsVocalLatency(); if (crateNow != nullptr) crateCore.requestBeat (crateNow.get(), true); }
+    if (isCrate()) { crateDj.prepare (sampleRate, juce::jmax (16, samplesPerBlock)); crateCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock)); scBuf.setSize (2, juce::jmax (16, samplesPerBlock) * 2); crateVocalLatOn = crateWantsVocalLatency(); if (crateNow != nullptr) crateCore.requestBeat (crateNow.get(), true); }
     bridgeLatencyNow = bridgeLatency();
     if (moduleId == SolutionDSP::ModuleId::Land) landCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock));
     if (moduleId == SolutionDSP::ModuleId::Orbit) orbitCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock));
@@ -1502,6 +1526,7 @@ void SolutionAudioProcessor::processStereoCore (juce::AudioBuffer<float>& buffer
             SolutionDSP::Crate::CrateCore::Params cp;
             cp.beatGain = juce::Decibels::decibelsToGain (pv ("crate_beat_level"), -59.9f);
             cp.vocalGain = juce::Decibels::decibelsToGain (pv ("crate_vocal_level"), -59.9f);
+            if (crateDjOn.load (std::memory_order_relaxed)) cp.vocalGain = 1.0f;
             cp.keyMode = (int) pv ("crate_key_mode");
             const int manualKey = (int) pv ("crate_vocal_key") - 1;
             cp.vocalKey = manualKey >= 0 ? manualKey : crateVocalKey.load (std::memory_order_relaxed);
@@ -1533,6 +1558,28 @@ void SolutionAudioProcessor::processStereoCore (juce::AudioBuffer<float>& buffer
             }
             crateCore.process (buffer.getWritePointer (0), buffer.getWritePointer (1), numSamples, ct, cp, crateVocalLatOn ? crateCore.vocalShiftLatency() : 0);
             crateHostPpq.store (ct.ppq); crateHostBpm.store (ct.bpm); crateHostBar.store (ct.beatsPerBar); crateRunning.store (ct.playing);
+            if (crateDjOn.load (std::memory_order_relaxed))
+            {
+                SolutionDSP::Crate::DjEngine::Mix m;
+                m.xfade = pv ("dj_xfade"); m.cutCurve = pv ("dj_xcurve") > 0.5f;
+                const char* ids[2][6] = { { "dj_a_vol", "dj_a_pitch", "dj_a_lo", "dj_a_mid", "dj_a_hi", "dj_a_filter" }, { "dj_b_vol", "dj_b_pitch", "dj_b_lo", "dj_b_mid", "dj_b_hi", "dj_b_filter" } };
+                for (int k = 0; k < 2; ++k)
+                {
+                    m.vol[k] = pv (ids[k][0]); m.pitch[k] = pv (ids[k][1]) / 100.0f;
+                    m.eq[k][0] = pv (ids[k][2]); m.eq[k][1] = pv (ids[k][3]); m.eq[k][2] = pv (ids[k][4]); m.filter[k] = pv (ids[k][5]);
+                }
+                static const float fxBeats[] = { 0.25f, 0.5f, 0.75f, 1.0f, 2.0f };
+                m.fx = (int) pv ("dj_fx"); m.fxAmt = pv ("dj_fx_amt"); m.fxBeats = fxBeats[juce::jlimit (0, 4, (int) pv ("dj_fx_beats"))];
+                m.vocal = juce::Decibels::decibelsToGain (pv ("dj_vocal"), -59.9f); m.sampler = pv ("dj_sampler"); m.master = juce::Decibels::decibelsToGain (pv ("dj_master"), -59.9f);
+                SolutionDSP::Crate::DjEngine::Clock clk; clk.dawPlaying = hostPlay && pv ("dj_follow_daw") > 0.5f; clk.dawPpq = ct.ppq; clk.dawBpm = ct.bpm;
+                crateDj.process (buffer.getWritePointer (0), buffer.getWritePointer (1), numSamples, m, clk);
+                const juce::SpinLock::ScopedTryLockType tl (crateDjWriterLock);     // REC: the DJ mix to a WAV
+                if (tl.isLocked() && crateDjWriter != nullptr)
+                {
+                    const float* ch[2] = { buffer.getReadPointer (0), buffer.getReadPointer (1) };
+                    if (crateDjWriter->write (ch, numSamples)) crateDjRecSamples.fetch_add (numSamples);
+                }
+            }
         }
         if (moduleId == SolutionDSP::ModuleId::Anchor)
         {
@@ -2513,6 +2560,10 @@ void SolutionAudioProcessor::crateTick()
     // free beats the audio thread no longer uses
     crateKeep.erase (std::remove_if (crateKeep.begin(), crateKeep.end(), [this] (const SolutionDSP::Crate::BeatPtr& b)
                      { return b != crateNow && ! crateCore.isUsing (b.get()); }), crateKeep.end());
+    crateDjKeep.erase (std::remove_if (crateDjKeep.begin(), crateDjKeep.end(), [this] (const SolutionDSP::Crate::BeatPtr& b)
+                       { for (auto& k : crateDj.ctl) if (k.beat.load() == b.get()) return false;
+                         for (auto& p : crateDj.pads) if (p.load() == b.get()) return false;
+                         return true; }), crateDjKeep.end());
     crateLearn();
     if (crateCapStarted.load() && ! crateRunning.load()) crateFinishCapture();     // transport stopped: the take is done
     // the vocal's key, from the last 30 s of singing (every ~3 s while there's voice)
@@ -2558,6 +2609,7 @@ juce::var SolutionAudioProcessor::crateStatus() const
         o->setProperty ("verFolder", crateLastVersions.getFullPathName());
         o->setProperty ("dig", apvts.state.getProperty ("crateDig").toString());
     }
+    o->setProperty ("dj", crateDjStatus());
     o->setProperty ("ppq", crateHostPpq.load()); o->setProperty ("bpmHost", crateHostBpm.load()); o->setProperty ("beatsPerBar", crateHostBar.load()); o->setProperty ("running", crateRunning.load());
     o->setProperty ("error", crateError);
     if (crateLib != nullptr) { o->setProperty ("scanning", crateLib->isScanning()); o->setProperty ("scanDone", crateLib->scanDone()); o->setProperty ("scanTotal", crateLib->scanTotal()); }
@@ -2810,4 +2862,96 @@ void SolutionAudioProcessor::crateRemoteCommand (const juce::String& cmd, const 
     else if (cmd == "stop") crateStop();
     else if (cmd == "stars" && crateNow != nullptr && crateLib != nullptr) crateLib->setStars (crateNow->path, (int) args.getProperty ("stars", 0));
     else if (cmd == "play") { const auto p = args.getProperty ("path", {}).toString(); if (p.isNotEmpty()) cratePlay (p, false); }
+}
+
+// ---- The Crate: DJ mode
+void SolutionAudioProcessor::crateDjCommand (const juce::var& d)
+{
+    if (! isCrate()) return;
+    if (crateLib == nullptr) crateLib = std::make_unique<SolutionDSP::Crate::Library>();
+    const auto cmd = d.getProperty ("cmd", {}).toString();
+    const int deck = juce::jlimit (0, 1, (int) d.getProperty ("deck", 0));
+    auto& c = crateDj.ctl[(size_t) deck];
+    if (cmd == "mode")
+    {
+        const bool on = (bool) d.getProperty ("on", false);
+        if (on == crateDjOn.load()) return;
+        if (on) { crateDjBeforePath = crateNow != nullptr ? crateNow->path : juce::String(); crateCore.requestBeat (nullptr, true); crateNow = nullptr; }
+        crateDjOn.store (on);
+        if (! on) { for (auto& k : crateDj.ctl) k.playing.store (false); if (crateDjBeforePath.isNotEmpty()) cratePlay (crateDjBeforePath, true); }
+        return;
+    }
+    if (cmd == "load" || cmd == "pad")
+    {
+        const auto path = d.getProperty ("path", {}).toString(); const int slot = (int) d.getProperty ("slot", 0);
+        std::weak_ptr<bool> alive = crateAlive;
+        crateLib->loadAsync (juce::File (path), [this, alive, cmd, deck, slot] (SolutionDSP::Crate::BeatPtr b, juce::String err)
+        {
+            if (alive.expired()) return;
+            if (b == nullptr) { crateError = err; return; }
+            crateDjKeep.push_back (b);
+            if (cmd == "load")
+            {
+                auto& k = crateDj.ctl[(size_t) deck];
+                k.playing.store (false); k.beat.store (b.get()); k.loadSerial.fetch_add (1);
+                crateDjDeck[(size_t) deck] = b; crateDigAdd (b->path, b->name); crateLib->notePlayed (b->path);
+            }
+            else if (slot >= 0 && slot < SolutionDSP::Crate::DjEngine::numPads) { crateDj.pads[slot].store (b.get()); crateDjPad[(size_t) slot] = b; }
+        });
+        return;
+    }
+    if (cmd == "play") c.playing.store ((bool) d.getProperty ("on", ! c.playing.load()));
+    else if (cmd == "seek") c.seekTo.store (juce::jmax (0.0, (double) d.getProperty ("sec", 0.0)));
+    else if (cmd == "bend") c.bend.store (juce::jlimit (-1, 1, (int) d.getProperty ("dir", 0)));
+    else if (cmd == "scratch") { c.scratchPos.store ((double) d.getProperty ("sec", c.pos.load())); c.scratching.store ((bool) d.getProperty ("on", false)); }
+    else if (cmd == "loop") { c.loopBeats.store (juce::jlimit (0.0, 64.0, (double) d.getProperty ("beats", 0.0))); c.loopSerial.fetch_add (1); }
+    else if (cmd == "keylock") c.keyLock.store ((bool) d.getProperty ("on", true));
+    else if (cmd == "sync") { c.sync.store ((bool) d.getProperty ("on", ! c.sync.load())); if (c.sync.load() && crateDj.master.load() == deck) crateDj.master.store (1 - deck); }
+    else if (cmd == "fx") c.fxOn.store ((bool) d.getProperty ("on", ! c.fxOn.load()));
+    else if (cmd == "master") crateDj.master.store (juce::jlimit (-1, 1, (int) d.getProperty ("deck", -1)));
+    else if (cmd == "fire") { const int p = (int) d.getProperty ("slot", 0); if (p >= 0 && p < SolutionDSP::Crate::DjEngine::numPads) crateDj.padFire[p].store (true); }
+    else if (cmd == "quantize") crateDj.quantize.store ((bool) d.getProperty ("on", true));
+    else if (cmd == "import")
+    {
+        const juce::File f (d.getProperty ("path", {}).toString());
+        const int n = crateLib->importDjLibrary (f);
+        crateError = n > 0 ? "OK:Imported " + juce::String (n) + " beats from " + f.getFileName() : "Couldn't find any tracks in " + f.getFileName();
+    }
+    else if (cmd == "rec")
+    {
+        const bool on = (bool) d.getProperty ("on", false);
+        if (! on) { const juce::SpinLock::ScopedLockType sl (crateDjWriterLock); crateDjWriter.reset(); return; }
+        if (preparedSampleRate <= 0) return;
+        auto dir = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Billet Audio").getChildFile ("Crate Mixes"); dir.createDirectory();
+        crateDjRecFile = dir.getChildFile ("Mix " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S") + ".wav");
+        std::unique_ptr<juce::OutputStream> os (crateDjRecFile.createOutputStream()); if (os == nullptr) return;
+        juce::WavAudioFormat wav; std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), preparedSampleRate, 2, 24, {}, 0)); if (w == nullptr) return; os.release();
+        if (! crateWriterThread.isThreadRunning()) crateWriterThread.startThread();
+        crateDjRecSamples.store (0);
+        const juce::SpinLock::ScopedLockType sl (crateDjWriterLock);
+        crateDjWriter = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (w.release(), crateWriterThread, 1 << 17);
+    }
+    else if (cmd == "openMixes") { if (crateDjRecFile.getParentDirectory().isDirectory()) crateDjRecFile.getParentDirectory().revealToUser(); }
+}
+
+juce::var SolutionAudioProcessor::crateDjStatus() const
+{
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("on", crateDjOn.load());
+    juce::Array<juce::var> decks;
+    for (int k = 0; k < 2; ++k)
+    {
+        auto& c = crateDj.ctl[(size_t) k]; auto* d = new juce::DynamicObject();
+        if (auto& b = crateDjDeck[(size_t) k]) { d->setProperty ("path", b->path); d->setProperty ("name", b->name); d->setProperty ("bpm", b->a.bpm); d->setProperty ("k", b->a.key); d->setProperty ("len", b->a.lengthSec); d->setProperty ("db", b->a.downbeatSec); }
+        d->setProperty ("pos", std::round (c.pos.load() * 1000.0) / 1000.0); d->setProperty ("tempo", std::round (c.tempo.load() * 100.0) / 100.0);
+        d->setProperty ("level", c.level.load()); d->setProperty ("playing", c.playing.load()); d->setProperty ("looping", c.looping.load()); d->setProperty ("loopBeats", c.loopBeats.load());
+        d->setProperty ("keylock", c.keyLock.load()); d->setProperty ("sync", c.sync.load()); d->setProperty ("fx", c.fxOn.load());
+        decks.add (juce::var (d));
+    }
+    o->setProperty ("decks", decks);
+    juce::Array<juce::var> pads; for (int p = 0; p < SolutionDSP::Crate::DjEngine::numPads; ++p) pads.add (crateDjPad[(size_t) p] != nullptr ? crateDjPad[(size_t) p]->name : juce::String());
+    o->setProperty ("pads", pads); o->setProperty ("master", crateDj.master.load()); o->setProperty ("quantize", crateDj.quantize.load());
+    o->setProperty ("rec", crateDjWriter != nullptr); o->setProperty ("recSec", preparedSampleRate > 0 ? (double) crateDjRecSamples.load() / preparedSampleRate : 0.0);
+    o->setProperty ("out", crateDj.outLevel.load());
+    return juce::var (o);
 }
