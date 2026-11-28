@@ -999,6 +999,16 @@ void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
         emitToViews ("crateError", err.isEmpty() ? juce::String (cmd == "arrange" ? "OK:Beat arranged to your song: its hooks play under your hooks" : "OK:Beat hook lined up with your hook") : err);
     }
     else if (cmd == "clearArrange") audioProcessor.crateClearArrange();
+    else if (cmd == "capture") audioProcessor.crateArmCapture ((bool) obj->getProperty ("on"));
+    else if (cmd == "setNext") audioProcessor.crateSetNextUp (path);
+    else if (cmd == "versions")
+    {
+        juce::StringArray paths; if (auto* a = obj->getProperty ("paths").getArray()) for (auto& v : *a) paths.add (v.toString());
+        const auto err = audioProcessor.crateVersionsPack (paths, obj->getProperty ("name").toString());
+        emitToViews ("crateError", err.isEmpty() ? juce::String ("OK:Rendering the versions pack...") : err);
+    }
+    else if (cmd == "openVersions") { const auto f = audioProcessor.crateVersionsFolder(); if (f.isDirectory()) f.revealToUser(); }
+    else if (cmd == "remote") audioProcessor.crateRemoteCommand (obj->getProperty ("what").toString(), obj->getProperty ("args"));
     else if (cmd == "forgetSong") audioProcessor.crateForgetSong();
     else if (cmd == "preview") audioProcessor.crateSetPreview ((bool) obj->getProperty ("on"));
     else if (cmd == "stars") lib->setStars (path, (int) obj->getProperty ("stars"));

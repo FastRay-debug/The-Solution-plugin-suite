@@ -902,6 +902,9 @@ static void testRemote()
     http (port, "POST", "/api/preset", R"({"name":"Wide Chorus Lift"})", token);
     EXPECT (proc.presets.getCurrentPresetName() == "Wide Chorus Lift", "phone couldn't load a preset");
     EXPECT (http (port, "POST", "/api/param", juce::String::repeatedString ("x", 9000), token).status == 413, "oversized request must be refused");
+    EXPECT (http (port, "POST", "/api/cmd", R"({"cmd":"keep"})", token).status == 200, "phone command route (The Crate swipe)");
+    EXPECT (http (port, "POST", "/api/cmd", R"({"args":{}})", token).status == 400, "phone command without a name is refused");
+    EXPECT (http (port, "POST", "/api/cmd", R"({"cmd":"keep"})", "0123456789abcdef0123456789abcdef").status == 401, "phone command needs pairing");
     {   // Skin Studio: a phone photo (base64 JPEG) becomes custom_<name>.jpg and the plugin switches to it.
         juce::Image img (juce::Image::RGB, 270, 160, true); juce::Graphics g (img); g.fillAll (juce::Colours::darkorange);
         juce::MemoryOutputStream jpg; juce::JPEGImageFormat fmt; fmt.writeImageToStream (img, jpg);
@@ -2864,6 +2867,44 @@ static void testCrateStructure()
     }
 }
 
+
+static void testCrateVersions()
+{
+    using namespace CrateTest;
+    std::printf ("The Crate versions pack...\n");
+    const double sr = 48000.0;
+    auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("crate_ver_" + juce::String (juce::Random::getSystemRandom().nextInt()));
+    dir.createDirectory();
+    // a captured "vocal" take: 6 s of a voice-like 220 Hz tone (8 harmonics) starting at bar 2 of a 120 BPM song
+    Take take; take.file = dir.getChildFile ("take.wav"); take.startPpq = 4.0; take.bpm = 120.0;
+    {
+        juce::AudioBuffer<float> v (2, (int) (sr * 6)); for (int i = 0; i < v.getNumSamples(); ++i) { double x = 0; for (int h = 1; h <= 8; ++h) x += 0.3 / h * std::sin (2 * juce::MathConstants<double>::pi * 220.0 * h * i / sr); v.setSample (0, i, (float) x); v.setSample (1, i, (float) x); }
+        juce::WavAudioFormat wav; std::unique_ptr<juce::OutputStream> os (take.file.createOutputStream());
+        std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), sr, 2, 24, {}, 0)); os.release(); w->writeFromAudioSampleBuffer (v, 0, v.getNumSamples());
+    }
+    juce::AudioBuffer<float> t (2, (int) (sr * 30)); for (int i = 0; i < t.getNumSamples(); ++i) { const float x = 0.3f * (float) std::sin (2 * juce::MathConstants<double>::pi * 110.0 * i / sr); t.setSample (0, i, x); t.setSample (1, i, x); }
+    auto beat = makeBeat (t, sr, false); beat->a.bpm = 120.0; beat->a.key = 9; beat->a.lengthSec = 30.0;
+    for (bool moveVocals : { false, true })
+    {
+        CrateCore::Params p; p.keyMode = moveVocals ? CrateCore::keyMoveVocals : CrateCore::keyOff; p.vocalKey = 7;   // vocals in G, beat in A
+        const auto out = dir.getChildFile (moveVocals ? "v2.wav" : "v1.wav");
+        const auto err = renderVersion (take, *beat, p, moveVocals, out);
+        juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> r (fm.createReaderFor (out));
+        EXPECT (err.isEmpty() && r != nullptr && std::abs ((double) r->lengthInSamples - sr * 6) < 2, "versions pack renders the whole take (%s, %d samples)", err.toRawUTF8(), r ? (int) r->lengthInSamples : -1);
+        if (r != nullptr)
+        {
+            juce::AudioBuffer<float> o (2, (int) r->lengthInSamples); r->read (&o, 0, o.getNumSamples(), 0, true, true);
+            // the vocal: 220 Hz as sung, or moved up 2 st (246.9 Hz) when the vocals follow the beat
+            auto level = [&] (double hz) { double re = 0, im = 0; for (int i = (int) sr; i < (int) (5 * sr); ++i) { const double ph = 2 * juce::MathConstants<double>::pi * hz * i / sr; re += o.getSample (0, i) * std::cos (ph); im += o.getSample (0, i) * std::sin (ph); } return std::sqrt (re * re + im * im) / (4 * sr); };
+            auto near = [&] (double hz) { double m = 0; for (double f = hz - 3; f <= hz + 3; f += 0.25) m = std::max (m, level (f)); return m; };   // a phase vocoder lands within a few cents
+            const double voc = near (moveVocals ? 246.94 : 220.0), bt = level (110.0), old = moveVocals ? level (220.0) : 0.0;
+            EXPECT (voc > 0.05 && bt > 0.05 && old < voc * 0.2, "version has the vocal (%.3f, old pitch %.3f) and the beat (%.3f)%s", voc, old, bt, moveVocals ? " with the vocal moved to the beat's key" : "");
+        }
+    }
+    EXPECT (Take::fromString (take.toString()).startPpq == 4.0 && Take::fromString (take.toString()).file == take.file, "take info round-trips");
+    dir.deleteRecursively();
+}
+
 static void testDiagnostics()
 {
     std::printf ("Diagnostics: real counters + real system readings\n");
@@ -2960,6 +3001,7 @@ int main()
     testCrate();
     testCrateLibrary();
     testCrateStructure();
+    testCrateVersions();
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

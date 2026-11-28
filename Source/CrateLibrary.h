@@ -23,6 +23,7 @@ namespace SolutionDSP { namespace Crate {
         int stars = 0;              // 0-5 (5 = favourite)
         juce::String notes, producer, lease;
         std::array<float, 4> cues { -1.0f, -1.0f, -1.0f, -1.0f };   // hot cues (seconds into the file, -1 = empty)
+        int plays = 0; juce::int64 lastPlayedMs = 0;
     };
 
     class Library : private juce::Thread
@@ -79,6 +80,12 @@ namespace SolutionDSP { namespace Crate {
             { std::lock_guard<std::mutex> g (lock); auto it = byPath.find (path); if (it != byPath.end()) { it->second.notes = notes; it->second.producer = producer; it->second.lease = lease; } }
             save();
         }
+        void notePlayed (const juce::String& path)
+        {
+            { std::lock_guard<std::mutex> g (lock); auto it = byPath.find (path); if (it != byPath.end()) { it->second.plays++; it->second.lastPlayedMs = juce::Time::currentTimeMillis(); } }
+            save();
+        }
+        void runJob (std::function<void()> job) { pool.addJob (std::move (job)); }
         void setCue (const juce::String& path, int slot, float sec)
         {
             { std::lock_guard<std::mutex> g (lock); auto it = byPath.find (path); if (it != byPath.end() && slot >= 0 && slot < 4) it->second.cues[(size_t) slot] = sec; }
@@ -216,7 +223,7 @@ namespace SolutionDSP { namespace Crate {
                     o->setProperty ("bpm", e.a.bpm); o->setProperty ("bc", e.a.bpmConfidence); o->setProperty ("fb", e.a.firstBeatSec); o->setProperty ("db", e.a.downbeatSec);
                     o->setProperty ("key", e.a.key); o->setProperty ("kc", e.a.keyConfidence); o->setProperty ("tc", e.a.tuningCents);
                     o->setProperty ("lufs", e.a.lufs); o->setProperty ("len", e.a.lengthSec);
-                    o->setProperty ("ch", arr (e.a.chroma.data(), 12)); o->setProperty ("tb", arr (e.a.timbre.data(), 8)); o->setProperty ("th", arr (e.a.thumb.data(), 160)); o->setProperty ("cu", arr (e.cues.data(), 4));
+                    o->setProperty ("ch", arr (e.a.chroma.data(), 12)); o->setProperty ("tb", arr (e.a.timbre.data(), 8)); o->setProperty ("th", arr (e.a.thumb.data(), 160)); o->setProperty ("cu", arr (e.cues.data(), 4)); o->setProperty ("pl", e.plays); o->setProperty ("lp", e.lastPlayedMs);
                     o->setProperty ("st", e.stars); o->setProperty ("no", e.notes); o->setProperty ("pr", e.producer); o->setProperty ("le", e.lease);
                     items.add (juce::var (o));
                 }
@@ -244,6 +251,7 @@ namespace SolutionDSP { namespace Crate {
                     if (auto* c = o["tb"].getArray()) for (int i = 0; i < 8 && i < c->size(); ++i) e.a.timbre[(size_t) i] = (float) (double) (*c)[i];
                     if (auto* c = o["th"].getArray()) for (int i = 0; i < 160 && i < c->size(); ++i) e.a.thumb[(size_t) i] = (float) (double) (*c)[i];
                     if (auto* c = o["cu"].getArray()) for (int i = 0; i < 4 && i < c->size(); ++i) e.cues[(size_t) i] = (float) (double) (*c)[i];
+                    e.plays = o["pl"]; e.lastPlayedMs = (juce::int64) o["lp"];
                     e.stars = o["st"]; e.notes = o["no"].toString(); e.producer = o["pr"].toString(); e.lease = o["le"].toString();
                     byPath[e.path] = e;
                 }

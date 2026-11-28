@@ -126,7 +126,8 @@ Nothing is removed from this list; items only move from ☐ to ✅. Build order 
 - [x] Deck + List layouts, fit score, instant mix (loudness match + duck), autopilot, more like this, hot cues, beat history / undo,
   shortlist, filters, search, keyboard control, Basic-view quick moves (next / previous / random / original beat)
 - [x] Learns the song from the vocal (bars, hook, verse/hook phrases, swing); align hook; auto-arrange (bar map, saved with the session); pocket lock; tuning check
-- [ ] Versions pack, dig history, licence notes UI, phone swipe · beat galaxy · DJ mode
+- [x] Capture the vocal take; versions pack (offline renders + contact sheet); dig history; play counts; beat notes / licence; phone swipe card (keep / skip / next / stars)
+- [ ] (rest:), dig history, licence notes UI, phone swipe · beat galaxy · DJ mode
   (two decks, jog, pitch, loops, FX, sampler, automix, controller presets, library import) · stems (model download, stem control,
   Flip, tag mute, beat swap from a full song) · hum/beatbox search, never miss a take, blind beat battle, artist cue mix, lyrics
 - [ ] Impala skin photo for The Crate (uses the '67 GTO faceplate until then)

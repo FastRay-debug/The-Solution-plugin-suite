@@ -184,6 +184,16 @@ void RemoteServer::handle (juce::StreamingSocket& s)
         return respond (s, 200, "application/json", "{\"ok\":true}");
     }
 
+    if (method == "POST" && path == "/api/cmd")
+    {
+        const auto json = juce::JSON::parse (body);
+        const auto cmd = json.getProperty ("cmd", {}).toString().substring (0, 32);
+        if (cmd.isEmpty()) return respond (s, 400, "application/json", "{\"error\":\"cmd needed\"}");
+        if (host.command && host.runOnMessageThread)
+            host.runOnMessageThread ([fn = host.command, cmd, args = json.getProperty ("args", {})] { fn (cmd, args); });
+        return respond (s, 200, "application/json", "{\"ok\":true}");
+    }
+
     if (method == "POST" && path == "/api/head")
     {
         const auto json = juce::JSON::parse (body);

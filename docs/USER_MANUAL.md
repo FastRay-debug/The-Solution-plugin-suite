@@ -326,6 +326,15 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
     hook under your hooks, in 4-bar phrases. Saved with the session; click again to play the beat straight through.
   - **POCKET (side panel):** pocket lock. The beat's off-beat groove moves toward where you put your syllables (0 = the beat's own
     groove). On-beats never move.
+- **● CAPTURE + ⇩ VERSIONS PACK:** arm CAPTURE and play your song through once; The Crate keeps the vocal take. Then VERSIONS
+  PACK renders your vocals over every beat in your shortlist (exactly as The Crate plays them: tempo, key match, arrangement,
+  levels) as WAVs in *Documents/Billet Audio/Crate Versions/<song>*, with a contact sheet (BPM, key, shift, producer, licence,
+  notes). 📂 opens the folder.
+- **🕘 HISTORY:** every beat you tried in this session, newest first; click one to play it again. Play counts are kept per beat.
+- **Beat notes (right-click a beat):** producer, licence (MP3 / WAV / trackout / unlimited lease, exclusive, not cleared yet…) and
+  notes. They show on hover and go into the versions pack's contact sheet.
+- **Phone swipe:** with the phone remote connected, a Crate card shows the beat playing: swipe right = keep, left = skip, up = the
+  next beat; tap stars to rate it.
 - **Tuning check:** beats tuned away from A = 440 Hz are corrected to your vocals' tuning automatically when the key match is on.
 - **Preview:** DAW stopped? ▶ PREVIEW plays from The Crate's own clock.
 - **↶ BACK / Ctrl+Z** returns to the beat before; **■ STOP** turns the beat off; ★ stars beats; the filters show ★ only, beats that

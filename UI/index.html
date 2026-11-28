@@ -2003,6 +2003,10 @@
               <button onclick="emit('crate', { cmd: 'alignHook' })" data-tip="Line the beat's hook up with your hook (The Crate learns where your hook is while your song plays)">⇆ ALIGN HOOK</button>
               <button id="crArrBtn" onclick="crArrange()" data-tip="Arrange the beat to your song: its hook plays under your hooks, its verse under your verses, its intro before you come in">▦ ARRANGE TO MY SONG</button>
               <button onclick="if (confirm('Forget what The Crate learned about this song?')) emit('crate', { cmd: 'forgetSong' })" data-tip="Forget the learned verses / hooks (e.g. after you rewrite the song)">⟲</button>
+              <span style="width:8px"></span>
+              <button id="crCapBtn" onclick="emit('crate', { cmd: 'capture', on: !(crSt.capArmed || crSt.capturing) })" data-tip="Capture your song: arm it, then play the song through once. The vocal take is kept so the Versions Pack can render it over any beat.">● CAPTURE</button>
+              <button onclick="crVersions()" data-tip="Versions Pack: renders your captured vocals over every beat in your shortlist as WAVs (with a contact sheet: BPM, key, producer, licence) - ready to send">⇩ VERSIONS PACK</button>
+              <button id="crVerOpen" onclick="emit('crate', { cmd: 'openVersions' })" style="display:none" data-tip="Open the versions folder">📂</button>
             </div>
           </div>
         </div>
@@ -2025,13 +2029,24 @@
           <span id="crFolders" style="display:flex;gap:4px;flex-wrap:wrap;"></span>
           <button onclick="emit('crate', { cmd: 'addFolder' })" style="font-size:9px;" data-tip="Add a folder of beats (MP3, WAV, AIFF, FLAC, OGG). Sub-folders are included; new files show up by themselves.">＋ FOLDER</button>
           <button onclick="emit('crate', { cmd: 'rescan' })" style="font-size:9px;" data-tip="Look for new or changed beats now">⟳</button>
+          <button id="crHistBtn" onclick="crShowHist = !crShowHist; crRender()" style="font-size:9px;" data-tip="Dig history: every beat you tried in this session, newest first (click one to play it again)">🕘 HISTORY</button>
         </div>
         <div class="cr-list" id="crList" tabindex="0"></div>
       </div>
       <div class="cr-foot">
         <span class="cr-short" id="crShort"><b style="color:var(--gold);letter-spacing:.1em;">SHORTLIST</b> <span style="color:var(--mute)">press K to keep beats you like</span></span>
-        <span>↑↓ pick · Enter play on bar · Shift+Enter play now · K keep · X skip · M more like this · 1-4 cues · Tab layout · Esc close</span>
+        <span>↑↓ pick · Enter play on bar · Shift+Enter now · K keep · X skip · M more like this · 1-4 cues · right-click = notes · Tab layout · Esc close</span>
       </div>
+    </div>
+  </div>
+  <div class="modal" id="crNotesModal" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="modal-box" style="width:380px;display:flex;flex-direction:column;gap:6px;font-size:11px;">
+      <strong style="color:var(--gold);letter-spacing:.1em;">BEAT NOTES · <span id="crNoName"></span></strong>
+      <label>Producer <input id="crNoProd" style="width:100%" placeholder="who made it"></label>
+      <label>Licence <input id="crNoLease" style="width:100%" placeholder="e.g. MP3 lease, WAV lease, exclusive, free for non-profit" list="crLeaseList"></label>
+      <datalist id="crLeaseList"><option>MP3 lease</option><option>WAV lease</option><option>Trackout lease</option><option>Unlimited lease</option><option>Exclusive</option><option>Free (non-profit)</option><option>Not cleared yet</option></datalist>
+      <label>Notes <textarea id="crNoText" style="width:100%;height:60px" placeholder="price, contact, what you like about it..."></textarea></label>
+      <div style="display:flex;gap:6px;justify-content:flex-end;"><button onclick="document.getElementById('crNotesModal').classList.remove('open')">CANCEL</button><button onclick="crNotesSave()" style="background:var(--accent);color:#000;">SAVE</button></div>
     </div>
   </div>
   <div class="modal" id="preRenderModal" onclick="if(event.target===this)this.classList.remove('open')">
@@ -4179,7 +4194,7 @@
         if (m.ui && m.ui.infoStrip !== undefined) document.body.classList.toggle('no-info', m.ui.infoStrip === '0');
         if (m.ui && m.ui.ribbonLabels !== undefined) { const on = m.ui.ribbonLabels !== '0'; document.body.classList.toggle('no-labels', !on); const c = document.getElementById('labelsChk'); if (c) c.checked = on; }
         if (m.ui && m.ui.basicStyle) bxStyle = m.ui.basicStyle;
-        if (m.ui && m.ui.crateShort) { try { crShortlist = JSON.parse(m.ui.crateShort) || []; } catch (_) {} }
+        if (m.ui && m.ui.crateShortList) crShortlist = m.ui.crateShortList.split('\n').filter(Boolean);
         if (m.ui && m.ui.crateLayout) crLayout = m.ui.crateLayout === 'list' ? 'list' : 'deck';
         if (m.ui && m.ui.basicExplain !== undefined) bxExplain = m.ui.basicExplain !== '0';
         if (m.ui && m.ui.basicSmart !== undefined) bxSmart = m.ui.basicSmart !== '0';
@@ -6624,7 +6639,7 @@
     }
     function crShift(from, to) { if (from < 0 || to < 0) return 0; let d = ((crRelMaj(to) - crRelMaj(from)) % 12 + 12) % 12; return d > 6 ? d - 12 : d; }
     let crItems = [], crFoldersList = [], crSt = {}, crSel = 0, crSort = { key: 'fit', dir: -1 }, crLayout = 'deck', crAp = 0, crApNextBar = null;
-    let crLastErr = '', crShortlist = [], crHist = [], crSkipped = new Set(), crSimRef = null, crLastNow = '', crOpen = false, crSpin = 0;
+    let crShowHist = false, crLastErr = '', crShortlist = [], crHist = [], crSkipped = new Set(), crSimRef = null, crLastNow = '', crOpen = false, crSpin = 0;
     const crIsModule = /crate/i.test(params.get('module') || '');
     const crVocalKey = () => { const m = Math.round(state.crate_vocal_key || 0) - 1; return m >= 0 ? m : (crSt.vocalKeyIndex ?? -1); };
     const crHostBpm = () => crSt.bpmHost || state._hostBpm || 120;
@@ -6677,6 +6692,14 @@
       document.getElementById('crFolders').innerHTML = crFoldersList.map(f => `<span class="cr-chip" data-tip="${escapeHtml(f)}"><b>${escapeHtml(f.split(/[\\/]/).filter(Boolean).pop() || f)}</b><i data-rmf="${escapeHtml(f)}" title="Remove this folder from The Crate (the files stay where they are)">✕</i></span>`).join('');
       document.querySelectorAll('#crFolders [data-rmf]').forEach(x => x.onclick = () => emit('crate', { cmd: 'removeFolder', path: x.dataset.rmf }));
       const v = crVisible(); crSel = Math.max(0, Math.min(crSel, v.length - 1));
+      document.getElementById('crHistBtn')?.classList.toggle('active', crShowHist);
+      if (crShowHist) {
+        let dig = []; try { dig = JSON.parse(crSt.dig || '[]') || []; } catch (_) {}
+        list.innerHTML = '<div class="cr-row head"><span></span><span>DIG HISTORY (this session)</span><span></span><span>KEY</span><span></span><span>TIME</span><span></span><span></span></div>' + (dig.length ? dig.slice().reverse().map((d, i) => { const e = crItems.find(x => x.p === d.p) || { n: d.n, k: -1 };
+          return `<div class="cr-row" data-hp="${escapeHtml(d.p)}"><span>${crShortlist.includes(d.p) ? '♥' : ''}</span><span class="nm">${escapeHtml(e.n || d.n)}</span><span>${e.st ? '★' : ''}</span><span class="cr-key" style="background:${crKeyColor(e.k)}">${crKeyName(e.k)}</span><span></span><span style="color:var(--mute)">${new Date(d.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span><span></span><span></span></div>`; }).join('') : '<div class="cr-empty">Nothing tried yet in this session.</div>');
+        list.querySelectorAll('[data-hp]').forEach(r => r.onclick = () => { const e = crItems.find(x => x.p === r.dataset.hp); if (e) crPlay(e, false); });
+        crRenderDecks(v); crRenderShort(); return;
+      }
       if (!crItems.length) {
         list.innerHTML = `<div class="cr-empty">${crFoldersList.length ? 'Scanning your beats…' : 'Your crate is empty.<br><b>＋ FOLDER</b> adds a folder of beats (MP3, WAV, AIFF, FLAC, OGG).<br>Each beat is analysed once for tempo, key and tuning — then click any beat to hear it with your vocals, in time and in key.'}</div>`;
       } else {
@@ -6694,7 +6717,8 @@
               <span style="color:var(--mute)">${e.ok ? e.lufs.toFixed(0) : ''}</span></div>`; }).join('');
         list.querySelectorAll('[data-sort]').forEach(h => h.onclick = () => { const k = h.dataset.sort; crSort = { key: k, dir: crSort.key === k ? -crSort.dir : (k === 'n' ? 1 : -1) }; crRender(); });
         list.querySelectorAll('.cr-row[data-i]').forEach(r => { r.onclick = (ev) => { const i = +r.dataset.i; if (ev.target.dataset.star !== undefined) { const e = v[i]; e.st = e.st ? 0 : 5; emit('crate', { cmd: 'stars', path: e.p, stars: e.st }); crRender(); return; } crSel = i; crRender(); };
-                                                                r.ondblclick = () => { crSel = +r.dataset.i; crPlay(v[crSel], false); }; });
+                                                                r.ondblclick = () => { crSel = +r.dataset.i; crPlay(v[crSel], false); };
+                                                                r.oncontextmenu = (ev) => { ev.preventDefault(); crNotes(v[+r.dataset.i]); }; });
       }
       crRenderDecks(v); crRenderShort();
       const s = document.getElementById('crScan'); if (s) s.textContent = crSt.scanning ? `analysing ${crSt.scanDone}/${crSt.scanTotal}…` : (crItems.length ? crItems.length + ' beats' : '');
@@ -6716,12 +6740,16 @@
       document.getElementById('crNowName').textContent = now ? now.n : (crSt.loading ? 'Loading ' + crSt.loading + '…' : 'Pick a beat below — double-click or Enter');
       document.getElementById('crNowMeta').innerHTML = now ? crMeta(now) + (crSt.barsToSwitch > 0 ? ` <span style="color:var(--accent)">switching in ${crSt.barsToSwitch.toFixed(1)} bars</span>` : '') : '';
       document.getElementById('crNextName').textContent = nx ? nx.n : '—';
+      if (nx && nx.p !== crNextSent) { crNextSent = nx.p; emit('crate', { cmd: 'setNext', path: nx.p }); }
       document.getElementById('crNextMeta').innerHTML = nx ? crMeta(nx) : '';
       document.querySelectorAll('#crateModal .cr-cue').forEach(b => { const c = now && now.cu ? now.cu[+b.dataset.cue] : -1; b.classList.toggle('set', c >= 0); });
       crDrawWave(document.getElementById('crNextWave'), nx, -1);
       { const si = document.getElementById('crSongInfo'), ab = document.getElementById('crArrBtn');
         if (si) si.textContent = crSt.songBars ? `learned ${crSt.songBars} bars${crSt.vocalHook >= 0 ? ' · your hook at bar ' + (crSt.vocalHook + 1) : ''}${crSt.vocalSwing ? ' · swing ' + Math.round(crSt.vocalSwing * 100) + '%' : ''}` : 'play your song through once and The Crate learns it';
-        if (ab) { ab.classList.toggle('active', !!crSt.arranged); ab.textContent = crSt.arranged ? '▦ ARRANGED ✓' : '▦ ARRANGE TO MY SONG'; } }
+        if (ab) { ab.classList.toggle('active', !!crSt.arranged); ab.textContent = crSt.arranged ? '▦ ARRANGED ✓' : '▦ ARRANGE TO MY SONG'; }
+        const cb = document.getElementById('crCapBtn');
+        if (cb) { cb.classList.toggle('active', !!(crSt.capArmed || crSt.capturing)); cb.textContent = crSt.capturing ? `● REC ${Math.floor(crSt.capSec / 60)}:${String(Math.floor(crSt.capSec % 60)).padStart(2, '0')}` : crSt.capArmed ? '● ARMED - press play' : (crSt.take ? '● CAPTURE ✓' : '● CAPTURE'); }
+        const vo = document.getElementById('crVerOpen'); if (vo) { const busy = crSt.verTotal > 0 && crSt.verDone < crSt.verTotal; vo.style.display = crSt.verFolder ? '' : 'none'; vo.textContent = busy ? `⇩ ${crSt.verDone + 1}/${crSt.verTotal} ${Math.round((crSt.verProgress || 0) * 100)}%` : '📂'; } }
       const pb = document.getElementById('crPreviewBtn'); if (pb) { pb.classList.toggle('active', !!crSt.preview); pb.textContent = crSt.preview ? '■ PREVIEW' : '▶ PREVIEW'; }
       const vi = document.getElementById('crVocalInfo'); if (vi) { const vk = crVocalKey(); vi.innerHTML = `VOCALS <b>${vk >= 0 ? crKeyName(vk) + ' · ' + crCamelot(vk) : 'listening…'}</b>`; }
     }
@@ -6771,14 +6799,14 @@
     function crStop() { emit('crate', { cmd: 'stop' }); flashHint('■ Beat off — just your vocals'); }
     function crKeep() {
       const e = crNowItem(); if (!e) return; if (!crShortlist.includes(e.p)) crShortlist.push(e.p);
-      emit('setUiProp', { key: 'crateShort', value: JSON.stringify(crShortlist) }); flashHint('♥ Kept: ' + e.n); crRenderShort();
+      emit('setUiProp', { key: 'crateShortList', value: crShortlist.join('\n') }); flashHint('♥ Kept: ' + e.n); crRenderShort();
     }
     function crRenderShort() {
       const el = document.getElementById('crShort'); if (!el) return;
       const items = crShortlist.map(p => crItems.find(e => e.p === p)).filter(Boolean);
       el.innerHTML = '<b style="color:var(--gold);letter-spacing:.1em;">SHORTLIST</b> ' + (items.length ? items.map(e => `<span class="cr-chip" data-tip="Click to play · ✕ removes it"><b data-sp="${escapeHtml(e.p)}" style="cursor:pointer">${escapeHtml(e.n)}</b><i data-sx="${escapeHtml(e.p)}">✕</i></span>`).join('') : '<span style="color:var(--mute)">press K to keep beats you like</span>');
       el.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => crPlay(crItems.find(e => e.p === b.dataset.sp), false));
-      el.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => { crShortlist = crShortlist.filter(p => p !== b.dataset.sx); emit('setUiProp', { key: 'crateShort', value: JSON.stringify(crShortlist) }); crRenderShort(); });
+      el.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => { crShortlist = crShortlist.filter(p => p !== b.dataset.sx); emit('setUiProp', { key: 'crateShortList', value: crShortlist.join('\n') }); crRenderShort(); });
     }
     function crSimilar() { const e = crNowItem() || crVisible()[crSel]; if (!e) return; crSimRef = crSimRef && crSimRef.p === e.p ? null : e; crSort = { key: crSimRef ? 'sim' : 'fit', dir: -1 }; crSel = 0; flashHint(crSimRef ? '≈ Sorted by how much each beat sounds like ' + e.n : 'Back to sorting by fit'); crRender(); }
     function crSetParam(id, v) { state[id] = v; bind(id, v, '', 1); if (knobRegistry[id]) knobRegistry[id].set(v); if (typeof syncFromPlugin === 'function') syncFromPlugin({ [id]: v }); }
@@ -6796,6 +6824,22 @@
       const off = Math.round((nb - (e.cu[i] - (e.db || 0)) * eff / 60 - (state.crate_offset_ms || 0) / 1000 * eff / 60) * 4) / 4;
       crSetParam('crate_offset_beats', Math.max(-1024, Math.min(1024, off))); flashHint('Jumped to cue ' + (i + 1));
     }
+    // licence notes: producer, licence (lease / exclusive / free...) and notes per beat - shown on hover and in the versions pack
+    function crNotes(e) {
+      if (!e) return; const m = document.getElementById('crNotesModal'); m.dataset.p = e.p;
+      document.getElementById('crNoName').textContent = e.n; document.getElementById('crNoProd').value = e.pr || ''; document.getElementById('crNoLease').value = e.le || ''; document.getElementById('crNoText').value = e.no || '';
+      m.classList.add('open'); setTimeout(() => document.getElementById('crNoProd').focus(), 30);
+    }
+    function crNotesSave() {
+      const m = document.getElementById('crNotesModal'), e = crItems.find(x => x.p === m.dataset.p); m.classList.remove('open'); if (!e) return;
+      e.pr = document.getElementById('crNoProd').value.trim(); e.le = document.getElementById('crNoLease').value.trim(); e.no = document.getElementById('crNoText').value.trim();
+      emit('crate', { cmd: 'notes', path: e.p, producer: e.pr, lease: e.le, notes: e.no }); flashHint('Saved notes for ' + e.n); crRender();
+    }
+    function crVersions() {
+      const paths = crShortlist.slice(); if (!paths.length && crSt.path) paths.push(crSt.path);
+      const name = prompt('Song name for the versions pack:', crSt.take || 'My song'); if (name === null) return;
+      emit('crate', { cmd: 'versions', paths, name });
+    }
     function crArrange() { emit('crate', { cmd: crSt.arranged ? 'clearArrange' : 'arrange' }); if (crSt.arranged) flashHint('Arrangement off: the beat plays straight through'); }
     function crTogglePreview() { emit('crate', { cmd: 'preview', on: !crSt.preview }); }
     function crAutopilot(n) { crAp = n; crApNextBar = null; flashHint(n ? `Autopilot: a new beat every ${n} bars (K keeps, X skips)` : 'Autopilot off'); crRender(); }
@@ -6804,8 +6848,10 @@
     function closeCrate() { document.getElementById('crateModal')?.classList.remove('open'); crOpen = false; }
     function toggleCrate() { if (!crIsModule) return flashHint('The Crate is its own plugin - insert "The Crate" on your vocal track'); crOpen ? closeCrate() : openCrate(); }
     function crStep(d) { const v = crVisible(); if (!v.length) return; let i = v.findIndex(e => e.p === crSt.path); i = i < 0 ? 0 : (i + d + v.length) % v.length; crPlay(v[i], false); }
+    let crNextSent = '';
     function crOnStatus(s) {
       const prevPath = crSt.path; crSt = s;
+      if (Array.isArray(s.short) && s.short.join('\n') !== crShortlist.join('\n')) { crShortlist = s.short.slice(); if (crOpen) crRenderShort(); }
       const side = document.getElementById('crSideNow'); if (side) side.textContent = s.name || (s.loading ? 'loading…' : '');
       const auto = document.getElementById('crVocalKeyAuto'); if (auto) auto.textContent = s.vocalKeyIndex >= 0 ? crKeyName(s.vocalKeyIndex) : '';
       if (s.error && s.error !== crLastErr) flashHint('▤ ' + s.error); crLastErr = s.error || '';
@@ -6820,6 +6866,12 @@
     // keys while the Crate is open (returns true if handled)
     function crKey(e) {
       if (!crOpen) return false;
+      const ae = document.activeElement;
+      if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.id !== 'crSearch') {
+        if (e.key === 'Escape' && document.getElementById('crNotesModal').classList.contains('open')) { document.getElementById('crNotesModal').classList.remove('open'); e.preventDefault(); return true; }
+        if (e.key === 'Enter' && ae.closest && ae.closest('#crNotesModal') && ae.tagName !== 'TEXTAREA') { crNotesSave(); e.preventDefault(); return true; }
+        return false;
+      }
       const inSearch = document.activeElement && document.activeElement.id === 'crSearch';
       if (e.key === 'Escape') { if (inSearch && document.activeElement.value) { document.activeElement.value = ''; crRender(); } else closeCrate(); e.preventDefault(); return true; }
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); crBack(); return true; }

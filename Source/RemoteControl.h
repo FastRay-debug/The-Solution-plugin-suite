@@ -22,6 +22,7 @@ namespace SolutionDSP
             std::function<void (float, float)> setHead;                          // head yaw/pitch in degrees (any thread)
             std::function<void (const juce::String&, const juce::MemoryBlock&, const juce::String&, const juce::String&)> saveSkin;   // message thread
             std::function<void (std::function<void()>)> runOnMessageThread;
+            std::function<void (const juce::String&, const juce::var&)> command;   // module commands (The Crate: keep / skip / next ...), message thread
         };
 
         explicit RemoteServer (Host h) : juce::Thread ("Solution Remote"), host (std::move (h)) {}

@@ -75,7 +75,7 @@ namespace SolutionDSP { namespace Crate {
         {
             sr = sampleRate; maxN = juce::jmax (16, maxBlock);
             for (auto& d : decks) { d.st.presetDefault (2, (float) sr); warmUp (d.st); d.beat = nullptr; d.primed = false; }
-            vocal.presetDefault (2, (float) sr); vocal.setFormantFactor (1.0f, true); vocal.setFormantBase (200.0f / (float) sr); warmUp (vocal);
+            vocal.presetDefault (2, (float) sr); vocal.setFormantFactor (1.0f, true); vocal.setFormantBase (200.0f / (float) sr); warmUp (vocal);   // formant-preserving: the voice keeps its character
             for (auto& b : deckBuf) b.setSize (2, maxN, false, true, false);
             vocBuf.setSize (2, maxN, false, true, false);
             vocalRing.assign ((size_t) (ringSeconds * vocalFs()), 0.0f); ringPpq.assign (vocalRing.size(), -1.0); ringWrite.store (0);
