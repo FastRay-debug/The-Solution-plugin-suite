@@ -311,6 +311,11 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 - **Tempo:** Auto plays each beat at half, normal or double time, whichever is nearest your session; or force ½× / 1× / 2×.
 - **FIT score** on every beat: how well it suits your vocals (key, how far it stretches, room left for the voice, groove). Sort by it.
 - **Deck view:** Now Playing (spinning record, waveform, hot cues) and Next Up with **DROP ⇥**. **List view** for a plain list.
+- **Galaxy view:** your whole crate as a 3D star field. Left-right = energy, up-down = brightness, depth = mood (dark to bright);
+  similar beats cluster together. Colour = key (Camelot), size = fit with your vocals, ★ beats shine brighter, filtered-out beats
+  fade. Lines join the selected beat to its 5 closest relatives; the playing beat has a ring that pulses with the music.
+  Drag to orbit, scroll to zoom, Shift+drag to pan, click a star = next up, double-click = play it, double-click empty space or
+  **R** = whole view, **F** = tour (the camera glides from best fit to best fit). In low graphics it draws a light 2D version.
 - **Autopilot (4 or 8 bars):** a new best-fitting beat every few bars while you listen. **K** keeps it (shortlist), **X** skips.
 - **≈ More like this (M):** sorts the crate by how much each beat sounds like the one playing.
 - **Hot cues 1–4:** Shift+click (or Shift+1–4) sets a cue; click jumps the beat there from the next bar.
@@ -471,7 +476,8 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 | M | More like this |
 | 1–4 · Shift+1–4 | Jump to cue · set cue |
 | Shift+K | Key match mode |
-| Tab | Deck / List |
+| Tab | Deck / Galaxy / List |
+| F · R | Galaxy: tour · whole view |
 | / | Search |
 | Ctrl+Z | Previous beat |
 | Esc | Close |
