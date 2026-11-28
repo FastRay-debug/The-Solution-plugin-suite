@@ -118,7 +118,26 @@
     .pal-flash { animation: palFlash 0.4s ease-in-out 4 alternate; }
     @keyframes palFlash { to { box-shadow: 0 0 0 3px var(--gold), 0 0 24px var(--gold); } }
     #vanillaView { display: none; position: fixed; left: 8px; right: 8px; top: 52px; bottom: 52px; z-index: 700; background: #0b0d10; border: 1px solid #2a3240; border-radius: 6px; flex-direction: column; padding: 10px; gap: 8px; }
-    #vanList { overflow-y: auto; flex: 1; columns: 2 420px; column-gap: 24px; }
+    #vanillaView { gap: 8px; overflow-y: auto; }
+    #vanillaView > * { flex-shrink: 0; }
+    .bx-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .bx-head b { font: 600 14px var(--plate-font, system-ui); letter-spacing: .14em; color: #f5d08a; }
+    .bx-head input { flex: 1; min-width: 140px; max-width: 320px; } .bx-hint { font-size: 11px; }
+    #bxHero { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+    .bxk { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; background: #10141a; border: 1px solid #1f2630; border-radius: 6px; }
+    .bxk b { font: 600 10px system-ui, sans-serif; letter-spacing: .08em; color: #cbd5e1; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .bxk svg { width: 58px; height: 58px; cursor: ns-resize; touch-action: none; }
+    .bxval { width: 72px; text-align: center; background: #0b0d10; border: 1px solid #262e3b; border-radius: 4px; color: var(--accent); font: 12px ui-monospace, monospace; padding: 1px 2px; }
+    #bxSwitches { display: flex; gap: 6px; flex-wrap: wrap; } #bxSwitches button { font-size: 11px; letter-spacing: .06em; }
+    #bxSwitches button.on { background: var(--accent); color: #111; border-color: var(--accent); }
+    #bxTabs { display: flex; gap: 2px; border-bottom: 1px solid #2a3240; flex-wrap: wrap; } #bxTabs button { font-size: 12px; border-radius: 6px 6px 0 0; border-bottom: none; }
+    #bxTabs button.active { background: #1a2230; color: #f5d08a; }
+    #vanList { flex: 1 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); column-gap: 24px; align-content: start; }
+    .van-row > span:last-child { white-space: nowrap; }
+    #vanillaView input[type=range], #vanillaView input[type=checkbox] { accent-color: var(--accent); }
+    .van-num { width: 76px; background: #0b0d10; border: 1px solid #262e3b; border-radius: 4px; color: #d1d5db; font: 12px ui-monospace, monospace; text-align: right; padding: 1px 4px; }
+    .van-sec { grid-column: 1 / -1; font: 600 11px system-ui; letter-spacing: .12em; color: #f5d08a; padding: 8px 0 2px; position: sticky; top: 0; background: #0b0d10; }
+    @media (max-height: 560px) { .bxk svg { width: 40px; height: 40px; } .bxk { padding: 3px; } #bxHero { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); } }
+    @media (max-width: 700px) { #bxHero { grid-template-columns: repeat(3, 1fr); } #vanList { grid-template-columns: 1fr; } .bx-hint { display: none; } }
     .van-row { display: grid; grid-template-columns: minmax(120px, 1.2fr) 1.4fr 90px; gap: 8px; align-items: center; padding: 3px 0; border-bottom: 1px solid #161b22; font: 12px system-ui, sans-serif; color: #d1d5db; break-inside: avoid; }
     .van-row input[type=range] { width: 100%; } .van-val { font-family: monospace; font-weight: normal; text-align: right; color: #9ca3af; }
     .br-slot { border: 1px solid var(--bezel); border-radius: 4px; padding: 3px 4px; margin-bottom: 3px; display: flex; flex-direction: column; gap: 2px; }
@@ -1328,12 +1347,14 @@
         <option value="factory">Paint: Factory</option><option value="gloss">Gloss</option><option value="metallic">Metallic</option><option value="pearl">Pearl</option>
         <option value="satin">Satin</option><option value="flat">Flat / Matte</option><option value="candy">Candy</option><option value="chrome">Chrome</option><option value="xray">X-ray (see-through)</option>
       </select>
- <button id="xBtn" onclick="xExplode()" data-tip="Exploded view (E): blow the hardware apart - click a circuit card to solo that stage, double-click to bypass it" style="font-size:9px;">⇲ EXPLODE</button>
+ <button id="basicBtn" onclick="setLookMode(lookMode === 'vanilla' ? 'custom' : 'vanilla')" data-tip="Basic view: every control as knobs and sliders, no graphics (Ctrl+Alt+0)" style="font-size:9px;">▤ BASIC</button>
+      <button id="xBtn" onclick="xExplode()" data-tip="Exploded view (E): blow the hardware apart - click a circuit card to solo that stage, double-click to bypass it" style="font-size:9px;">⇲ EXPLODE</button>
       <button id="fxBtn" onclick="openFxPop(this)" data-tip="Faceplate FX: glow, power-up, VU needles, parallax, night mode, knob ticks, globe scenes, snapshot, map your own faceplate" style="font-size:9px;">✨ FX</button>
       <button id="plateBtn" class="active" onclick="togglePlateFit()" data-tip="Faceplate fit: the knobs, meter and 3D stage sit in the skin's own sockets (Ctrl+Alt+B). Off = every panel" style="font-size:9px;">▣ FIT</button>
       <button id="c3dBtn" onclick="toggleConsole3d()" data-tip="Floating 3D console look (Ctrl+Alt+3)" style="font-size:9px;">⬢ 3D</button>
       <select id="skinSelect" onchange="pickSkin(this.value)" title="Select from 50 /cars & /places skins">
         <option value="__hw" id="hwOpt" hidden>⬢ Hardware (3D) - this module's own unit</option>
+        <option value="__basic">▤ Basic (2D, no graphics)</option>
         <optgroup label="/cars (29 Classic & Muscle)">
           <option value="lincoln69" selected>'69 Lincoln Continental</option>
           <option value="camaro71">'71 Camaro (Orange)</option>
@@ -1426,10 +1447,13 @@
   </div>
 
   <div id="vanillaView">
-    <div style="display:flex;gap:8px;align-items:center;"><b style="font:13px system-ui;color:#e5e7eb;letter-spacing:.06em;">VANILLA · every control</b>
-      <input id="vanSearch" placeholder="filter…" oninput="renderVanilla()" style="flex:1;max-width:320px;">
-      <span class="dg-hint" style="font-size:11px;">double-click a slider = default · O = next look</span><span style="flex:1"></span>
-      <button onclick="setLookMode('custom')">BACK TO CUSTOM LOOK</button></div>
+    <div class="bx-head"><b id="bxTitle">▤ BASIC</b>
+      <input id="vanSearch" placeholder="Find any control…" oninput="renderVanilla()">
+      <span class="dg-hint bx-hint">No graphics · double-click = default · type exact numbers · Ctrl+Alt+0</span><span style="flex:1"></span>
+      <button onclick="setLookMode('custom')">⬢ BACK TO HARDWARE</button></div>
+    <div id="bxHero"></div>
+    <div id="bxSwitches"></div>
+    <div id="bxTabs"></div>
     <div id="vanList"></div>
   </div>
 
@@ -2570,7 +2594,7 @@
       xBypass ^= (1 << c.bit); emit('stage', { bypass: xBypass }); fxClunk(); xApply(); flashHint(c.name + (xBypass >> c.bit & 1 ? ' BYPASSED' : ' back in')); }
     // live glow + labels (labels are drawn flat on top, with leader lines, like the schematics)
     function xFrame() {
-      requestAnimationFrame(xFrame); if (!xOn) return;
+      requestAnimationFrame(xFrame); if (!xOn || window._basicOn) return;
       const st = window._stages || [], m = xMap(), w = document.getElementById('xworld'); if (!w) return;
       w.querySelectorAll('.xcard').forEach((d, i) => { const c = m.cards[i], v = +st[c.act] || 0;
         const g = c.act === 0 ? Math.min(1, v * 4) : c.act === 1 ? Math.min(1, v * 6) : c.act === 2 ? Math.min(1, v / 6) : c.act === 3 ? Math.min(1, v * 2) : Math.min(1, v / 3);
@@ -2605,6 +2629,7 @@
     // Car paint (colour + finish) repaints the hardware's painted body - only the paint, never the chrome, glass or carbon.
     function hasHardware() { return !!ISO_FACE[xKey]; }
     function pickSkin(v) {
+      if (v === '__basic') { setLookMode('vanilla'); const sel = document.getElementById('skinSelect'); if (sel) sel.value = hasHardware() && isoFace ? '__hw' : currentSkin; return; }
       if (v === '__hw') { setHardwareFace(true); return; }
       if (hasHardware()) { isoFace = false; emit('setUiProp', { key: 'face', value: 'skin' }); }
       applySkin(v);
@@ -2819,7 +2844,7 @@
     // High: everything. Auto: 3D drops bloom/resolution when the GPU can't keep up. Low: 30 fps, no bloom, no glow/parallax/blur effects.
     // Classic OS (the OS button) is the lightest look of all and also runs Low.
     let gfxMode = 'auto';
-    function gfxLowNow() { return gfxMode === 'low' || document.body.classList.contains('classic-os') || (gfxMode === 'auto' && window.gl3d && window.gl3d.lowQuality); }
+    function gfxLowNow() { return window._basicOn || gfxMode === 'low' || document.body.classList.contains('classic-os') || (gfxMode === 'auto' && window.gl3d && window.gl3d.lowQuality); }
     function setGfx(m, silent) {
       gfxMode = ['auto', 'high', 'low'].includes(m) ? m : 'auto'; const sel = document.getElementById('gfxSel'); if (sel) sel.value = gfxMode;
       applyGfx(); if (!silent) { emit('setUiProp', { key: 'gfx', value: gfxMode }); flashHint('Graphics: ' + { auto: 'Auto', high: 'High', low: 'Low' }[gfxMode]); }
@@ -2954,7 +2979,7 @@
       }
     }
     function fxFrame() {
-      requestAnimationFrame(fxFrame);
+      requestAnimationFrame(fxFrame); if (window._basicOn) return;
       const now = performance.now(), dt = Math.min(0.05, (now - lastFxT) / 1000); lastFxT = now;
       if (!plateOn) return; const pl = document.getElementById('plate'); if (!pl) return;
       const lv = window._lvl || { l: -60, r: -60, peak: -60 }, map = plateFor() || {};
@@ -3368,6 +3393,7 @@
       if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) doRedo(); else doUndo(); return; }
       if (mod && k === 'y') { e.preventDefault(); doRedo(); return; }
       if (mod && !e.altKey && k === 's') { e.preventDefault(); openVault(); setTimeout(() => document.getElementById('presetName').focus(), 50); return; }
+      if (mod && e.altKey && e.code === 'Digit0') { e.preventDefault(); setLookMode(lookMode === 'vanilla' ? 'custom' : 'vanilla'); return; }
       if (mod && k === '0') { e.preventDefault(); cam.yaw = 0; cam.pitch = 0.48; cam.zoom = 1; return; }
       if (mod && e.altKey && k === 'v') { e.preventDefault(); cycleDisplay(); return; }
       if (mod && e.altKey && k === 'h') { e.preventDefault(); recenterHead(); return; }
@@ -4495,6 +4521,7 @@
     }
 
     function draw() {
+      if (window._basicOn) { setTimeout(() => requestAnimationFrame(draw), 250); return; }        // Basic view: nothing drawn behind it
       const t = performance.now() / 1000;
       const dpr = window.devicePixelRatio || 1, cw = cvs.clientWidth || 560, ch = cvs.clientHeight || 360;
       if (cvs.width !== Math.round(cw * dpr) || cvs.height !== Math.round(ch * dpr)) { cvs.width = Math.round(cw * dpr); cvs.height = Math.round(ch * dpr); }
@@ -5670,31 +5697,91 @@
       lookMode = mode;
       const classic = document.body.classList.contains('classic-os');
       if ((mode === 'classic') !== classic) toggleClassicOS();
-      document.body.classList.toggle('vanilla-view', mode === 'vanilla');
+      document.body.classList.toggle('vanilla-view', mode === 'vanilla'); window._basicOn = mode === 'vanilla';
       document.getElementById('vanillaView').style.display = mode === 'vanilla' ? 'flex' : 'none';
       if (mode === 'vanilla') { renderVanilla(); clearInterval(vanillaTimer); vanillaTimer = setInterval(refreshVanilla, 250); } else clearInterval(vanillaTimer);
-      if (!quiet) { emit('setUiProp', { key: 'lookMode', value: mode }); flashHint({ custom: '🎨 Custom look', classic: '⬛ Classic OS: no gradients or animation', vanilla: '📋 Vanilla: every control as a plain list (O to switch)' }[mode]); }
+      if (!quiet) { emit('setUiProp', { key: 'lookMode', value: mode }); flashHint({ custom: '🎨 Custom look', classic: '⬛ Classic OS: no gradients or animation', vanilla: '▤ Basic view: no graphics, every control (Ctrl+Alt+0 · O to switch)' }[mode]); }
     }
     function cycleLookMode() { setLookMode({ custom: 'classic', classic: 'vanilla', vanilla: 'custom' }[lookMode]); }
     const vanFmt = (p, v) => p.bool ? (v > 0.5 ? 'On' : 'Off') : p.choices ? (p.choices[Math.round(v)] || '') : (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)) + (p.label ? ' ' + p.label : '');
+    // ---- Basic view: 9 main knobs on top (same order as the hardware), quick switches, tabs of sliders with typed numbers ----
+    let bxTab = 'module';
+    const BX_TABS = [['module', 'This module'], ['space', 'Space'], ['output', 'Output & safety'], ['pro', 'Pro'], ['all', 'All']];
+    function bxHero() {
+      return [...document.querySelectorAll('.knob-wrap[data-param]')].slice(0, 9).map(el => ({ id: el.dataset.param, min: +el.dataset.min, max: +el.dataset.max,
+        unit: el.dataset.unit || '', mult: +(el.dataset.mult || 1), def: +(el.dataset.val || 0),
+        name: ((el.closest('.knob-cell') || {}).querySelector ? (el.closest('.knob-cell').querySelector('.knob-lbl') || {}).textContent || el.dataset.param : el.dataset.param).trim() }));
+    }
+    function bxGroup(p, heroIds) {
+      const id = p.id;
+      if (heroIds.has(id) || (xKey && id.startsWith(xKey + '_'))) return 'module';
+      if (/(trim_|ceiling|guard|safe_bounce|limiter|lookahead|dc_|mono_lows|phase_guard|stream_preview|out_)/.test(id)) return 'output';
+      if (/^(stage_|motion|binaural|listen|room|head|spatial|dist|land_|void_)/.test(id)) return 'space';
+      if (/(ab_bypass|delta|smooth|phone_bass|dqs|auto_safe|char_|stem_|unmask|dialogue|link_|infra|transient|aether_|orbit_|anchor_|mosaic_|bunker_|bridge_|mod_)/.test(id)) return 'pro';
+      return 'other';
+    }
+    const bxFmt = (h, v) => (Math.abs(v * h.mult) >= 100 ? (v * h.mult).toFixed(0) : (v * h.mult).toFixed(1)) + h.unit;
+    function bxSetHero(h, v) { v = Math.max(h.min, Math.min(h.max, v)); if (knobRegistry[h.id]) knobRegistry[h.id].set(v); bind(h.id, v, h.unit, h.mult); bxPaintHero(); }
+    function bxPaintHero() {
+      document.querySelectorAll('#bxHero .bxk').forEach(k => { const h = k._h, v = state[h.id] ?? h.def, n = (v - h.min) / (h.max - h.min || 1);
+        k.querySelector('.bxarc').setAttribute('stroke-dasharray', (n * 127).toFixed(1) + ' 170'); k.querySelector('.bxptr').setAttribute('transform', 'rotate(' + (-135 + n * 270) + ' 32 32)');
+        const val = k.querySelector('.bxval'); if (document.activeElement !== val) val.value = bxFmt(h, v); });
+    }
+    function renderBasicTop() {
+      const hero = document.getElementById('bxHero'); hero.innerHTML = '';
+      bxHero().forEach(h => { const k = document.createElement('div'); k.className = 'bxk'; k._h = h; k.setAttribute('data-tip', h.name + ' (drag · Shift = fine · wheel · double-click = default · click the number to type)');
+        k.innerHTML = `<b>${escapeHtml(h.name)}</b><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="#1f2630" stroke-width="5" stroke-dasharray="127 170" transform="rotate(135 32 32)"/>
+          <circle class="bxarc" cx="32" cy="32" r="27" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" transform="rotate(135 32 32)"/><circle cx="32" cy="32" r="19" fill="#1a1f27" stroke="#3a4350"/>
+          <line class="bxptr" x1="32" y1="32" x2="32" y2="15" stroke="#e5e7eb" stroke-width="3" stroke-linecap="round"/></svg><input class="bxval" type="text">`;
+        const svg = k.querySelector('svg'); let d = null;
+        svg.addEventListener('pointerdown', e => { d = { y: e.clientY, v: state[h.id] ?? h.def }; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
+        svg.addEventListener('pointermove', e => { if (!d) return; bxSetHero(h, d.v + (d.y - e.clientY) / 160 * (h.max - h.min) * (e.shiftKey ? 0.2 : 1)); });
+        svg.addEventListener('pointerup', () => { d = null; });
+        svg.addEventListener('dblclick', () => bxSetHero(h, h.def));
+        svg.addEventListener('wheel', e => { e.preventDefault(); bxSetHero(h, (state[h.id] ?? h.def) - Math.sign(e.deltaY) * (h.max - h.min) / (e.shiftKey ? 400 : 100)); }, { passive: false });
+        svg.addEventListener('contextmenu', e => { const w = document.querySelector('.knob-wrap[data-param="' + h.id + '"]'); if (w) { e.preventDefault(); w.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: e.clientX, clientY: e.clientY })); } });
+        const val = k.querySelector('.bxval');
+        val.addEventListener('focus', () => { val.value = +((state[h.id] ?? h.def) * h.mult).toFixed(2); val.select(); });
+        val.addEventListener('keydown', e => { if (e.key === 'Enter') { const n = parseFloat(val.value); if (!isNaN(n)) bxSetHero(h, n / h.mult); val.blur(); } if (e.key === 'Escape') val.blur(); e.stopPropagation(); });
+        val.addEventListener('blur', bxPaintHero);
+        hero.appendChild(k); });
+      const sw = document.getElementById('bxSwitches'); sw.innerHTML = '';
+      [['A/B · ORIGINAL', () => toggleParamBtn('ab_bypass'), () => state.ab_bypass > 0.5], ['Δ · DELTA', () => toggleParamBtn('delta_listen'), () => state.delta_listen > 0.5],
+       ['SAFETY CEILING', () => toggleCeilingGuard(), () => guardOn], ['MOTION', () => toggleMotion(), () => state.motion_on > 0.5], ['BINAURAL', () => toggleBinaural(), () => binauralOn]]
+        .forEach(([n, fn, on]) => { const b = document.createElement('button'); b.textContent = n; b._on = on; b.onclick = () => { fn(); setTimeout(bxPaintSwitches, 30); }; sw.appendChild(b); });
+      const tabs = document.getElementById('bxTabs'); tabs.innerHTML = '';
+      BX_TABS.forEach(([id, n]) => { const b = document.createElement('button'); b.textContent = n; b.dataset.tab = id; b.onclick = () => { bxTab = id; renderVanilla(); }; tabs.appendChild(b); });
+      bxPaintHero(); bxPaintSwitches();
+    }
+    function bxPaintSwitches() { document.querySelectorAll('#bxSwitches button').forEach(b => b.classList.toggle('on', !!b._on())); }
     function renderVanilla() {
-      const q = (document.getElementById('vanSearch').value || '').toLowerCase();
-      const rows = paramInfo.filter(p => !q || p.name.toLowerCase().includes(q) || p.id.includes(q));
-      document.getElementById('vanList').innerHTML = rows.map(p => {
-        const v = state[p.id] ?? p.def, id = p.id;
+      if (!document.getElementById('bxHero').children.length) renderBasicTop();
+      const q = (document.getElementById('vanSearch').value || '').toLowerCase().trim(), hero = bxHero(), heroIds = new Set(hero.map(h => h.id));
+      const list = paramInfo.length ? paramInfo : hero.map(h => ({ id: h.id, name: h.name, min: h.min, max: h.max, step: 0, def: h.def, label: h.unit.trim() }));
+      document.querySelectorAll('#bxTabs button').forEach(b => b.classList.toggle('active', !q && b.dataset.tab === bxTab));
+      let rows = list.map(p => ({ p, g: bxGroup(p, heroIds) }));
+      rows = q ? rows.filter(({ p }) => p.name.toLowerCase().includes(q) || p.id.includes(q)) : bxTab === 'all' ? rows : rows.filter(r => r.g === bxTab);
+      const row = (p) => { const v = state[p.id] ?? p.def, id = p.id;
         const ctl = p.bool ? `<input type="checkbox" ${v > 0.5 ? 'checked' : ''} onchange="vanSet('${id}', this.checked ? 1 : 0)">`
           : p.choices ? `<select onchange="vanSet('${id}', +this.value)">${p.choices.map((c, i) => `<option value="${i}" ${i === Math.round(v) ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}</select>`
           : `<input type="range" min="${p.min}" max="${p.max}" step="${p.step > 0 ? p.step : (p.max - p.min) / 1000}" value="${v}" oninput="vanSet('${id}', +this.value)" ondblclick="vanSet('${id}', ${p.def}); this.value=${p.def}">`;
-        return `<div class="van-row" data-id="${id}"><span title="${id}">${escapeHtml(p.name)}</span>${ctl}<b class="van-val">${escapeHtml(vanFmt(p, v))}</b></div>`;
-      }).join('') || '<div class="dg-hint">No control matches.</div>';
+        const num = p.bool || p.choices ? `<b class="van-val">${escapeHtml(vanFmt(p, v))}</b>` : `<span><input class="van-num" type="number" step="any" value="${+v.toFixed(3)}" onkeydown="event.stopPropagation(); if (event.key === 'Enter') { vanSet('${id}', Math.min(${p.max}, Math.max(${p.min}, +this.value))); this.blur(); }" onchange="vanSet('${id}', Math.min(${p.max}, Math.max(${p.min}, +this.value)))"> <small>${escapeHtml(p.label || '')}</small></span>`;
+        return `<div class="van-row" data-id="${id}"><span title="${id}">${escapeHtml(p.name)}</span>${ctl}${num}</div>`; };
+      let html = '';
+      if (bxTab === 'all' && !q) { const names = { module: 'THIS MODULE', space: 'SPACE', output: 'OUTPUT & SAFETY', pro: 'PRO', other: 'EVERYTHING ELSE' };
+        ['module', 'space', 'output', 'pro', 'other'].forEach(g => { const rs = rows.filter(r => r.g === g); if (rs.length) html += `<div class="van-sec">${names[g]}</div>` + rs.map(r => row(r.p)).join(''); }); }
+      else html = rows.map(r => row(r.p)).join('');
+      document.getElementById('vanList').innerHTML = html || '<div class="dg-hint">No control matches.</div>';
     }
     function vanSet(id, v) { state[id] = v; emit('setParam', { id, value: v }); if (typeof syncFromPlugin === 'function') syncFromPlugin({ [id]: v }); const p = paramInfo.find(x => x.id === id), r = document.querySelector(`.van-row[data-id="${id}"] .van-val`); if (p && r) r.textContent = vanFmt(p, v); }
     function refreshVanilla() {
+      bxPaintHero(); bxPaintSwitches();
       if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#vanList')) return;   // don't fight the hand on a control
       document.querySelectorAll('.van-row').forEach(row => {
         const p = paramInfo.find(x => x.id === row.dataset.id); if (!p) return; const v = state[p.id] ?? p.def, el = row.querySelector('input,select');
         if (p.bool) el.checked = v > 0.5; else if (p.choices) el.value = Math.round(v); else if (Math.abs(+el.value - v) > 1e-6) el.value = v;
-        row.querySelector('.van-val').textContent = vanFmt(p, v);
+        const vv = row.querySelector('.van-val'); if (vv) vv.textContent = vanFmt(p, v);
+        const nb = row.querySelector('.van-num'); if (nb && document.activeElement !== nb) nb.value = +(+v).toFixed(3);
       });
     }
     if (window.__JUCE__ && window.__JUCE__.backend) window.__JUCE__.backend.addEventListener('paramInfo', (l) => { paramInfo = Array.isArray(l) ? l : []; if (lookMode === 'vanilla') renderVanilla(); });
