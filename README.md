@@ -1,5 +1,20 @@
 # The Solution — Complete Modular Audio Suite
 
+13 plugins by Billet Audio that share one engine, one look and one set of shortcuts.
+**Full instructions: [docs/USER_MANUAL.md](docs/USER_MANUAL.md)**. Inside any plugin: **F1** labels every control, **Shift+F1**
+shows every shortcut, **Ctrl+P** searches everything.
+
+## The look
+| Feature | Key | What it does |
+|---|---|---|
+| Photoreal faceplates | — | The real knobs, switches, Halo VU and globe sit in the faceplate photo's own sockets (all 13 modules) |
+| 3D hardware face + exploded view | **E** | The Bunker: a 3D hardware render you can turn (Ctrl+Alt+←/→); E blows it apart, each circuit card is a real stage (click = solo, double-click = bypass) |
+| Basic view | **Ctrl+Alt+0** | Plain 2D knobs and sliders with no graphics: Changed tab, favourites, plain-English lines, quick moves, A/B morph, AUTO/MOD badges |
+| Car paint | Ctrl+Alt+C / Ctrl+Alt+P | Any colour; Factory, Gloss, Metallic, Pearl, Satin, Flat, Candy, Chrome, X-ray finishes |
+| ✨ FX | footer | Audio glow, power-up, VU needles, night mode, globe scenes, rooms, patina, engraving, snapshot card, 10 s clip |
+| Resizable | Ctrl+Alt+= / − | Window size slider in %, remembered; labels never overlap |
+
+
 ## What's in every module
 
 | Feature | Where | What it does |
@@ -21,6 +36,8 @@
 | 115 Hz notch | Room panel | Off / On / Auto (engages only when 115 Hz builds up) |
 | 3D Stage | centre view | Every Solution track as a glowing orb: drag to move, Shift+drag height, scroll width, real distance, clash glow → one-click Unmask, motion paths synced to tempo, 360° sphere in headphone mode, real vectorscope and spectrum |
 | Safe Bounce | ★ PRO | Monitoring tools switch themselves off for offline bounces; red warning bar with one-click turn-off (every module) |
+| Surround / Atmos beds / ambisonics | any track | Any layout from mono to 64 channels (5.1 … 9.1.6 and larger beds), AmbiX up to 7th order |
+| Safe Load | hold Ctrl+Shift while opening | Starts from defaults with no graphics; your settings are kept |
 
 ## Download & Install (Windows)
 
@@ -31,7 +48,7 @@ Every push to GitHub builds a Windows installer automatically:
 3. Double-click **`The_Solution_Suite_Setup.exe`**, tick what you want (formats, modules, skins), click **Install**.
 
 Uninstall any time from Windows **Settings → Apps → The Solution Suite**.
-The macOS installer (`.pkg`) is built on demand: Actions → Build plugins → **Run workflow**.
+The macOS installer (`.pkg`, AU/VST3/CLAP/Standalone, universal) is built on demand (Actions → Build plugins → **Run workflow**) or for a `v*` release tag, as **TheSolution-macOS-Installer**, along with an **auval + pluginval** validation report (**TheSolution-macOS-Validation**). It is ad-hoc signed, not notarized: right-click → Open the first time.
 
 ## One-Click Build & Install (Windows 11)
 
@@ -40,11 +57,11 @@ The macOS installer (`.pkg`) is built on demand: Actions → Build plugins → *
 
 `Install.bat` handles everything from a single interactive menu:
 - **Pre-flight dependency check & auto-install** (CMake, Git, Visual Studio C++ Build Tools, Microsoft WebView2 SDK)
-- **Build & Install** all 11 modules (`[0]`), specific module numbers (`1,2,4`), or missing-only (`[M]`)
-- **Skins toggle (`[T]`)** — `OFF` (default) installs the 13 skin images once to `%ProgramData%\Billet Audio\The Solution\Skins`, shared by every plugin; `ON` embeds a copy in each plugin
+- **Build & Install** all 13 modules (`[0]`), specific module numbers (`1,2,4`), or missing-only (`[M]`)
+- **Skins toggle (`[T]`)** — `OFF` (default) installs the skin images once to `%ProgramData%\Billet Audio\The Solution\Skins`, shared by every plugin; `ON` embeds a copy in each plugin
 - **Gather & Install** already-built VST3/CLAP/Standalone plugins (`[I]`)
 - **Clean** the build folder (`[C]`, preserving `deps_cache/` and `webview2/`) or collected plugins (`[X]`)
 
 ## macOS Build & Install
 
-Run `build_mac.command` to compile all 11 modules (**The Bunker**, **The Stage**, **The Land**, **The Loft**, **The Orbit**, **The Bridge**, **The Void**, **The Anchor**, **The Aether**, **The Mosaic**, and **Innerspace**) as **VST3**, **AU**, **CLAP**, and **Standalone** targets with the universal `-0.5 dBFS` ceiling guard and `600 ms` delayed tooltips, then run `install_all_plugins.command`.
+Run `build_mac.command` to compile all 13 modules (**The Bunker**, **The Stage**, **The Land**, **The Loft**, **The Orbit**, **The Bridge**, **The Void**, **The Anchor**, **The Aether**, **The Mosaic**, **Innerspace**, **The Matrix** and **The Scope**) as **VST3**, **AU**, **CLAP**, and **Standalone** targets with the universal `-0.5 dBFS` ceiling guard and `600 ms` delayed tooltips, then run `install_all_plugins.command`.

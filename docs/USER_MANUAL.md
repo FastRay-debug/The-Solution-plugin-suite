@@ -1,0 +1,437 @@
+# The Solution — User Manual
+
+**Billet Audio · The Solution Suite · version 0.2.0**
+
+Thirteen plugins that share one engine, one look and one set of shortcuts. Learn one and you know them all.
+
+> **Ctrl = ⌘ (Cmd) on a Mac. Alt = ⌥ (Option).** Shortcuts work while the plugin window has focus (click it once).
+> Space is left to your DAW for play/stop. Every shortcut can be changed in the Shortcut Manager (**Ctrl+Shift+K**).
+
+---
+
+## Contents
+1. [Getting started](#1-getting-started)
+2. [Learning it without a manual](#2-learning-it-without-a-manual)
+3. [The faceplate](#3-the-faceplate)
+4. [The 3D hardware face and exploded view](#4-the-3d-hardware-face-and-exploded-view-the-bunker)
+5. [Basic view (2D knobs and sliders)](#5-basic-view-2d-knobs-and-sliders)
+6. [Looks: skins, paint, themes, FX](#6-looks-skins-paint-themes-fx)
+7. [The globe and the 3D stage](#7-the-globe-and-the-3d-stage)
+8. [Listening and checking](#8-listening-and-checking)
+9. [Presets, undo and history](#9-presets-undo-and-history)
+10. [Working across tracks (Rack Link)](#10-working-across-tracks-rack-link)
+11. [Surround, Atmos beds and ambisonics](#11-surround-atmos-beds-and-ambisonics)
+12. [Control from anywhere](#12-control-from-anywhere)
+13. [The 13 modules](#13-the-13-modules)
+14. [Safety, recovery and performance](#14-safety-recovery-and-performance)
+15. [Keyboard shortcuts (complete)](#15-keyboard-shortcuts-complete)
+16. [Files and folders](#16-files-and-folders)
+
+---
+
+## 1. Getting started
+
+**Install.** Run the installer (`The_Solution_Suite_Setup.exe` on Windows, `The Solution Suite.pkg` on macOS) and tick the
+formats you use: VST3, AU (Mac), CLAP, and Standalone. Skins are a separate installer with one checkbox per skin.
+
+**Open it.** Insert any Solution module on a track. It opens on its faceplate, with the meters live.
+
+**The rule that matters:** every new feature starts **off or neutral**. A fresh instance sounds exactly like the original
+tuning until you move something. The −0.5 dBTP safety ceiling is the only thing that is on from the start (see §14).
+
+**Three ways to work, same controls:**
+
+| View | For | How |
+|---|---|---|
+| Faceplate | Everyday use, the full visual experience | Default |
+| Basic view | Fast, plain 2D knobs and sliders with no graphics | **Ctrl+Alt+0** or the ▤ BASIC button |
+| Classic / Vanilla list | A plain list of every control | **O** cycles Custom → Classic → Vanilla |
+
+---
+
+## 2. Learning it without a manual
+
+- **Point at anything.** The **info strip** above the footer says what it is and what it does. A tooltip appears after 600 ms
+  (**T** turns tooltips off).
+- **Help mode (F1 or ?).** Labels every control on screen at once. Press **Esc** or **F1** again to leave.
+- **Hold Ctrl.** Shows the shortcut for each control while you hold it.
+- **Search everything (Ctrl+P or /).** Type what you want in plain words: "make it wider", "hear the original", "less boom".
+  Type a control name and a value to set it: `width 120`. Prefixes: `>` actions, `@` controls, `#` presets.
+- **Smart hints.** Short suggestions the first time something is useful. Turn them off in ✨ FX.
+- **Words under the top-bar icons.** On by default, and can be turned off in ✨ FX.
+- **Beginner mode (U).** Shows only the essentials and turns on Auto Safe Mode.
+- **Shortcut sheet (Shift+F1).** Every key on one page. The Shortcut Manager (Ctrl+Shift+K) can print it or save it as a PDF.
+
+---
+
+## 3. The faceplate
+
+Every module opens on a photoreal faceplate. **The knobs, switches, meters and the globe sit in the photo's own sockets**, and
+they are the real controls.
+
+| Part | What it does |
+|---|---|
+| **Knobs** | Drag up/down. **Shift**+drag = fine. Double-click = default. Right-click = MIDI learn and options. |
+| **Window (globe)** | The live 3D stage as a hologram (§7). Click it to enlarge it; click outside to put it back. |
+| **VU meter** | The Halo VU: a futuristic ring meter with real VU ballistics (~300 ms, 0 VU = −18 dBFS). It takes the place of the photo's gauge. |
+| **Meter slot** | Digital L/R thermal LED meter. Click it for the meter menu. |
+| **Six switches** | A/B · Δ (delta) · MOTION · FLY · BINAURAL · PANELS |
+
+**Window size.** Drag the corner, use **Ctrl+Alt+=** and **Ctrl+Alt+−**, or use the size slider (in %) in ✨ FX. The size is
+remembered.
+
+**Fit / fill (Ctrl+Alt+B or ▣ FIT).** Switches between fitting the whole faceplate in the window and filling the window with it.
+
+At small window sizes, labels shrink so they never overlap. Button text that cannot fit hides, and shows when you hover.
+
+---
+
+## 4. The 3D hardware face and exploded view (The Bunker)
+
+The Bunker's face is a **3D render of real hardware**, at the same angle as the product schematic. The painted knobs turn, the
+VU needle moves and the meter slot lights up.
+
+- **Turn the unit:** **Ctrl+Alt+←** and **Ctrl+Alt+→** switch between left, straight-on and right (also in ✨ FX → View). The
+  controls stay in the same places in every view.
+- **Explode it: E**, the small chrome stud on the faceplate (it says "Look inside"), or ⇲ EXPLODE in the footer. The lid lifts off, the board drops
+  away and the five circuit cards float out with labels:
+  INPUT STAGE · SUB SYNTH · LOW SHELF · M/S MATRIX · SAFETY LIMITER.
+- **Every card is a real stage of the sound.** It glows with what that stage is doing right now.
+  - **Click a card:** solo it. You hear only what that stage does: the sub it adds, the low end the shelf removes, the side
+    signal.
+  - **Double-click a card:** bypass that stage. The card dims and the change is saved with the session.
+  - Double-click **SAFETY LIMITER** to switch the −0.5 dBTP ceiling off for this instance. You can also do this from ★ PRO or by
+    double-clicking the ceiling badge.
+- **Esc** or **E** puts it back together.
+
+The other 12 modules show their photo faceplate. Their 3D faces are next (see `docs/REDESIGN_PROMPTS.md`). Pressing E there says
+so instead of doing nothing.
+
+---
+
+## 5. Basic view (2D knobs and sliders)
+
+**Ctrl+Alt+0** (or ▤ BASIC). A light, plain view that can do everything the plugin can. It draws no 3D graphics, so it costs almost
+no CPU or GPU.
+
+- **Hero knobs** across the top: the nine main controls.
+- **Tabs** for every group of controls. Each tab shows knobs first, then sliders, then switches and choices.
+- **Knob / slider mix:** **Auto** picks per control: Hz, ms, %, drive and mix are knobs; dB, width, pan and position are sliders.
+  You can also choose **Knobs** or **Sliders** for everything.
+- **Changed tab:** everything that is not at its default, each with a reset dot, plus **Reset all changes** (one undo step).
+- **Live activity:** small bars and readouts next to controls that are working, such as "cutting 3.1 dB now".
+- **★ Favourites:** star any control and it is pinned to the top row. Remembered per module.
+- **Explain:** a one-line plain-English description under every control.
+- **Quick moves:** one-click chips. On every module: Wider · Narrower · Safer for streaming · Back to default. On The Bunker
+  also: Tighter low end · More sub · Warmer · Cleaner lows. Each move is one named undo step.
+- **A/B snapshots + morph:** **Save A**, **Save B**, flip between them, or drag **Morph** to blend. Numbers glide; switches flip at
+  50%. Releasing Morph records one undo step.
+- **AUTO / MOD badges:** a control pulses **AUTO** when DAW automation or MIDI moves it, and **MOD** when The Matrix modulates it.
+- **Smart order:** your most-used controls come first. You can turn this off.
+- **Keys in Basic view:** **↑ / ↓** move between controls · **← / →** nudge (Shift = fine) · **Enter** or type a number to enter a
+  value · **F** star · **R** reset.
+
+---
+
+## 6. Looks: skins, paint, themes, FX
+
+**Skins.** 54 skin slots (cars and places). Pick one from the skin menu in the footer. A slot uses its photo as soon as one is
+installed. **The Skin Editor** (a separate program) makes your own skin from any photo. **📐 Map this faceplate** (✨ FX) lets
+you click the sockets on any photo so the real controls sit in them.
+
+**Car paint.** Change the paint colour (**Ctrl+Alt+C** opens the colour picker) and finish (**Ctrl+Alt+P** cycles through
+them): Factory, Gloss, Metallic, Pearl, Satin, Flat/Matte, Candy, Chrome, and X-ray (see-through, showing the circuitry).
+Saved per plugin.
+
+**3D hardware themes (Ctrl+Alt+T).** Hypercar, Art Deco, Glass Dome, Abyssal, Vintage Brass, Holo Glass and Fast Ray Sunset.
+A theme applies to the whole session; tick **Only here** to keep it to one instance.
+
+**Floating 3D console (Ctrl+Alt+3, ⬢ 3D).** Raises the faceplate into a floating chassis with thickness and underglow.
+
+**✨ FX menu**
+
+| FX | Default |
+|---|---|
+| Window size slider · Graphics (Auto / High / Low) | Auto |
+| Words under top-bar icons · Info strip · Smart hints · Help mode | On |
+| Audio glow: lamps, neon and painted light pulse with the level | On |
+| Power-up when it opens (Replay power-up is in the menu) | On |
+| Analog VU needles | On |
+| Floating parallax (the plate tilts toward the mouse) | Off |
+| Night mode (**Ctrl+Alt+N**): only the lit parts glow | Off |
+| Knob ticks & switch clunks | Off |
+| Globe scene: Deep ocean, Wireframe, Starfield, Fire, Lava lamp, Rain | Deep ocean |
+| View: from the left / straight on / from the right (3D faces) | Left |
+| Room behind the unit: Studio desk at night, Midnight garage, Showroom turntable, Dark-glass void, None | Studio desk |
+| Underglow breathes with the kick · Globe rises on loud parts · Heat haze when it works hard · Light follows the time of day · Patina (wears in as you mix) · Cinematic open | Off |
+| Engrave: your name or studio name etched into the plate | — |
+| 🎬 Show it off: records a 10-second clip of the plugin | — |
+| 📸 Session snapshot card (**Ctrl+Alt+J**): a 1080×1080 PNG of the globe and track names | — |
+
+**Graphics: Auto** lowers the effects by itself when the computer is busy. **Low** keeps the graphics light on CPU and GPU.
+
+---
+
+## 7. The globe and the 3D stage
+
+Every Solution track appears as a glowing creature on one shared 3D stage. That stage is what you see in the faceplate window.
+
+- **Click the globe** to enlarge it, and click outside it to shrink it back. **Ctrl+Alt+E** keeps it large.
+- **Drag** to spin it in any direction (trackball).
+- **Ctrl+Alt+Y** changes the style and scene: glass sphere, holographic wireframe, starfield, fire, lava lamp, rain. All of them
+  are driven by the audio.
+- **Selecting and moving sounds:**
+  - **Tab** selects the next sound.
+  - Drag to move it; **Shift**+drag changes its height; scroll changes its width.
+  - **G** grabs it, so it follows the mouse.
+  - **Home** puts it back in the centre.
+  - Arrows move it, and **[** / **]** change its width.
+- **P** draws a motion path (tempo-synced); **Shift+P** plays or stops the motion.
+- **1–4** switch the view: 3D · Top · Vector (vectorscope) · Spectrum. **F** or **Ctrl+0** resets the camera.
+- **Fly (Shift+F or double-click the view).** Walk or fly through the mix with WASD or a gamepad, and grab tracks with the 3D hand.
+- **Clashes** glow red. Click a clash for a one-click Unmask (§10).
+
+---
+
+## 8. Listening and checking
+
+| Tool | Key | What it does |
+|---|---|---|
+| A/B | **B** | Loudness-matched original, so louder doesn't fool you |
+| Delta | **D** | Hear only what the plugin changes |
+| Binaural headphones | **Shift+B** | Virtual speakers around your head; head tracking via phone, OSC, webcam or gamepad (**Ctrl+Alt+H** recentres) |
+| Listening rooms | **R**, then **<** / **>** | 24 rooms: studios, venues, phones, cars, mono. Monitoring only. **Shift+T** runs the Translation Tour |
+| Mono check | **Shift+M** | |
+| Sub safe-zone | **S** | Overlay showing where the low end is safe |
+| Oscilloscope | **Shift+Space** | Surgical precision mode |
+| Loudness meter | **Shift+L** | Momentary, short-term and integrated LUFS, plus true peak |
+| Analog VU full screen | **Ctrl+Alt+U** | **V** flips the pop-out meter |
+| Test-tone analyser | **Ctrl+Alt+A** | Response, phase, harmonics/THD, level transfer |
+| Pre-Render check | **Shift+E** | Before you bounce: loudness, true peak, phase, clipping, DC, overruns, monitoring tools left on, with one-click fixes |
+| Turn off all monitoring | **Shift+Esc** | Also happens automatically for offline bounces (Safe Bounce) |
+
+**Room correction:** measure your room with any microphone (Room panel → ● SWEEP). Calibration files are supported.
+
+---
+
+## 9. Presets, undo and history
+
+- **V** opens the Vault (presets); **Ctrl+S** saves; **,** and **.** step through presets. Presets are shared by every module and
+  also show up in your DAW's preset menu.
+- **Ctrl+Z** undoes; **Ctrl+Shift+Z** or **Ctrl+Y** redoes.
+- **History (Ctrl+Alt+Z):** every edit, logged once it settles.
+  - **Undo This:** undo one change and keep everything after it.
+  - **Go Back Here:** return to a point while keeping the controls you tick.
+  - The **Whole Rack** tab undoes edits on other tracks too.
+- **Macros:** the macro strip holds 5, the bank (**Ctrl+Shift+M**) holds 20. Macros can be bound to keys.
+- **Look slots (Ctrl+Shift+O or hold OS):** save and recall whole looks.
+
+---
+
+## 10. Working across tracks (Rack Link)
+
+Press **L** (or click **LK**) to see every Solution instance in the session.
+
+- **Duck groups** work without sidechain routing.
+- **Unmask:** a priority track, such as a vocal or kick, makes the rest of its group dip only where they collide.
+- **Auto-Align:** fixes timing and polarity between mics on the same source.
+- **Glue:** set across the whole suite on The Scope.
+- **Panic:** **Ctrl+.** for this track, **Ctrl+Shift+.** for the whole session.
+- **Session-wide monitoring off:** switches off the monitoring tools on every track at once.
+- **Auto-Connect (Ctrl+Alt+O):** recognises each track (vocal, bass, drums and so on) and places it in a spatial zone.
+- **AI Analyze (A, then 1–6):**
+  1. Mix Match
+  2. Spatial Optimization
+  3. Dialogue Ducking
+  4. Cinematic Cues (**Ctrl+Alt+K** adds a cue at the playhead)
+  5. Emotional Resonance
+  6. Metadata Embedding (writes ADM, iXML or JSON)
+- **Modulation matrix (Ctrl+Alt+X, in The Matrix):** LFOs, envelopes and macros can drive any control on any track.
+
+---
+
+## 11. Surround, Atmos beds and ambisonics
+
+- **Any channel layout from mono to 64 channels.** That covers stereo, 5.1, 7.1, 5.1.2, 5.1.4, 7.1.2, 7.1.4, 9.1.6 and larger
+  bed layouts. Channels the host doesn't name are spread evenly.
+- **Ambisonics (AmbiX ACN/SN3D) up to 7th order.**
+- The module output is placed at its 3D stage position, using energy-preserving 3D panning and an optional LFE send.
+- **Atmos objects:** the plugins sit on **bed** tracks. Object panning and the Dolby renderer belong to your DAW. Object positions
+  from the 3D stage can be exported as ADM metadata (AI Analyze → Metadata).
+
+---
+
+## 12. Control from anywhere
+
+- **MIDI learn:** **K** learns the control under the mouse; right-clicking any control also works. The MIDI controllers panel
+  (**Ctrl+Alt+M**) has presets for popular controllers and works with joysticks and gamepads.
+- **Voice (Shift+V):** say "Solution …" followed by a command. It works offline and includes DAW transport (LUNA keys built in).
+- **Phone or tablet (📱):** control the plugin from a phone on the same Wi-Fi, using a pairing code. Also includes the Mobile Skin
+  Studio.
+- **VR:** ENTER VR shows the 3D stage in a headset, using the system's OpenXR runtime. **Display / VR cycle:** **Ctrl+Alt+V**.
+- **LAN DSP:** offload processing to another computer running Solution Utility.
+
+---
+
+## 13. The 13 modules
+
+Every module starts neutral, and its extra engines are off until you turn them up.
+
+| Module | What it is |
+|---|---|
+| **The Bunker** | Low end: sub-harmonic synth, dynamic low shelf, three-band Mid/Side matrix, Infrasonic Lift (**I** / **Shift+I** WIDE). 3D face + exploded view. |
+| **The Stage** | Spatial placement: azimuth, elevation, Haas, depth, room size |
+| **The Land** | Outdoor acoustics: ground bounce, 7 surfaces, air absorption, wind, terrain |
+| **The Loft** | Space and ambience |
+| **The Orbit** | Triode tube stage, Regen Throttle clocked loop, Auto-Connect |
+| **The Bridge** | Hosts other plugins (VST3, and AU on Mac): chain of 4, dry/wet, CV knobs, sidechain over Rack Link |
+| **The Void** | Draw a room: image-source reflections, FDN tail, Warp, Scramble |
+| **The Anchor** | Clipper suite: single or 4-band, 6 curves, transparent limiter mode, up to 16× oversampling |
+| **The Aether** | Particle cloud (granular) + delay + Foley from picture |
+| **The Mosaic** | Spectral morph with a 4-corner XY pad |
+| **Innerspace** | Immersive space and depth |
+| **The Matrix** | Session-wide modulation (4 LFOs, envelopes, macros, 32 routes) |
+| **The Scope** | Analysis and session glue: diagnostics, meters, suite-wide Glue |
+
+---
+
+## 14. Safety, recovery and performance
+
+- **−0.5 dBTP safety ceiling:** a true-peak look-ahead limiter on every module. You can switch it off in three places:
+  double-click the ceiling badge, use ★ PRO, or (on The Bunker) double-click the SAFETY LIMITER card in the exploded view.
+- **Safe Load:** hold **Ctrl+Shift** while a plugin opens. It starts from defaults with no graphics, and your saved settings are
+  kept. **RESTORE MY SETTINGS** brings them back.
+- **Auto Safe Mode (Ctrl+Alt+G):** tames extreme drive and clipping. Off by default.
+- **Lookahead limiter** (**Ctrl+Alt+L**) · **DC Guard** (**Ctrl+Alt+D**).
+- **Panic:** **Ctrl+.** resets this track; **Ctrl+Shift+.** resets the whole session.
+- **DQS (dynamic quality scaling):** keeps playback glitch-free when the CPU is loaded.
+- **Graphics Auto / Low** (✨ FX), or use the **Basic view**, when you need every bit of CPU and GPU.
+- **Diagnostics (J):** per-core load, GPU, VU, heat, a 60-second history and an error log. It can also run as the standalone
+  Solution Utility app.
+
+---
+
+## 15. Keyboard shortcuts (complete)
+
+### Everywhere
+
+| Key | Action |
+|---|---|
+| F1 or ? | Help mode: label every control |
+| Shift+F1 | Shortcut sheet |
+| Ctrl+P or / | Search everything |
+| Ctrl+Z · Ctrl+Shift+Z / Ctrl+Y | Undo · redo |
+| Ctrl+Alt+Z | History |
+| Ctrl+S | Save preset |
+| , / . | Previous / next preset |
+| Esc | Close / cancel |
+| Shift+Esc | Turn off all monitoring tools |
+| Ctrl+. · Ctrl+Shift+. | Panic: this track · whole session |
+| Ctrl+Shift+K | Shortcut Manager (remap, print or save as PDF) |
+| Ctrl+Shift+M | 20-slot macro bank |
+| Ctrl+Shift+O | Look slots |
+| Ctrl+Alt+S | Secret menu |
+| Ctrl+Shift held while loading | Safe Load |
+
+### Faceplate and looks
+
+| Key | Action |
+|---|---|
+| E | Exploded view (The Bunker) |
+| Ctrl+Alt+← / → | Turn the 3D face |
+| Ctrl+Alt+0 | Basic view |
+| O | Next look: Custom / Classic / Vanilla |
+| Ctrl+Alt+= / − | Window bigger / smaller |
+| Ctrl+Alt+B | Fit / fill |
+| Ctrl+Alt+3 | Floating 3D console |
+| Ctrl+Alt+P | Next paint finish |
+| Ctrl+Alt+C | Paint colour |
+| Ctrl+Alt+N | Night / day |
+| Ctrl+Alt+T (Shift = back) | Next 3D hardware theme |
+| Ctrl+Alt+Y | Globe style / scene |
+| Ctrl+Alt+E | Keep the globe large |
+| Ctrl+Alt+J | Snapshot card |
+| Ctrl+Alt+V | Display / VR cycle |
+| T | Tooltips on/off |
+| U | Beginner mode |
+| H · Shift+H | Hand pointer style · normal pointer |
+
+### Listening
+
+| Key | Action |
+|---|---|
+| B · D | A/B · Delta |
+| Shift+B | Binaural headphones |
+| R · < / > | Rooms · previous/next room |
+| Shift+M | Mono check |
+| Shift+T | Translation Tour |
+| S | Sub safe-zone |
+| Shift+S | Transient shaper |
+| N · Shift+N | Duck under dialogue · this track is dialogue |
+| I · Shift+I | Infrasonic Lift · WIDE (The Bunker) |
+| Shift+Space | Oscilloscope |
+| Shift+L | Loudness meter |
+| Ctrl+Alt+U | Analog VU full screen (V flips the pop-out) |
+| Ctrl+Alt+A | Test-tone analyser |
+| Shift+E | Pre-Render check |
+| Ctrl+Alt+L · Ctrl+Alt+D | Lookahead limiter · DC Guard |
+| Ctrl+Alt+G | Auto Safe Mode |
+
+### Panels
+
+| Key | Action |
+|---|---|
+| V | Vault (presets) |
+| A | AI Analyze (then 1–6) |
+| C | Character (neural models) |
+| X | Pro Tricks |
+| L | Rack Link |
+| M | Matrix |
+| J | Diagnostics |
+| Q | Billet Audio command hub |
+| Shift+R | Rear patch bay |
+| Shift+A | Demo player |
+| Ctrl+Alt+M | MIDI controllers |
+| Ctrl+Alt+H | Recentre head tracking |
+| Ctrl+Alt+O | Auto-Connect |
+| Ctrl+Alt+X | Modulation matrix |
+| Ctrl+Alt+K | Add cue at playhead |
+| Ctrl+Alt+F | Modifier-linked focus |
+| K | MIDI-learn the control under the mouse |
+| Shift+V | Voice control |
+| \` · Ctrl+\` · Alt+\` | Maximise panel · fullscreen on other display · pick panels to tile |
+
+### 3D stage
+
+| Key | Action |
+|---|---|
+| 1–4 | 3D · Top · Vector · Spectrum |
+| Tab / Shift+Tab | Next / previous sound |
+| Arrows · [ ] | Move · width (Shift = fine) |
+| G | Grab |
+| Home | Back to centre |
+| F / Ctrl+0 | Reset view |
+| P · Shift+P | Draw motion path · motion on/off |
+| Shift+F | Fly through the mix |
+
+### Basic view
+
+| Key | Action |
+|---|---|
+| ↑ / ↓ | Next / previous control |
+| ← / → | Nudge (Shift = fine) |
+| Enter or a digit | Type a value |
+| F | Star (favourite) |
+| R | Reset to default |
+
+---
+
+## 16. Files and folders
+
+| What | Windows | macOS |
+|---|---|---|
+| Skins | `%ProgramData%\Billet Audio\The Solution\Skins` (yours: `%APPDATA%\…`) | `/Library/Application Support/Billet Audio/The Solution/Skins` (yours: `~/Library/…`) |
+| Snapshots and clips | `Documents\Billet Audio\Snapshots` | `~/Documents/Billet Audio/Snapshots` |
+| Presets, learning, MIDI maps | `%APPDATA%\Billet Audio\The Solution` | `~/Library/Application Support/Billet Audio/The Solution` |
+
+Everything stays on your computer. Nothing is sent anywhere.

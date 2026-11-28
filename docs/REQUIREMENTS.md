@@ -82,17 +82,48 @@ Nothing is removed from this list; items only move from ☐ to ✅. Build order 
 - [x] Car skins: any paint colour (colour picker, Ctrl+Alt+C) and finish (Factory, Gloss, Metallic, Pearl, Satin, Flat/Matte, Candy, Chrome; Ctrl+Alt+P cycles). Saved per plugin. Photo cars are tinted as a whole picture until per-car body masks exist.
 - [x] Floating 3D console look (⬢ 3D button, Ctrl+Alt+3): raised chassis with thickness, underglow, machined side plates, gentle hover. Off by default.
 - [x] Faceplate fit (▣ FIT, Ctrl+Alt+B): the real knobs, meter, 3D stage and switches sit in the faceplate photo's own sockets. Lincoln done; 12 more faceplates to map.
-- [x] Faceplate socket maps for all 13 faceplates (Lincoln, Aztec, Camaro, Cuda, Eldorado, Evil Twin, Giza, GTO, Mach 1, Museum, Piano, Rome, Serengeti); globe colour matches each plate.
+- [x] Faceplate socket maps for all 14 faceplates (Lincoln, Aztec, Camaro, Cuda, Eldorado, Evil Twin, Giza, GTO, Mach 1, Museum, Piano, Rome, Serengeti, Velocity Overdrive for The Scope - its printed labels removed so only the real names show); globe colour matches each plate. Every module now opens on a working faceplate.
 - [x] Faceplate globe: the 3D stage becomes a hologram in the faceplate window. Two styles (lamp left of the window, or Ctrl+Alt+Y): Glass sphere (Abyssal look: water, caustic light, flowing waveform ribbons, the tracks' creatures swimming inside, bubbles) and Holographic wireframe (Lincoln look: lat/long globe, orbit rings with sparks, live waveform round the equator, tracks as lights). Live audio drives both.
-- [x] Globe fills its window, and grows to the faceplate's full height on hover (back when the mouse leaves); Ctrl+Alt+E keeps it expanded.
+- [x] Globe fills its window; **click** it to grow it to the faceplate's full height (click outside to shrink; hover-to-grow was removed at Fast Ray's request); Ctrl+Alt+E keeps it expanded; drag spins it in 3D (trackball).
 
 ## Faceplate FX (✨ FX button in the footer)
 - [x] Audio glow: the plate's own lamps, neon and painted light pulse with the level; knob arcs and lit switches glow; Evil Twin neon stutters on peaks.
 - [x] Power-up on open: plate flickers up, lamps flick on, controls then the globe arrive, VU needles sweep. Replay from the FX menu.
 - [x] Analog VU needles with real ballistics (~300 ms, slight overshoot, 0 VU = -18 dBFS): Camaro right gauge, Mach 1 twin meters.
-- [x] Floating parallax: plate tilts toward the mouse, knobs and globe float above it with moving shadows.
+- [x] Floating parallax: plate tilts toward the mouse, knobs and globe float above it with moving shadows. **Off by default** (Fast Ray didn't want the shift).
 - [x] Night mode (Ctrl+Alt+N): plate goes dark, only lit parts glow.
 - [x] Knob detent ticks and switch clunks (off by default).
 - [x] Globe scenes: Deep ocean, Wireframe, Starfield, Fire, Lava lamp, Rain (Ctrl+Alt+Y cycles), all driven by the audio.
 - [x] Session snapshot card (Ctrl+Alt+J): 1080x1080 PNG of the globe + track names, saved to Documents/Billet Audio/Snapshots.
 - [x] Map your own faceplate: click each socket on any skin photo (drag to size, Backspace undo, S skip); saved in the shared Skins folder for every Solution plugin; reset from the FX menu.
+
+## 3D hardware face, exploded view & Halo VU
+- [x] The Bunker's main face is the PDF-style 3D hardware render (Gemini layers); painted knobs are the real controls, live globe in the left window, Halo VU in the right, digital meter fitted exactly into the slot (perspective quad), six lever switches.
+- [x] Three angles: from the left, straight on, from the right (Ctrl+Alt+←/→, FX → View); the controls never swap places between views.
+- [x] Exploded view (E, chrome stud on the plate, ⇲ EXPLODE): lid, board and five circuit cards fly apart with labels; each card glows with its stage's real activity; click = solo the stage (sub, what the shelf removes, side), double-click = bypass (saved with the session); the SAFETY LIMITER card turns the ceiling off.
+- [x] Halo VU: futuristic ring meter with real VU ballistics replaces the photo gauges.
+- [ ] 3D faces for the other 12 modules (Gemini packs per module, front view included).
+
+## Learning curve & sizing
+- [x] Info strip (describes what's under the mouse), fixed tooltip box (never clipped), words under top-bar icons, Help mode (F1 / ?), hold Ctrl for shortcuts, smart hints, plain-English search intents ("make it wider").
+- [x] Window size slider in % plus Ctrl+Alt+= / −, 540×320 up to 4320×2560, remembered; labels scale, tighten and shrink so no two ever overlap; tiny buttons hide their text until hovered.
+- [x] Graphics: Auto (drops when slow) / High / Low.
+- [ ] First-time guided tour and Simple / Pro view (Fast Ray: "don't let me leave it out").
+
+## Basic view (Ctrl+Alt+0)
+- [x] 2D, no graphics, does everything: hero knobs, tabs, Auto / Knobs / Sliders mix, Changed tab with reset, live activity, favourites, plain-English lines, quick moves (one undo step each), A/B snapshots + morph, AUTO / MOD badges, smart ordering, full keyboard control.
+
+## Channels & keys (this batch)
+- [x] Any bus layout from 1 to 64 channels; ambisonics to 7th order (real SH, SN3D/AmbiX); unknown channels spread evenly.
+- [x] Shortcut fixes: E = exploded view, Pre-Render moved to Shift+E (it was being swallowed); F1 = help mode, Shift+F1 = shortcut sheet; Cmd+Option shortcuts now work on Mac keyboards (Option no longer changes the letter); all new shortcuts listed and remappable in the Shortcut Manager.
+- [x] Full user manual: docs/USER_MANUAL.md.
+- [x] CI: macOS job validates every AU with auval and every VST3 with pluginval (report only, uploaded as TheSolution-macOS-Validation).
+
+## Time-savers (approved, next)
+- [ ] Copy / paste / send settings to other tracks · linked groups (relative) · action recorder · notes + session to-do · recall sheet export · session templates · smart start (listens, suggests a starting point) · song-section scenes (bar-range snapshots that glide at boundaries).
+
+## Queued (approved)
+- [ ] One-click "Send to Atmos" export + extra speaker sets (Auro-3D overheads, cinema arrays)
+- [ ] Licensing, update checker, crash reporting (built switched off until a store is chosen)
+- [ ] Third-party credits file, EULA and privacy drafts, factory presets per module
+- [ ] Skin photo prompts for the remaining slots; standalone Meta Quest over Wi-Fi

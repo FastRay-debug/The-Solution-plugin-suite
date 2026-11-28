@@ -873,9 +873,10 @@
     #plate .ptog.bar i { inset: 0; width: auto; height: auto; top: 0; left: 0; transform: none; border-radius: 6px; background: transparent; box-shadow: none; }
     #plate .ptog.bar.on i { background: rgba(255,210,120,0.35); box-shadow: 0 0 14px #ffb020, inset 0 0 6px #fff3c0; }
     #plate .ptog.btn { background: linear-gradient(180deg, rgba(60,58,54,0.92), rgba(18,17,16,0.95)); border: 1px solid rgba(255,255,255,0.16); box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 4px rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; }
-    #plate .ptog.btn b { position: static; transform: none; font-size: max(7px, calc(var(--s) * 11px)); }
+    #plate .ptog.btn b { position: static; transform: none; padding-left: calc(max(4px, var(--s) * 6px) + 2px); font-size: max(7px, calc(var(--s) * 11px)); }
     #plate .ptog.btn i { top: 50%; left: calc(var(--s) * 8px); transform: translateY(-50%); width: calc(max(4px, var(--s) * 6px)); height: calc(max(4px, var(--s) * 6px)); }
     #plate .ptog.btn.on { border-color: rgba(255,200,97,0.6); }
+    #plate .ptog.notext b { opacity: 0; } #plate .ptog.notext:hover b { opacity: 1; position: absolute; left: 50%; top: -1.6em; transform: translateX(-50%); background: rgba(0,0,0,0.8); padding: 1px 4px; border-radius: 3px; }
     #plate [data-win] { z-index: 2; }
     #plate [data-win].zoomed { z-index: 30; }
     #plate [data-win] #vp { transition: width 0.28s cubic-bezier(.2,.8,.2,1), height 0.28s cubic-bezier(.2,.8,.2,1); }
@@ -1889,7 +1890,7 @@
           <button id="beginnerBtn" onclick="toggleBeginner()" data-tip="Hides the advanced controls so only the essentials are on screen. Nothing is switched off - the settings stay as they are. U">Beginner Mode: OFF</button>
           <button id="secFocusBtn" onclick="toggleModFocus()" class="active" data-tip="Hold Shift while dragging a knob for 5x finer control; everything else dims so you can focus on that one move. Ctrl+Alt+F">Modifier-Linked Focus: ON</button>
           <button id="secLearnBtn" class="active" onclick="setLearning(!LEARN.on)" oncontextmenu="event.preventDefault(); openLearning();" data-tip="Learns how you work (stays on this computer) and suggests - never changes - settings. Right-click: what it learned / forget">Adaptive Learning: ON</button>
-          <button onclick="document.getElementById('secretModal').classList.remove('open'); openPreRender();" data-tip="Before you bounce: loudness and true peak against your target, phase, clipping, DC, overruns, and monitoring tools left on - with one-click fixes. E">Pre-Render Check (E)</button>
+          <button onclick="document.getElementById('secretModal').classList.remove('open'); openPreRender();" data-tip="Before you bounce: loudness and true peak against your target, phase, clipping, DC, overruns, and monitoring tools left on - with one-click fixes. Shift+E">Pre-Render Check (Shift+E)</button>
           <button disabled style="opacity:0.45;cursor:default;" data-tip="Surround / Dolby Atmos output is a separate project (needs multichannel buses). The old menu here only moved the mix knob, so it was removed.">Surround / Atmos Output: planned</button>
         </div>
       </div>
@@ -2079,7 +2080,7 @@
   <div class="modal" id="manualModal" onclick="if(event.target===this)this.classList.remove('open')">
     <div class="modal-box" style="width:720px;max-height:560px;overflow-y:auto;">
       <strong style="color:var(--gold);letter-spacing:0.1em;">THE SOLUTION · KEYBOARD SHORTCUTS</strong>
-      <div style="font-size:10px;color:var(--mute);">Work while the plugin window has focus. Ctrl = ⌘ on Mac. Space is left to your DAW (play/stop). Press <b>?</b> or <b>F1</b> any time.</div>
+      <div style="font-size:10px;color:var(--mute);">Work while the plugin window has focus. Ctrl = ⌘ on Mac. Space is left to your DAW (play/stop). <b>Shift+F1</b> opens this sheet; <b>F1</b> or <b>?</b> labels every control. Every shortcut can be changed in the Shortcut Manager (Ctrl+Shift+K).</div>
       <div class="kbd-grid">
         <div><h4>EVERYWHERE</h4>
           <p><kbd>Ctrl</kbd>+<kbd>Z</kbd> Undo <i>(every app)</i></p>
@@ -2096,7 +2097,7 @@
           <p><kbd>,</kbd> <kbd>.</kbd> Previous / next preset</p>
           <p><kbd>Esc</kbd> Close panel · cancel grab / pen</p>
           <p><kbd>Shift</kbd>+<kbd>Esc</kbd> Turn OFF all monitoring tools</p>
-          <p><kbd>?</kbd> / <kbd>F1</kbd> This sheet</p>
+          <p><kbd>?</kbd> / <kbd>F1</kbd> Help mode: every control labelled · <kbd>Shift</kbd>+<kbd>F1</kbd> this sheet</p>
           <p><kbd>Ctrl</kbd>+<kbd>`</kbd> Fullscreen</p></div>
         <div><h4>3D STAGE <i>(Photoshop / Blender style)</i></h4>
           <p><kbd>1</kbd>–<kbd>4</kbd> 3D · Top · Vector · Spectrum</p>
@@ -2106,7 +2107,7 @@
           <p><kbd>Shift</kbd>+<kbd>V</kbd> Voice control on/off (say "Solution …" - right-click 🎤 for the command list and DAW transport keys)</p>
           <p><kbd>K</kbd> MIDI-learn the control under the mouse (or right-click any control)</p>
           <p><kbd>N</kbd> Duck under dialogue · <kbd>Shift</kbd>+<kbd>N</kbd> mark this track as dialogue · <kbd>Shift</kbd>+<kbd>S</kbd> Transient Shaper</p>
-          <p><kbd>U</kbd> Beginner Mode (essentials only) · <kbd>E</kbd> Pre-Render check · <kbd>J</kbd> Diagnostics · <kbd>Q</kbd> Billet Audio command hub</p>
+          <p><kbd>U</kbd> Beginner Mode (essentials only) · <kbd>Shift</kbd>+<kbd>E</kbd> Pre-Render check · <kbd>J</kbd> Diagnostics · <kbd>Q</kbd> Billet Audio command hub</p>
           <p><kbd>I</kbd> Infrasonic Lift on/off (The Bunker) · <kbd>Shift</kbd>+<kbd>I</kbd> WIDE (15-30 Hz)</p>
           <p><kbd>Ctrl</kbd>+<kbd>.</kbd> Panic Reset this track · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>.</kbd> whole session</p>
           <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> Lookahead limiter · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd> DC Guard · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd> Modifier Focus · <kbd>Shift</kbd>-drag a knob = 5× finer</p>
@@ -2135,6 +2136,15 @@
           <p><kbd>Shift</kbd>+<kbd>A</kbd> Demo player (plays outside your DAW)</p>
           <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd> Display / VR cycle · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> Secret menu · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> Shortcut Manager (remap anything)</p>
           <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> 20-slot macro bank · hold <kbd>Ctrl</kbd>+<kbd>Shift</kbd> while a plugin loads = Safe / Vanilla Load</p></div>
+        <div><h4>FACEPLATE &amp; LOOKS</h4>
+          <p><kbd>E</kbd> Exploded view (or the small chrome stud on the faceplate) · click a circuit card = solo it · double-click = bypass it · <kbd>Esc</kbd> closes</p>
+          <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>→</kbd> Turn the 3D face: left · front · right</p>
+          <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>0</kbd> Basic view: 2D knobs &amp; sliders, no graphics (Changed tab, favourites, A/B morph, quick moves)</p>
+          <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>=</kbd> / <kbd>-</kbd> Window bigger / smaller (or the size slider in More)</p>
+          <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd> Paint finish · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> paint colour · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> night / day</p>
+          <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Y</kbd> Globe style / scene · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>E</kbd> pin the globe large · drag it to spin in 3D</p>
+          <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> Fit / fill · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>3</kbd> floating 3D console · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>J</kbd> snapshot picture</p>
+          <p><kbd>F1</kbd> / <kbd>?</kbd> Help mode labels every control · hold <kbd>Ctrl</kbd> to see what each control does</p></div>
       </div>
       <textarea placeholder="Session engineer notes..." style="width:100%;height:50px;background:#0B0E13;color:var(--text);border:1px solid var(--bezel);padding:6px;font-size:11px;"></textarea>
       <button onclick="document.getElementById('manualModal').classList.remove('open')">CLOSE</button>
@@ -2183,7 +2193,7 @@
       serengeti:   { img:true,  bg:'#150F09', accent:'#FB923C', accent2:'#38BDF8', bezel:'#7C2D12' , plate:'serengeti' },
       biolum:      { img:true,  bg:'#0A0F14', accent:'#2DD4BF', accent2:'#E879F9', bezel:'#1F2937' },
       abyssal:     { img:true,  bg:'#0B1622', accent:'#38BDF8', accent2:'#94A3B8', bezel:'#334155' },
-      velocityod:  { img:true,  bg:'#17110A', accent:'#F59E0B', accent2:'#D6C7A1', bezel:'#3F3A2E' },
+      velocityod:  { img:true,  bg:'#17110A', accent:'#F59E0B', accent2:'#D6C7A1', bezel:'#3F3A2E' , plate:'velocityod' },
       hypercar:    { img:true,  bg:'#120D08', accent:'#FB923C', accent2:'#D4A657', bezel:'#27272A' },
       museum:      { img:true,  bg:'#121215', accent:'#E5E7EB', accent2:'#D4AF37', bezel:'#52525B' , plate:'museum' },
       piano:       { img:true,  bg:'#09090B', accent:'#F8FAFC', accent2:'#D4AF37', bezel:'#27272A' , plate:'piano' },
@@ -2369,6 +2379,12 @@
                   [147, 598, 'BINAURAL', '#binauralBtn'], [232, 598, 'PANELS', 'panels']] } };
     // PDF-style hardware faces (3/4-angle renders): the painted knobs turn as the real controls.
     const ISO_FACE = { bunker: 'bunker_iso' };
+    // The Scope: Velocity Overdrive brass face, cropped from the skin photo (the rear patch bay is left off).
+    PLATES.velocityod = { w: 1165, h: 785, src: '/modules/scope_plate.webp', globe: 0xffb347, float: true,
+      knobs: [[205, 173, 45], [410, 175, 45], [600, 170, 38], [163, 543, 32], [270, 543, 32], [790, 173, 48], [933, 543, 32], [1043, 543, 32], [1013, 701, 28]],
+      window: [600, 455, 200], vu: { rect: [915, 110, 1070, 225], face: 'cream' }, strip: [447, 698, 753, 732],
+      toggles: [[165, 397, 'A/B', '#abBtnTop', 'lever', 30, 52], [258, 397, 'Δ', '#deltaBtnTop', 'lever', 30, 52], [158, 690, 'MOTION', '#motionBtn', 'lever', 30, 52],
+                [235, 690, 'FLY', '#flyBtn', 'lever', 30, 52], [375, 712, 'BINAURAL', '#binauralBtn', 'btn', 96, 40], [823, 712, 'PANELS', 'panels', 'btn', 96, 40]] };
     PLATES.bunker_iso = { w: 1376, h: 768, iso: true, src: '/modules/bunker_iso_assembled.webp', globe: 0xff9a2e, float: true,
       knobs: [[644, 402, 27], [659, 486, 27], [672, 569, 27], [911, 330, 24], [921, 407, 24], [929, 484, 24], [1145, 266, 22], [1155, 334, 22], [1165, 402, 22]],
       window: [784, 420, 72], vu: { circle: [1017, 350, 64], face: 'creamRound' }, strip: [868, 520, 997, 585], stripQuad: [[868, 557], [996, 520], [870, 585], [997, 546]],
@@ -2507,6 +2523,32 @@
       const lamp = pl.querySelector('[data-lamp]'); if (lamp) { lamp.style.left = map.styleLamp[0] * k + 'px'; lamp.style.top = map.styleLamp[1] * k + 'px'; lamp.style.width = lamp.style.height = 40 * k + 'px'; }
       pl.querySelectorAll('.ptog:not([data-lamp])').forEach(t => { const [x, y, , , , w, h] = map.toggles[+t.dataset.t]; t.style.left = x * k + 'px'; t.style.top = y * k + 'px'; t.style.width = (w || 46) * k + 'px'; t.style.height = (h || 80) * k + 'px'; });
       window.dispatchEvent(new Event('resize')); if (xOn) xLayout(); layoutViz();
+      requestAnimationFrame(declutterPlateLabels);
+    }
+    // No two faceplate labels may touch: tighten the letter spacing, then shrink the pair that collides (down to 6 px).
+    function declutterPlateLabels() {
+      const pl = document.getElementById('plate'); if (!pl || !plateOn) return;
+      const ls = [...pl.querySelectorAll('.knob-lbl, .ptog b')].filter(el => el.offsetParent);
+      ls.forEach(el => { el.style.fontSize = ''; el.style.letterSpacing = ''; });
+      const hit = (a, b) => { const r = a.getBoundingClientRect(), q = b.getBoundingClientRect();
+        return r.width && q.width && r.left < q.right + 3 && q.left < r.right + 3 && r.top < q.bottom && q.top < r.bottom; };
+      for (let pass = 0; pass < 8; pass++) {
+        let any = false;
+        for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) if (hit(ls[i], ls[j])) {
+          any = true;
+          for (const el of [ls[i], ls[j]]) {
+            if (!el.style.letterSpacing) { el.style.letterSpacing = '0.03em'; continue; }
+            const f = parseFloat(getComputedStyle(el).fontSize); if (f > 6) el.style.fontSize = Math.max(6, f * 0.9) + 'px';
+          }
+        }
+        if (!any) break;
+      }
+      // button text that is wider than its button shrinks to fit
+      pl.querySelectorAll('.ptog b').forEach(el => { el.parentElement.classList.remove('notext'); const box = el.parentElement.clientWidth - 4 - (parseFloat(getComputedStyle(el).paddingLeft) || 0); let n = 0;
+        while (box > 0 && el.offsetWidth - (parseFloat(getComputedStyle(el).paddingLeft) || 0) > box && n++ < 10) el.style.fontSize = Math.max(6, parseFloat(getComputedStyle(el).fontSize) * 0.9) + 'px';
+        const over = () => el.offsetWidth - (parseFloat(getComputedStyle(el).paddingLeft) || 0) > box;
+        if (over()) el.style.letterSpacing = '0';
+        el.parentElement.classList.toggle('notext', over()); });
     }
     function syncPlateToggles() {
       if (!plateOn) return; const map = plateFor(); if (!map) return;
@@ -3371,12 +3413,20 @@
     }
     function openShortcuts() { document.getElementById('manualModal').classList.add('open'); }
 
+    // On a Mac, Option changes the letter a key sends (Option+N = "˜"), which broke Cmd+Option shortcuts.
+    // Use the letter when it is a plain one, otherwise the physical key.
+    function keyLetter(e) {
+      const k = (e.key || '').toLowerCase();
+      if (/^[a-z0-9]$/.test(k)) return k;
+      const m = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(e.code || '');
+      return m ? (m[1] || m[2]).toLowerCase() : k;
+    }
     window.addEventListener('keydown', (e) => {
       const tag = (document.activeElement && document.activeElement.tagName) || '';
       const typing = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
       const mod = e.ctrlKey || e.metaKey;                 // Ctrl on Windows, Cmd on Mac
       if (e.code === 'Escape' && helpOn) { toggleHelpMode(false); return; }
-      if (e.key === 'F1' || (e.key === '?' && !typing)) { e.preventDefault(); toggleHelpMode(); return; }
+      if ((e.key === 'F1' && !e.shiftKey) || (e.key === '?' && !typing)) { e.preventDefault(); toggleHelpMode(); return; }
       if (e.code === 'Escape') {
         if (xExploded) { xExplode(false); return; }
         if (e.shiftKey) { e.preventDefault(); monitorOff(false); flashHint('Monitoring tools off'); return; }
@@ -3394,23 +3444,23 @@
       }
       if (e.code === 'Backquote' && !typing && e.altKey && !mod) { e.preventDefault(); toggleTilePick(hoverPanel); return; }
       if (e.code === 'Backquote' && !typing) { e.preventDefault(); if (mod) popOutPanel(); else toggleMaxPanel(); return; }
-      if (mod && e.altKey && e.key.toLowerCase() === 'x') { e.preventDefault(); openModMatrix(); return; }
-      if (mod && e.altKey && e.key.toLowerCase() === 'o') { e.preventDefault(); openAutoConnect(); return; }
-      if (mod && e.altKey && e.key.toLowerCase() === 'g') { e.preventDefault(); toggleAutoSafe(); return; }
-      if (mod && e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); addCueHere(); return; }
-      if (mod && e.altKey && e.key.toLowerCase() === 'a') { e.preventDefault(); openAnalyzer(); return; }
-      if (mod && e.altKey && e.key.toLowerCase() === 'u') { e.preventDefault(); toggleBigVu(); return; }
-      if (!mod && !e.altKey && e.key.toLowerCase() === 'v' && !typing && document.getElementById('meterPop').classList.contains('open')) { e.preventDefault(); setMeterOrientation(!document.getElementById('meterPop').classList.contains('vertical')); return; }
+      if (mod && e.altKey && keyLetter(e) === 'x') { e.preventDefault(); openModMatrix(); return; }
+      if (mod && e.altKey && keyLetter(e) === 'o') { e.preventDefault(); openAutoConnect(); return; }
+      if (mod && e.altKey && keyLetter(e) === 'g') { e.preventDefault(); toggleAutoSafe(); return; }
+      if (mod && e.altKey && keyLetter(e) === 'k') { e.preventDefault(); addCueHere(); return; }
+      if (mod && e.altKey && keyLetter(e) === 'a') { e.preventDefault(); openAnalyzer(); return; }
+      if (mod && e.altKey && keyLetter(e) === 'u') { e.preventDefault(); toggleBigVu(); return; }
+      if (!mod && !e.altKey && keyLetter(e) === 'v' && !typing && document.getElementById('meterPop').classList.contains('open')) { e.preventDefault(); setMeterOrientation(!document.getElementById('meterPop').classList.contains('vertical')); return; }
       if (typing) return;
       if (customShortcut(e)) return;
-      const k = e.key.toLowerCase();
+      const k = keyLetter(e);
       if (e.shiftKey && !mod && k === 'f') { e.preventDefault(); toggleFly(); return; }
       if (e.shiftKey && !mod && k === 'v') { e.preventDefault(); toggleVoice(); return; }
       // --- universal (every app) ---
       if (mod && !e.altKey && !e.shiftKey && k === 'p') { e.preventDefault(); openPalette(); return; }
       if (!mod && !e.altKey && e.key === '/' && !e.target.closest('input,select,textarea')) { e.preventDefault(); openPalette(); return; }
       if (mod && e.altKey && k === 'z') { e.preventDefault(); openHistory(); return; }
-      if (!mod && !e.altKey && k === 'e' && !typing) { e.preventDefault(); xExplode(); return; }
+      if (!mod && !e.altKey && !e.shiftKey && k === 'e' && !typing) { e.preventDefault(); xExplode(); return; }
       if (mod && e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && hasHardware() && isoFace) { e.preventDefault(); const i = ISO_VIEWS.indexOf(isoView), n = ISO_VIEWS[i + (e.key === 'ArrowLeft' ? 1 : -1)]; if (n) setIsoView(n); return; }
       if (mod && e.altKey && (e.code === 'Equal' || e.code === 'Minus' || e.code === 'NumpadAdd' || e.code === 'NumpadSubtract')) { e.preventDefault(); setUiSize(uiSizePct + ((e.code === 'Minus' || e.code === 'NumpadSubtract') ? -10 : 10)); return; }
       if (mod && e.altKey && k === 'n') { e.preventDefault(); setFx('night', !plateFx.night); flashHint(plateFx.night ? 'Night mode' : 'Day mode'); return; }
@@ -3438,7 +3488,7 @@
       if (mod && e.altKey && k === 'd') { e.preventDefault(); flipToggle('dc_guard'); return; }
       if (mod && e.altKey && k === 'f') { e.preventDefault(); toggleModFocus(); return; }
       if (mod && (e.key === '.' || e.key === '>')) { e.preventDefault(); emit('panic', { all: e.shiftKey }); flashHint(e.shiftKey ? '🛑 PANIC RESET · whole session' : '🛑 PANIC RESET · this track'); return; }
-      if (e.key === '?' || e.key === 'F1') { e.preventDefault(); openShortcuts(); return; }
+      if (e.key === 'F1' && e.shiftKey) { e.preventDefault(); openShortcuts(); return; }
       if (e.shiftKey && e.code === 'Space') { e.preventDefault(); togglePrecision(); return; }
       if (mod || (e.altKey && !e.key.startsWith('Arrow'))) return;
 
@@ -3477,7 +3527,7 @@
         k: () => learnHovered(),
         n: () => shift ? flipToggle('dialogue_source') : toggleDuck(),
         u: () => toggleBeginner(),
-        e: () => openPreRender(),
+        e: () => shift ? openPreRender() : xExplode(),
         j: () => openDiagnostics(),
         q: () => toggleFastRayHub(),
         i: () => { if (!/bunker/i.test(params.get('module') || '')) return flashHint('Infrasonic Lift lives in The Bunker');
@@ -5037,10 +5087,25 @@
       ['save', 'Ctrl+S', 'Save preset', () => { openVault(); setTimeout(() => document.getElementById('presetName').focus(), 50); }],
       ['undo', 'Ctrl+Z', 'Undo', () => doUndo()],
       ['redo', 'Ctrl+Y', 'Redo', () => doRedo()],
-      ['help', 'F1', 'Shortcuts & manual', () => openShortcuts()],
+      ['help', 'Shift+F1', 'Shortcuts & manual', () => openShortcuts()],
+      ['helpMode', 'F1', 'Help mode: label every control', () => toggleHelpMode()],
+      ['explode', 'E', 'Exploded view (circuit cards: click = solo, double-click = bypass)', () => xExplode()],
+      ['basic', 'Ctrl+Alt+0', 'Basic view (2D knobs & sliders, no graphics)', () => setLookMode(lookMode === 'vanilla' ? 'custom' : 'vanilla')],
+      ['night', 'Ctrl+Alt+N', 'Night / day faceplate', () => { setFx('night', !plateFx.night); }],
+      ['snapshot', 'Ctrl+Alt+J', 'Snapshot card (save a picture of the plugin)', () => snapshotCard()],
+      ['globeScene', 'Ctrl+Alt+Y', 'Globe: next style / scene', () => cycleGlobeStyle()],
+      ['globePin', 'Ctrl+Alt+E', 'Globe: pin it large', () => toggleGlobePin()],
+      ['plateFit', 'Ctrl+Alt+B', 'Faceplate: fit / fill the window', () => togglePlateFit()],
+      ['console3d', 'Ctrl+Alt+3', 'Floating 3D console look', () => toggleConsole3d()],
+      ['paintFinish', 'Ctrl+Alt+P', 'Paint: next finish (gloss, pearl, satin, flat ...)', () => cyclePaintFinish()],
+      ['paintColour', 'Ctrl+Alt+C', 'Paint: pick a colour', () => document.getElementById('paintColor').click()],
+      ['sizeUp', 'Ctrl+Alt+=', 'Window bigger', () => setUiSize(uiSizePct + 10)],
+      ['sizeDown', 'Ctrl+Alt+-', 'Window smaller', () => setUiSize(uiSizePct - 10)],
+      ['viewLeft', 'Ctrl+Alt+ArrowLeft', 'Turn the 3D face (left / front / right)', () => { const i = ISO_VIEWS.indexOf(isoView); if (ISO_VIEWS[i + 1]) setIsoView(ISO_VIEWS[i + 1]); }],
+      ['viewRight', 'Ctrl+Alt+ArrowRight', 'Turn the 3D face the other way', () => { const i = ISO_VIEWS.indexOf(isoView); if (ISO_VIEWS[i - 1]) setIsoView(ISO_VIEWS[i - 1]); }],
       ['hub', 'Q', 'Billet Audio command hub', () => toggleFastRayHub()],
       ['diag', 'J', 'Diagnostics', () => openDiagnostics()],
-      ['prerender', 'E', 'Pre-render check', () => openPreRender()],
+      ['prerender', 'Shift+E', 'Pre-render check', () => openPreRender()],
       ['beginner', 'U', 'Beginner mode', () => toggleBeginner()],
       ['learn', 'K', 'MIDI-learn the control under the mouse', () => learnHovered()],
       ['rack', 'L', 'Rack Link', () => openRack()],
@@ -5091,6 +5156,7 @@
     let customKeys = {};                                   // action id -> combo (only the ones the user changed)
     function comboOf(e) {
       let k = e.key;
+      if ((e.altKey || e.metaKey) && !/^[ -~]$/.test(k) && /^(Key|Digit)/.test(e.code || '')) k = e.code.replace(/^(Key|Digit)/, '');
       if (e.code === 'Backquote') k = '`'; else if (k === ' ') k = 'Space'; else if (k.length === 1) k = k.toUpperCase();
       if (['Control', 'Shift', 'Alt', 'Meta'].includes(k)) return '';
       if (e.shiftKey && (k === '>' )) k = '.';
