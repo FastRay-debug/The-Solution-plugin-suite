@@ -319,6 +319,14 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 - **Mix:** beat level, vocal level, duck the beat while you sing, low cut on the beat, **Match loudness** (on: every beat at the
   same loudness, so a louder beat never wins just for being louder).
 - **Vocals from other tracks:** set *Sidechain Send* on those tracks' Solution plugins, then *Vocals: + Sidechain A–D* here.
+- **It learns your song.** While your song plays through once, The Crate listens to your vocal bar by bar and works out where your
+  hook is, which phrases are verses and hooks, and your swing (shown under MY SONG; ⟲ forgets it).
+  - **⇆ ALIGN HOOK:** slides the beat so its hook lands exactly where your hook is.
+  - **▦ ARRANGE TO MY SONG:** rearranges the beat around your song: its intro before you come in, its verse under your verses, its
+    hook under your hooks, in 4-bar phrases. Saved with the session; click again to play the beat straight through.
+  - **POCKET (side panel):** pocket lock. The beat's off-beat groove moves toward where you put your syllables (0 = the beat's own
+    groove). On-beats never move.
+- **Tuning check:** beats tuned away from A = 440 Hz are corrected to your vocals' tuning automatically when the key match is on.
 - **Preview:** DAW stopped? ▶ PREVIEW plays from The Crate's own clock.
 - **↶ BACK / Ctrl+Z** returns to the beat before; **■ STOP** turns the beat off; ★ stars beats; the filters show ★ only, beats that
   fit your key, or a BPM range. Moved files are found again by name and size.

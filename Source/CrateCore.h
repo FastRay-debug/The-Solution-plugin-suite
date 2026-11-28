@@ -65,7 +65,10 @@ namespace SolutionDSP { namespace Crate {
             bool switchOnBar = true, loop = true;
             float lowCutHz = 20.0f, xfadeMs = 30.0f;
             bool loudMatch = false; double targetLufs = -16.0;   // every beat at the same loudness
+            double pocket = 0.0;              // swing to add to the beat's off-beat 8ths (fraction of a beat): follows the singer's pocket
+            const std::int16_t* barMap = nullptr; int barMapLen = 0;   // auto-arrange: song bar -> beat bar (-1 = straight through)
         };
+        static constexpr int maxBars = 1024;
         struct Transport { bool playing = false; double ppq = 0.0, bpm = 120.0, beatsPerBar = 4.0; };
 
         void prepare (double sampleRate, int maxBlock)
@@ -75,7 +78,7 @@ namespace SolutionDSP { namespace Crate {
             vocal.presetDefault (2, (float) sr); vocal.setFormantFactor (1.0f, true); vocal.setFormantBase (200.0f / (float) sr); warmUp (vocal);
             for (auto& b : deckBuf) b.setSize (2, maxN, false, true, false);
             vocBuf.setSize (2, maxN, false, true, false);
-            vocalRing.assign ((size_t) (ringSeconds * vocalFs()), 0.0f); ringWrite.store (0);
+            vocalRing.assign ((size_t) (ringSeconds * vocalFs()), 0.0f); ringPpq.assign (vocalRing.size(), -1.0); ringWrite.store (0);
             hp = {}; hpHz = -1;
             gBeat.reset (sr, 0.03); gVocal.reset (sr, 0.03);
             current = -1; switchCountdown = -1; fadePos = 0;
@@ -101,6 +104,15 @@ namespace SolutionDSP { namespace Crate {
 
         // Last ~30 s of the vocal (mono, ~11 kHz) for key detection on the message thread.
         double vocalFs() const { return sr / decim(); }
+        // New vocal samples since `fromIndex` with the song position (ppq) of each one (-1 = DAW stopped). Returns the new index.
+        size_t readVocalSince (size_t fromIndex, std::vector<float>& x, std::vector<double>& ppq) const
+        {
+            const size_t w = ringWrite.load(), n = vocalRing.size(); x.clear(); ppq.clear();
+            if (n == 0) return w;
+            size_t from = fromIndex; if (w - from > n) from = w - n;
+            for (size_t i = from; i < w; ++i) { x.push_back (vocalRing[i % n]); ppq.push_back (ringPpq[i % n]); }
+            return w;
+        }
         void snapshotVocal (std::vector<float>& out) const
         {
             const size_t n = vocalRing.size(); out.resize (n);
@@ -161,7 +173,7 @@ namespace SolutionDSP { namespace Crate {
         juce::SmoothedValue<float> gBeat { 1.0f }, gVocal { 1.0f };
         // vocal ring for key detection
         static constexpr double ringSeconds = 30.0;
-        std::vector<float> vocalRing; std::atomic<size_t> ringWrite { 0 }; float decAcc = 0.0f; int decCount = 0;
+        std::vector<float> vocalRing; std::vector<double> ringPpq; std::atomic<size_t> ringWrite { 0 }; float decAcc = 0.0f; int decCount = 0;
         int decim() const { return juce::jmax (1, (int) std::floor (sr / 11025.0)); }
         // 2nd-order high-pass on the beat (low-cut)
         struct HP { double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0; std::array<std::array<double, 2>, 2> z {}; } hp; float hpHz = -1;
@@ -207,7 +219,18 @@ namespace SolutionDSP { namespace Crate {
                 for (int i = 0; i < n; ++i)
                 {
                     const float m = 0.5f * (l[i] + r[i]); e += m * m;
-                    decAcc += m; if (++decCount >= d) { if (! vocalRing.empty()) { const size_t w = ringWrite.load(); vocalRing[w % vocalRing.size()] = decAcc / d; ringWrite.store (w + 1); } decAcc = 0; decCount = 0; }
+                    decAcc += m;
+                    if (++decCount >= d)
+                    {
+                        if (! vocalRing.empty())
+                        {
+                            const size_t w = ringWrite.load();
+                            vocalRing[w % vocalRing.size()] = decAcc / d;
+                            ringPpq[w % vocalRing.size()] = t.playing ? t.ppq + i / sr * t.bpm / 60.0 : -1.0;
+                            ringWrite.store (w + 1);
+                        }
+                        decAcc = 0; decCount = 0;
+                    }
                 }
                 vocalLevel.store ((float) std::sqrt (e / juce::jmax (1, n)));
             }
@@ -315,7 +338,24 @@ namespace SolutionDSP { namespace Crate {
             const double beatBpm = b.a.bpm > 0 ? b.a.bpm : t.bpm;
             const double effBpm = beatBpm * tempoFold (beatBpm, t.bpm, p.tempoMult);
             const double rate = (t.bpm / effBpm) * fileSr / sr;
-            auto srcAt = [&] (double q) { return (b.a.downbeatSec + (q - p.offsetBeats) * 60.0 / effBpm + p.offsetMs * 0.001) * fileSr; };
+            const double bpb = juce::jmax (1.0, t.beatsPerBar);
+            auto srcAt = [&] (double q)
+            {
+                double qq = q - p.offsetBeats;
+                if (p.barMap != nullptr && p.barMapLen > 0 && qq >= 0)
+                {   // auto-arrange: this song bar plays that beat bar
+                    const double bar = std::floor (qq / bpb);
+                    if (bar < p.barMapLen) { const int m = p.barMap[(int) bar]; if (m >= 0) qq = m * bpb + (qq - bar * bpb); }
+                }
+                if (p.pocket != 0.0)
+                {   // pocket lock: move the beat's off-beat 8ths to where the singer puts them
+                    const double beat = std::floor (qq), g = qq - beat, sw = juce::jlimit (-0.2, 0.2, p.pocket);
+                    // song position g -> beat position: the beat's off-beat (0.5) should sound at 0.5 + sw
+                    const double src = g < 0.5 + sw ? g * 0.5 / (0.5 + sw) : 0.5 + (g - 0.5 - sw) * 0.5 / (0.5 - sw);
+                    qq = beat + src;
+                }
+                return (b.a.downbeatSec + qq * 60.0 / effBpm + p.offsetMs * 0.001) * fileSr;
+            };
             const double qEnd = ppq0 + n / sr * t.bpm / 60.0;
             d.st.setTransposeFactor ((float) (std::pow (2.0, semis / 12.0) * fileSr / sr));
 
@@ -326,9 +366,12 @@ namespace SolutionDSP { namespace Crate {
                 const double bars = std::floor ((b.a.lengthSec - start) / barSec);
                 if (bars >= 1) { v.loopStart = (juce::int64) std::llround (start * fileSr); v.loopLen = (juce::int64) std::llround (bars * barSec * fileSr); }
             }
-            const double target = srcAt (qEnd) + d.st.outputLatency() * rate + d.st.inputLatency();
+            // The stretcher's processing time is `outputLatency` samples ahead of what we hear: ask where the song is THEN
+            // (works when the speed changes inside a bar too - pocket lock, arrangement jumps).
+            const double latQ = d.st.outputLatency() / sr * t.bpm / 60.0;
+            const double target = srcAt (qEnd + latQ) + d.st.inputLatency();
             const double expected = n * rate;
-            const double seekEnd = target - expected;
+            const double seekEnd = srcAt (ppq0 + latQ) + d.st.inputLatency();
             if (! d.primed || std::abs (seekEnd - (double) d.feedPos) > 0.03 * fileSr)
             {
                 const int len = d.st.seekLength();

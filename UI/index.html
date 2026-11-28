@@ -1252,6 +1252,7 @@
           <div class="bk-row" data-tip="Beat level"><span>BEAT</span><input type="range" data-sync="crate_beat_level" min="-60" max="12" step="0.1" value="0" oninput="bind('crate_beat_level', +this.value, '', 1)"></div>
           <div class="bk-row" data-tip="Vocal level"><span>VOCAL</span><input type="range" data-sync="crate_vocal_level" min="-60" max="12" step="0.1" value="0" oninput="bind('crate_vocal_level', +this.value, '', 1)"></div>
           <div class="bk-row" data-tip="Dips the beat (up to 12 dB) while the vocal is singing"><span>DUCK</span><input type="range" data-sync="crate_duck" min="0" max="100" step="1" value="0" oninput="bind('crate_duck', +this.value, '', 1)"></div>
+          <div class="bk-row" data-tip="Pocket lock: the beat's swing follows where you put your syllables (learned while your song plays). 0 = the beat's own groove."><span>POCKET</span><input type="range" data-sync="crate_pocket" min="0" max="100" step="1" value="0" oninput="bind('crate_pocket', +this.value, '', 1)"></div>
           <div class="bk-row" data-tip="Low cut on the beat only"><span>LOW CUT</span><input type="range" data-sync="crate_lowcut" min="20" max="400" step="1" value="20" oninput="bind('crate_lowcut', +this.value, '', 1)"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <label data-tip="Every beat plays at the same loudness, so a louder beat never sounds better just for being louder" style="display:flex;gap:2px;align-items:center;"><input type="checkbox" data-sync="crate_loudmatch" onchange="bind('crate_loudmatch', this.checked ? 1 : 0, '', 1)" checked>Match loudness</label>
@@ -1995,6 +1996,13 @@
               <button onclick="crKeep()" data-tip="Keep: add this beat to the shortlist (K)">♥ KEEP</button>
               <button onclick="crBack()" data-tip="Back to the beat before (Ctrl+Z while the Crate is open)">↶ BACK</button>
               <button onclick="crStop()" data-tip="Stop the beat: you hear only your vocals again">■ STOP</button>
+            </div>
+            <div class="cr-btns" id="crSongRow">
+              <span style="color:var(--mute);font-size:8px;letter-spacing:.1em;">MY SONG</span>
+              <span id="crSongInfo" style="font-size:9px;color:var(--mute);"></span>
+              <button onclick="emit('crate', { cmd: 'alignHook' })" data-tip="Line the beat's hook up with your hook (The Crate learns where your hook is while your song plays)">⇆ ALIGN HOOK</button>
+              <button id="crArrBtn" onclick="crArrange()" data-tip="Arrange the beat to your song: its hook plays under your hooks, its verse under your verses, its intro before you come in">▦ ARRANGE TO MY SONG</button>
+              <button onclick="if (confirm('Forget what The Crate learned about this song?')) emit('crate', { cmd: 'forgetSong' })" data-tip="Forget the learned verses / hooks (e.g. after you rewrite the song)">⟲</button>
             </div>
           </div>
         </div>
@@ -6711,6 +6719,9 @@
       document.getElementById('crNextMeta').innerHTML = nx ? crMeta(nx) : '';
       document.querySelectorAll('#crateModal .cr-cue').forEach(b => { const c = now && now.cu ? now.cu[+b.dataset.cue] : -1; b.classList.toggle('set', c >= 0); });
       crDrawWave(document.getElementById('crNextWave'), nx, -1);
+      { const si = document.getElementById('crSongInfo'), ab = document.getElementById('crArrBtn');
+        if (si) si.textContent = crSt.songBars ? `learned ${crSt.songBars} bars${crSt.vocalHook >= 0 ? ' · your hook at bar ' + (crSt.vocalHook + 1) : ''}${crSt.vocalSwing ? ' · swing ' + Math.round(crSt.vocalSwing * 100) + '%' : ''}` : 'play your song through once and The Crate learns it';
+        if (ab) { ab.classList.toggle('active', !!crSt.arranged); ab.textContent = crSt.arranged ? '▦ ARRANGED ✓' : '▦ ARRANGE TO MY SONG'; } }
       const pb = document.getElementById('crPreviewBtn'); if (pb) { pb.classList.toggle('active', !!crSt.preview); pb.textContent = crSt.preview ? '■ PREVIEW' : '▶ PREVIEW'; }
       const vi = document.getElementById('crVocalInfo'); if (vi) { const vk = crVocalKey(); vi.innerHTML = `VOCALS <b>${vk >= 0 ? crKeyName(vk) + ' · ' + crCamelot(vk) : 'listening…'}</b>`; }
     }
@@ -6785,6 +6796,7 @@
       const off = Math.round((nb - (e.cu[i] - (e.db || 0)) * eff / 60 - (state.crate_offset_ms || 0) / 1000 * eff / 60) * 4) / 4;
       crSetParam('crate_offset_beats', Math.max(-1024, Math.min(1024, off))); flashHint('Jumped to cue ' + (i + 1));
     }
+    function crArrange() { emit('crate', { cmd: crSt.arranged ? 'clearArrange' : 'arrange' }); if (crSt.arranged) flashHint('Arrangement off: the beat plays straight through'); }
     function crTogglePreview() { emit('crate', { cmd: 'preview', on: !crSt.preview }); }
     function crAutopilot(n) { crAp = n; crApNextBar = null; flashHint(n ? `Autopilot: a new beat every ${n} bars (K keeps, X skips)` : 'Autopilot off'); crRender(); }
     function crSetLayout(l) { crLayout = l; emit('setUiProp', { key: 'crateLayout', value: l }); crRender(); }
@@ -6836,7 +6848,7 @@
     }
     if (window.__JUCE__ && window.__JUCE__.backend) {
       window.__JUCE__.backend.addEventListener('crateList', (m) => { crItems = m.items || []; crFoldersList = m.folders || []; if (crOpen) crRender(); });
-      window.__JUCE__.backend.addEventListener('crateError', (m) => flashHint('▤ ' + m));
+      window.__JUCE__.backend.addEventListener('crateError', (m) => flashHint(String(m).startsWith('OK:') ? '✓ ' + String(m).slice(3) : '▤ ' + m));
       window.__JUCE__.backend.addEventListener('telemetry', (t) => { if (t.crate) crOnStatus(t.crate); });
     }
     {

@@ -2808,6 +2808,62 @@ static void testCrateLibrary()
     dir.deleteRecursively();
 }
 
+
+static void testCrateStructure()
+{
+    using namespace CrateTest;
+    std::printf ("The Crate structure...\n");
+    // hook finder: verse chords, then a louder hook that comes back three times
+    {
+        std::vector<std::array<float, 12>> ch; std::vector<float> en;
+        auto chord = [] (std::initializer_list<int> pcs) { std::array<float, 12> c {}; for (int p : pcs) c[(size_t) p] = 1.0f; return c; };
+        const auto v1 = chord ({ 0, 4, 7 }), v2 = chord ({ 9, 0, 4 }), h1 = chord ({ 5, 9, 0 }), h2 = chord ({ 7, 11, 2 });
+        for (int b = 0; b < 32; ++b)
+        {
+            const bool hook = (b >= 8 && b < 12) || (b >= 16 && b < 20) || (b >= 24 && b < 28);
+            ch.push_back (hook ? (b % 2 ? h2 : h1) : (b % 2 ? v2 : v1)); en.push_back (hook ? 1.0f : 0.5f);
+        }
+        std::vector<std::uint8_t> ph; const int h = Structure::findHook (ch, en, ph);
+        EXPECT (h == 8 || h == 16 || h == 24, "Crate finds the hook (bar %d)", h);
+        EXPECT (ph.size() == 8 && ph[2] && ph[4] && ph[6] && ! ph[1] && ! ph[3], "Crate marks hook / verse phrases");
+    }
+    // swing: off-beat 8ths 8% late
+    {
+        const double sr = 44100.0, bpm = 90.0, beat = 60.0 / bpm; juce::AudioBuffer<float> b (1, (int) (sr * 30)); b.clear(); std::mt19937 rng (3); std::uniform_real_distribution<float> u (-1, 1);
+        for (double t = 0.3; t < 29.5; t += beat)
+            for (double at : { t, t + beat * 0.58 })
+            { const int s0 = (int) (at * sr); const float amp = at == t ? 0.8f : 0.5f; for (int i = 0; i < (int) (0.05 * sr); ++i) b.addSample (0, s0 + i, amp * u (rng) * (float) std::exp (-i / sr * 120.0)); }
+        auto a = Analyzer::analyse (b, sr);
+        EXPECT (std::abs (a.swing - 0.08) < 0.03, "Crate measures swing (%.3f, want 0.080)", a.swing);
+    }
+    // bar map: song bar 0 plays beat bar 4; pocket lock moves off-beats
+    {
+        const double sr = 48000.0, bpm = 120.0;           // 1 bar = 2 s
+        juce::AudioBuffer<float> t (2, (int) (sr * 40)); for (int i = 0; i < t.getNumSamples(); ++i) { const int bar = (int) (i / sr / 2.0); const float v = 0.4f * (float) std::sin (2 * juce::MathConstants<double>::pi * (200.0 + 50.0 * bar) * i / sr); t.setSample (0, i, v); t.setSample (1, i, v); }
+        auto beat = makeBeat (t, sr, false); beat->a.bpm = bpm; beat->a.downbeatSec = 0.0; beat->a.lengthSec = 40.0;
+        CrateCore core; core.prepare (sr, 512); core.requestBeat (beat.get(), true);
+        std::vector<std::int16_t> map { 4, 5, 6, 7, 2, 3 };
+        CrateCore::Params p; p.barMap = map.data(); p.barMapLen = (int) map.size(); p.loop = false;
+        auto out = render (core, sr, bpm, 10.0, 512, p);
+        const double f0 = zeroCrossFreq (out.getReadPointer (0), (int) (0.5 * sr), (int) (1.8 * sr), sr);
+        const double f4 = zeroCrossFreq (out.getReadPointer (0), (int) (8.5 * sr), (int) (9.8 * sr), sr);
+        EXPECT (std::abs (f0 - 400.0) < 3 && std::abs (f4 - 300.0) < 3, "Crate auto-arrange map (song bar 1 -> beat bar 5: %.0f Hz, bar 5 -> beat bar 3: %.0f Hz)", f0, f4);
+    }
+    {
+        const double sr = 48000.0, bpm = 100.0, g = 0.6;
+        auto beat = makeBeat (clickTrack (44100.0, 100.0, 30.0, 0.5, 0.0, false), 44100.0);
+        // add straight off-beat clicks would need another track: instead check that on-beats stay put and the grid stretches between them
+        CrateCore core; core.prepare (sr, 512); core.requestBeat (beat.get(), true);
+        CrateCore::Params p; p.pocket = 0.08;
+        auto out = render (core, sr, bpm, 8.0, 512, p);
+        const float* x = out.getReadPointer (0); double worst = 0; int n = 0;
+        for (double tb = 1.2; tb < 7.5; tb += g)
+        { int bi = (int) (tb * sr); float bm = 0; for (int i = (int) ((tb - 0.05) * sr); i < (int) ((tb + 0.05) * sr); ++i) if (std::abs (x[i]) > bm) { bm = std::abs (x[i]); bi = i; }
+          if (bm > 0.05f) { worst = std::max (worst, std::abs (bi / sr - tb)); ++n; } }
+        EXPECT (n > 8 && worst < 0.012, "Crate pocket lock keeps the on-beats in place (%d hits, worst %.1f ms)", n, worst * 1000.0);
+    }
+}
+
 static void testDiagnostics()
 {
     std::printf ("Diagnostics: real counters + real system readings\n");
@@ -2903,6 +2959,7 @@ int main()
     testDiagnostics();
     testCrate();
     testCrateLibrary();
+    testCrateStructure();
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

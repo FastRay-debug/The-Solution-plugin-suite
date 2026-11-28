@@ -993,6 +993,13 @@ void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
         });
     }
     else if (cmd == "stop") audioProcessor.crateStop();
+    else if (cmd == "alignHook" || cmd == "arrange")
+    {
+        const auto err = cmd == "arrange" ? audioProcessor.crateArrange() : audioProcessor.crateAlignHook();
+        emitToViews ("crateError", err.isEmpty() ? juce::String (cmd == "arrange" ? "OK:Beat arranged to your song: its hooks play under your hooks" : "OK:Beat hook lined up with your hook") : err);
+    }
+    else if (cmd == "clearArrange") audioProcessor.crateClearArrange();
+    else if (cmd == "forgetSong") audioProcessor.crateForgetSong();
     else if (cmd == "preview") audioProcessor.crateSetPreview ((bool) obj->getProperty ("on"));
     else if (cmd == "stars") lib->setStars (path, (int) obj->getProperty ("stars"));
     else if (cmd == "cue") lib->setCue (path, (int) obj->getProperty ("slot"), (float) (double) obj->getProperty ("sec"));

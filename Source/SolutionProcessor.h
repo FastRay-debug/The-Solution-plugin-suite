@@ -242,6 +242,11 @@ public:
     void cratePlay (const juce::String& path, bool immediate, std::function<void (juce::String)> done = {});
     void crateStop();
     void crateSetPreview (bool on) { cratePreview.store (on); if (on) cratePreviewPpq = 0.0; }
+    // Song structure (learned from the vocal while the DAW plays): line the beat's hook up with yours, or arrange the beat to the song.
+    juce::String crateAlignHook();
+    juce::String crateArrange();
+    void crateClearArrange();
+    void crateForgetSong();
     juce::var crateStatus() const;
     int crateLatency() const { return crateVocalLatOn ? crateCore.vocalShiftLatency() : 0; }
     bool mosaicActive() const { return moduleId == SolutionDSP::ModuleId::Mosaic && apvts.getRawParameterValue ("mosaic_on")->load() > 0.5f; }
@@ -511,6 +516,7 @@ private:
     std::vector<SolutionDSP::Crate::BeatPtr> crateKeep;       // message thread keeps every beat the audio thread might use
     SolutionDSP::Crate::BeatPtr crateNow;                     // the last beat asked for
     std::atomic<int> crateVocalKey { -1 }; std::atomic<double> crateVocalCents { 0.0 };
+    std::atomic<double> crateVocalSwingA { 0.0 };
     std::atomic<bool> cratePreview { false }, crateRunning { false };
     std::atomic<double> crateHostPpq { 0.0 }, crateHostBpm { 120.0 }, crateHostBar { 4.0 };
     double cratePreviewPpq = 0.0;                               // audio thread: own clock when the DAW is stopped
@@ -519,6 +525,18 @@ private:
     juce::String crateError;
     bool crateWantsVocalLatency() const { return isCrate() && (int) apvts.getRawParameterValue ("crate_key_mode")->load() == SolutionDSP::Crate::CrateCore::keyMoveVocals; }
     void crateTick();
+    // what The Crate has learned about your song, bar by bar (message thread)
+    struct SongBar { std::array<float, 12> chroma {}; double energy = 0; int samples = 0; };
+    std::map<int, SongBar> crateSong;
+    std::vector<double> crateOnsetFrac;
+    size_t crateLearnIdx = 0; std::vector<float> crateLearnBuf; int crateLearnBar = -1; float crateLearnPrevE = 0.0f; int crateLearnFrame = 0; double crateLearnFrameE = 0;
+    int crateVocalHook = -1; double crateVocalSwing = 0.0; std::vector<std::uint8_t> crateVocalPhrases;
+    void crateLearn();
+    void crateLearnChunk (int bar);
+    // auto-arrange bar map, double-buffered for the audio thread
+    std::array<std::array<std::int16_t, SolutionDSP::Crate::CrateCore::maxBars>, 2> crateMaps {};
+    std::array<int, 2> crateMapLen {}; std::atomic<int> crateMapActive { 0 }, crateMapSeen { 0 };
+    bool crateSetMap (const std::vector<int>& map);
     std::shared_ptr<bool> crateAlive = std::make_shared<bool> (true);
     SolutionDSP::StemSplitter stemSplitter;
     juce::AudioBuffer<float> stemRest;

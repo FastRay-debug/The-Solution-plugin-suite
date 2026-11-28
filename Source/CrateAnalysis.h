@@ -29,6 +29,60 @@ namespace SolutionDSP { namespace Crate {
         std::array<float, 12> chroma {};
         std::array<float, 8> timbre {};   // centroid, rolloff, flatness, low/mid/high share, onset density, crest
         std::array<float, 160> thumb {};  // waveform overview: peak level per 1/160th of the file (0..1)
+        // song structure (from bar-by-bar harmony): where the hook starts, and which 4-bar phrases are hook (1) or verse (0)
+        int bars = 0, hookBar = -1;
+        std::vector<std::uint8_t> phraseHook;
+        double swing = 0.0;               // off-beat 8th position: 0 = straight, +0.08 = a lazy swing (fraction of a beat)
+    };
+
+    //==========================================================================
+    // Song structure from per-bar chroma: the hook is the 4-bar phrase that comes back most often (weighted by energy).
+    struct Structure
+    {
+        static float sim (const std::array<float, 12>& a, const std::array<float, 12>& b)
+        {
+            double ab = 0, aa = 0, bb = 0; for (size_t i = 0; i < 12; ++i) { ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i]; }
+            return aa > 0 && bb > 0 ? (float) (ab / std::sqrt (aa * bb)) : 0.0f;
+        }
+        // bars: chroma + energy per bar. Returns the hook's first bar (or -1) and marks each 4-bar phrase.
+        static int findHook (const std::vector<std::array<float, 12>>& ch, const std::vector<float>& energy, std::vector<std::uint8_t>& phraseHook)
+        {
+            const int n = (int) ch.size(), L = 4;
+            phraseHook.assign ((size_t) std::max (0, (n + L - 1) / L), 0);
+            if (n < 2 * L) return -1;
+            float eMax = 0; for (auto e : energy) eMax = std::max (eMax, e);
+            if (eMax <= 0) return -1;
+            auto blockSim = [&] (int s, int t) { float v = 0; for (int i = 0; i < L; ++i) v += sim (ch[(size_t) (s + i)], ch[(size_t) (t + i)]); return v / L; };
+            // only the louder phrases can be the hook (the hook is where everything comes in)
+            std::vector<double> blockE; for (int s = 0; s + L <= n; s += 2) { double e = 0; for (int i = 0; i < L; ++i) e += energy[(size_t) (s + i)]; blockE.push_back (e / (L * eMax)); }
+            std::vector<double> sorted = blockE; std::sort (sorted.begin(), sorted.end());
+            const double loud = sorted[(size_t) (sorted.size() * 0.6)] * 0.98;
+            double best = -1; int hook = -1;
+            for (int s = 0; s + L <= n; s += 2)
+            {
+                const double e = blockE[(size_t) (s / 2)];
+                if (e < 0.25 || e < loud) continue;
+                double rep = 0; for (int t = 0; t + L <= n; t += 2) if (std::abs (t - s) >= L) rep += std::max (0.0f, blockSim (s, t) - 0.85f);
+                const double score = rep * (0.5 + e);
+                if (score > best + 1e-9) { best = score; hook = s; }
+            }
+            if (hook < 0 || best <= 0) return -1;
+            for (int ph = 0; ph < (int) phraseHook.size(); ++ph)
+            {
+                const int s = ph * L; if (s + L > n) break;
+                double e = 0; for (int i = 0; i < L; ++i) e += energy[(size_t) (s + i)];
+                phraseHook[(size_t) ph] = (blockSim (s, hook) > 0.93f && e / L > 0.4 * eMax) ? 1 : 0;
+            }
+            return hook;
+        }
+        // Swing: median position of off-beat onsets (between 0.35 and 0.75 of a beat) minus 0.5.
+        static double swingFrom (const std::vector<double>& beatFractions)
+        {
+            std::vector<double> off; for (double g : beatFractions) if (g > 0.35 && g < 0.75) off.push_back (g);
+            if (off.size() < 8) return 0.0;
+            std::nth_element (off.begin(), off.begin() + (ptrdiff_t) off.size() / 2, off.end());
+            return juce::jlimit (-0.15, 0.2, off[off.size() / 2] - 0.5);
+        }
     };
 
     inline const char* pitchName (int pc)
@@ -246,6 +300,7 @@ namespace SolutionDSP { namespace Crate {
                 if (s > bestDb + 1e-12) { bestDb = s; bestK = k; }
             }
             a.downbeatSec = std::max (0.0, beat0 + bestK * beatSec);
+            structure (x, fs, o, a);
             juce::ignoreUnused (period);
         }
 
@@ -267,6 +322,57 @@ namespace SolutionDSP { namespace Crate {
             if (offs.size() < 4) return beat0;
             std::nth_element (offs.begin(), offs.begin() + (ptrdiff_t) offs.size() / 2, offs.end());
             return beat0 + offs[offs.size() / 2];
+        }
+
+        // Bars, hook and swing of the beat itself.
+        static void structure (const std::vector<float>& x, double fs, const Onsets& o, Analysis& a)
+        {
+            if (a.bpm <= 0) return;
+            const double beatSec = 60.0 / a.bpm, barSec = 4 * beatSec;
+            const int bars = (int) std::floor ((x.size() / fs - a.downbeatSec) / barSec);
+            a.bars = std::max (0, bars);
+            if (bars < 8) return;
+            constexpr int order = 12, K = 1 << order;
+            juce::dsp::FFT fft (order);
+            juce::dsp::WindowingFunction<float> win ((size_t) K, juce::dsp::WindowingFunction<float>::hann, false);
+            std::vector<float> buf (2 * K);
+            std::vector<std::array<float, 12>> ch ((size_t) bars); std::vector<float> en ((size_t) bars, 0.0f);
+            for (int b = 0; b < bars; ++b)
+            {
+                const double t0 = a.downbeatSec + b * barSec;
+                for (double t = t0; t + K / fs <= t0 + barSec; t += 0.5 * K / fs)
+                {
+                    const size_t s0 = (size_t) (t * fs); if (s0 + K > x.size()) break;
+                    std::fill (buf.begin(), buf.end(), 0.0f); std::copy (x.begin() + (ptrdiff_t) s0, x.begin() + (ptrdiff_t) s0 + K, buf.begin());
+                    win.multiplyWithWindowingTable (buf.data(), (size_t) K); fft.performFrequencyOnlyForwardTransform (buf.data(), true);
+                    for (int k = 2; k < K / 2; ++k)
+                    {
+                        const double f = k * fs / K; if (f < 80 || f > 2000) continue;
+                        const int pc = (((int) std::lround (12.0 * std::log2 (f / 440.0) - a.tuningCents / 100.0) + 9) % 12 + 12) % 12;
+                        ch[(size_t) b][(size_t) pc] += buf[(size_t) k] * buf[(size_t) k];
+                    }
+                }
+                const size_t s0 = (size_t) (t0 * fs), s1 = std::min (x.size(), (size_t) ((t0 + barSec) * fs));
+                double e = 0; for (size_t i = s0; i < s1; ++i) e += x[i] * x[i]; en[(size_t) b] = (float) std::sqrt (e / std::max<size_t> (1, s1 - s0));
+            }
+            a.hookBar = Structure::findHook (ch, en, a.phraseHook);
+            // swing: where the onsets fall inside each beat
+            std::vector<double> fr;
+            for (size_t i = 1; i + 1 < o.all.size(); ++i)
+                if (o.all[i] > o.all[i - 1] && o.all[i] >= o.all[i + 1] && o.all[i] > 1.5f)
+                {
+                    const double t = (i * hop + N * 0.5) / fs - a.firstBeatSec; if (t < 0) continue;
+                    fr.push_back (t / beatSec - std::floor (t / beatSec));
+                }
+            {   // the onset detector is a little late: measure against where the on-beat hits land, not the grid
+                std::vector<double> on; for (double g : fr) { const double w = g > 0.5 ? g - 1.0 : g; if (std::abs (w) < 0.15) on.push_back (w); }
+                if (on.size() >= 8)
+                {
+                    std::nth_element (on.begin(), on.begin() + (ptrdiff_t) on.size() / 2, on.end());
+                    const double d = on[on.size() / 2]; for (auto& g : fr) { g -= d; g -= std::floor (g); }
+                }
+            }
+            a.swing = Structure::swingFrom (fr);
         }
 
         //----------------------------------------------------------------------
