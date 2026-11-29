@@ -23,3 +23,8 @@
 cmake -B build
 cmake --build build --config Release
 ```
+
+
+## Text-overlap rule (every face)
+Any new face or label must pass `python tests/ui_text_overlap.py` (all 14 modules × 3 sizes). Photo faces call `textGuard()` in
+`UI/index.html` (labels vs knobs/jacks/switches/screens/meters/labels/printed sections; round parts tested as circles).

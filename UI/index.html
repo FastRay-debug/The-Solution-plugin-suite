@@ -629,8 +629,8 @@
     #mtxPh .ph-tog:hover { outline: 1px solid rgba(34,230,240,.7); border-radius: 3px; }
     #mtxPh .ph-knob { cursor: ns-resize; border-radius: 50%; background-repeat: no-repeat; touch-action: none; }
     #mtxPh .ph-knob:hover { box-shadow: 0 0 0 2px rgba(255,79,179,.6); }
-    #mtxPh .ph-val { position: absolute; transform: translate(-50%, 0); font: 700 max(8px, 1.15cqw) ui-monospace, Consolas, monospace; color: #fff; background: rgba(10,6,10,.72); padding: 0 .4em; border-radius: 3px; white-space: nowrap; pointer-events: none; }
-    #mtxPh .ph-lbl { position: absolute; transform: translate(-50%, 0); font: 700 max(7px, .95cqw) system-ui, sans-serif; letter-spacing: .14em; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); white-space: nowrap; pointer-events: none; }
+    #mtxPh .ph-val { position: absolute; transform: translate(-50%, -50%); font: 700 max(7px, .82cqw)/1.25 ui-monospace, Consolas, monospace; color: #fff; background: rgba(10,6,10,.75); padding: 0 .35em; border-radius: 3px; white-space: nowrap; pointer-events: none; }
+    #mtxPh .ph-lbl { position: absolute; transform: translate(-50%, -50%); font: 700 max(6px, .74cqw)/1 system-ui, sans-serif; letter-spacing: .14em; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.85); white-space: nowrap; pointer-events: none; }
     #mtxPh .ph-jack { cursor: pointer; border-radius: 50%; }
     #mtxPh .ph-jack:hover, #mtxPh .ph-hole:hover { box-shadow: 0 0 0 2px rgba(34,230,240,.8); }
     #mtxPh .ph-jack.sel { box-shadow: 0 0 0 2px #22e6f0, 0 0 12px #22e6f0; }
@@ -646,6 +646,8 @@
     .mtx-pop select, .mtx-pop input { font-size: 10px; background: #0b0c10; color: #fff; border: 1px solid #3b2a35; }
     .mtx-pop .r { display: flex; gap: 5px; align-items: center; }
     .mtx-pop b { color: #22e6f0; font: 700 10px ui-monospace, Consolas, monospace; }
+    .tg-hover { opacity: 0 !important; transition: opacity .12s; }
+    .knob-cell:hover .tg-hover, .pslot:hover .tg-hover, .tg-hover.tg-show { opacity: 1 !important; }
     #mtxFace { display: none; }
     html.face-matrix:not(.face-space) .main > .wing, html.face-matrix:not(.face-space) .main > .center-col { display: none !important; }
     html.face-matrix:not(.face-space) .main { grid-template-columns: 1fr; }
@@ -2996,6 +2998,46 @@
       requestAnimationFrame(declutterPlateLabels);
     }
     // No two faceplate labels may touch: tighten the letter spacing, then shrink the pair that collides (down to 6 px).
+
+    // ===================== TEXT GUARD: no label or readout may touch a control, another label or a printed panel line =====================
+    // Used by every photo face (faceplates in all plugins, The Matrix's hardware). A label that would collide slides to the nearest
+    // clear spot (a few px up / down / sideways); if there is none it shrinks a little. tests/ui_text_overlap.py checks the result.
+    // Round parts (knobs, jacks, meters, the globe) are tested as circles, at their real size even while a knob is turned.
+    const TG_ROUND = '.knob-wrap, .ph-knob, .ph-jack, .ph-hole, canvas.ph-vu, #plate [data-win].float';
+    function tgShape(el) {
+      const r = el.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+      if (el.matches(TG_ROUND)) { const d = Math.min(el.offsetWidth || r.width, el.offsetHeight || r.height); return { cx, cy, rad: d / 2 }; }
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width };
+    }
+    function tgHit(a, o, pad) {          // a = label rect, o = shape
+      if (o.rad !== undefined) { const nx = Math.max(a.left, Math.min(o.cx, a.right)), ny = Math.max(a.top, Math.min(o.cy, a.bottom)); return Math.hypot(nx - o.cx, ny - o.cy) < o.rad + pad; }
+      return o.width && a.left < o.right + pad && o.left < a.right + pad && a.top < o.bottom + pad && o.top < a.bottom + pad;
+    }
+    function textGuard({ labels, obstacles, sections, pad = 2 }) {
+      const inside = (a) => !sections || !sections.length || sections.some(s => a.left >= s.left + pad && a.right <= s.right - pad && a.top >= s.top + pad && a.bottom <= s.bottom - pad);
+      const obs = obstacles.filter(o => o.offsetParent !== null || o.tagName === 'CANVAS');
+      const placed = [];
+      labels.filter(l => l.offsetParent !== null && l.textContent.trim()).forEach(l => {
+        l.style.translate = ''; l.style.fontSize = ''; l.classList.remove('tg-hover');
+        const mine = obs.filter(o => !(o.contains(l) || l.contains(o) || (l.closest('.knob-cell') && o.closest('.knob-cell') === l.closest('.knob-cell'))));
+        const shapes = () => mine.map(tgShape);
+        let sh = shapes();
+        const clear = () => { const r = l.getBoundingClientRect(); return inside(r) && !sh.some(o => tgHit(r, o, pad)) && !placed.some(q => tgHit(r, q, pad)); };
+        let ok = clear();
+        const steps = [[0, -2], [0, 2], [0, -4], [0, 4], [-4, 0], [4, 0], [0, -6], [0, 6], [-8, 0], [8, 0], [0, -9], [0, 9], [-6, -4], [6, -4], [-6, 4], [6, 4], [0, -12], [0, 12], [-12, 0], [12, 0], [0, -16], [0, 16], [-10, -10], [10, -10], [-10, 10], [10, 10]];
+        for (let shrink = 0; !ok && shrink < 5; shrink++) {
+          if (shrink) { const f = parseFloat(getComputedStyle(l).fontSize); if (f <= 6.5) break; l.style.fontSize = Math.max(6, f * 0.88) + 'px'; }
+          for (const [dx, dy] of [[0, 0], ...steps]) { l.style.translate = `${dx}px ${dy}px`; if (clear()) { ok = true; break; } }
+        }
+        if (!ok) {
+          l.style.translate = '';
+          // a readout with no room shows while you point at / turn its control; a name with no room keeps its smallest size
+          if (l.matches('.knob-val, .ph-val')) { l.classList.add('tg-hover'); delete l.dataset.crowded; return; }
+          l.dataset.crowded = '1';
+        } else delete l.dataset.crowded;
+        placed.push(l.getBoundingClientRect());
+      });
+    }
     function declutterPlateLabels() {
       const pl = document.getElementById('plate'); if (!pl || !plateOn) return;
       const ls = [...pl.querySelectorAll('.knob-lbl, .ptog b')].filter(el => el.offsetParent);
@@ -3019,6 +3061,7 @@
         const over = () => el.offsetWidth - (parseFloat(getComputedStyle(el).paddingLeft) || 0) > box;
         if (over()) el.style.letterSpacing = '0';
         el.parentElement.classList.toggle('notext', over()); });
+      textGuard({ labels: [...pl.querySelectorAll('.knob-lbl, .knob-val, .ptog:not(.notext) b')], obstacles: [...pl.querySelectorAll('.knob-wrap, .ptog, [data-win], [data-strip], .pvu, .ptach, .xstud')] });
     }
     function syncPlateToggles() {
       if (!plateOn) return; const map = plateFor(); if (!map) return;
@@ -6237,9 +6280,9 @@
         mtx_macro1: [0, 1, 0, '%'], mtx_macro2: [0, 1, 0, '%'], mtx_macro3: [0, 1, 0, '%'], mtx_macro4: [0, 1, 0, '%'], mtx_env_atk: [1, 500, 10, ' ms'], mtx_env_rel: [10, 2000, 250, ' ms'] };
       const fmt = (id, v) => { const r = RANGE[id]; return r[3] === '%' ? Math.round(v * 100) + '%' : r[3] === ' Hz' ? (v < 10 ? v.toFixed(2) : v.toFixed(1)) + ' Hz' : Math.round(v) + ' ms'; };
       const knobs = [];
-      function knob(id, x, y, r, name) {
+      function knob(id, x, y, r, name, at) {     // at = { l: [x, y] of the label, v: [x, y] of the value } in the gaps of the panel
         const e = add('ph-knob', x, y, 2 * r, 2 * r, name + ' · drag up / down (Shift = fine) · double-click = default'); crop(e, x, y, 2 * r, 2 * r);
-        const val = lbl('', x, y + r + 4, 'ph-val'), l = lbl(name, x, y - r - 16);
+        const val = lbl('', ...(at && at.v || [x, y + r + 9]), 'ph-val'), l = lbl(name, ...(at && at.l || [x, y - r - 11]));
         const [mn, mx, dv] = RANGE[id], log = / Hz/.test(RANGE[id][3]);
         const toN = (v) => log ? Math.log(v / mn) / Math.log(mx / mn) : (v - mn) / (mx - mn), fromN = (n) => log ? mn * Math.pow(mx / mn, n) : mn + n * (mx - mn);
         let drag = null;
@@ -6260,20 +6303,20 @@
       MTX_PH.lfo.forEach((L, i) => {
         const [x0, y0, x1, y1] = L.win, cv = document.createElement('canvas'); cv.className = 'ph-scope'; cv.width = 200; cv.height = 136;
         Object.assign(cv.style, P(x0, y0), size(x1 - x0, y1 - y0)); box.appendChild(cv); scopes.push([cv, i, '#ff4fb3']);
-        lbl('LFO ' + (i + 1), (x0 + x1) / 2, y0 - 16);
-        knob('mtx_lfo' + (i + 1) + '_rate', ...L.knob, 'RATE'); jack(i, ...L.jack, 'LFO ' + (i + 1));
+        cv.dataset.title = 'LFO ' + (i + 1);
+        knob('mtx_lfo' + (i + 1) + '_rate', ...L.knob, 'RATE', { l: [L.knob[0], (y1 + L.knob[1] - L.knob[2]) / 2], v: [L.knob[0] + 10, L.knob[1] + L.knob[2] + 11] }); jack(i, ...L.jack, 'LFO ' + (i + 1));
         L.tog.forEach(([x, y], k) => { const e = add('ph-tog', x, y, 16, 30, 'LFO ' + (i + 1) + ': ' + SHAPES[k]); crop(e, x, y, 16, 30);
           e.onclick = () => { bind('mtx_lfo' + (i + 1) + '_shape', k, '', 1); if (typeof fxClunk === 'function') fxClunk(); }; togs.push([e, i, k]); });
       });
-      MTX_PH.macro.forEach((k, i) => { knob('mtx_macro' + (i + 1), ...k, 'MACRO ' + (i + 1)); jack(6 + i, ...MTX_PH.macroJack[i], 'Macro ' + (i + 1)); });
+      MTX_PH.macro.forEach((k, i) => { knob('mtx_macro' + (i + 1), ...k, 'MACRO ' + (i + 1), { l: [k[0], 323], v: [k[0], (k[1] + k[2] + MTX_PH.macroJack[i][1] - MTX_PH.macroJack[i][2]) / 2] }); jack(6 + i, ...MTX_PH.macroJack[i], 'Macro ' + (i + 1)); });
       { const [x0, y0, x1, y1] = MTX_PH.envWin, cv = document.createElement('canvas'); cv.className = 'ph-scope'; cv.width = 400; cv.height = 130;
-        Object.assign(cv.style, P(x0, y0), size(x1 - x0, y1 - y0)); box.appendChild(cv); scopes.push([cv, 4, '#22e6f0']); lbl('ENVELOPES', (x0 + x1) / 2, y0 - 16); }
-      knob('mtx_env_atk', ...MTX_PH.envKnob[0], 'ATTACK'); knob('mtx_env_rel', ...MTX_PH.envKnob[1], 'RELEASE');
-      [[4, 'ENV 1'], [5, 'ENV 2'], [10, 'RANDOM']].forEach(([src, n], i) => { jack(src, ...MTX_PH.envJack[i], n); lbl(n, MTX_PH.envJack[i][0], MTX_PH.envJack[i][1] + 22); });
+        Object.assign(cv.style, P(x0, y0), size(x1 - x0, y1 - y0)); box.appendChild(cv); cv.dataset.title = 'ENVELOPES'; scopes.push([cv, 4, '#22e6f0']); }
+      { const [a, b] = MTX_PH.envKnob; knob('mtx_env_atk', ...a, 'ATTACK', { l: [a[0], 497], v: [a[0], a[1] + a[2] + 11] }); knob('mtx_env_rel', ...b, 'RELEASE', { l: [b[0] - 3, 497], v: [b[0] - 3, b[1] + b[2] + 11] }); }
+      [[4, 'ENV 1'], [5, 'ENV 2'], [10, 'RANDOM']].forEach(([src, n], i) => { jack(src, ...MTX_PH.envJack[i], n); lbl(n, MTX_PH.envJack[i][0], 645); });
       const vus = MTX_PH.vu.map(([x, y, r], i) => { const cv = document.createElement('canvas'); cv.className = 'ph-vu'; cv.width = 220; cv.height = 220; Object.assign(cv.style, P(x - r, y - r), size(2 * r, 2 * r)); box.appendChild(cv);
-        lbl(['LFO BUS', 'ENV 1', 'CV OUT'][i], x, y + r + 4); return cv; });
+        lbl(['LFO BUS', 'ENV 1', 'CV OUT'][i], x, 290); return cv; });
       const holes = MTX_PH.bay.map(([x, y], i) => { const e = add('ph-hole', x, y, 30, 30, i < 32 ? 'Patch hole ' + (i + 1) : 'Spare'); e.dataset.h = i; if (i >= 32) e.style.pointerEvents = 'none'; e.onclick = (ev) => holeClick(i, ev); return e; });
-      lbl('CV PATCH BAY', 1076, 236);
+      lbl('CV PATCH BAY', 1076, 237);
       // patch bay: route n lives in hole n
       const pop = document.getElementById('mtxPop');
       function holeClick(i, ev) {
@@ -6289,6 +6332,14 @@
         const br = box.getBoundingClientRect(), pr = box.parentNode.getBoundingClientRect();
         pop.style.left = Math.max(4, Math.min(pr.width - 250, ev.clientX - pr.left - 260)) + 'px'; pop.style.top = Math.max(4, Math.min(pr.height - 190, ev.clientY - pr.top - 40)) + 'px'; pop.classList.add('open');
       }
+      // the printed frames on the panel: every label must sit fully inside one of them, clear of its lines
+      const SECTIONS = [[138, 152, 312, 382], [322, 152, 498, 382], [138, 392, 312, 620], [322, 392, 498, 620], [510, 150, 905, 300], [510, 312, 905, 462], [510, 474, 905, 655], [915, 150, 1240, 655]];
+      const guardMtx = () => { const br = box.getBoundingClientRect(), sx = br.width / W, sy = br.height / H;
+        const sections = SECTIONS.map(([a, b, c, d]) => ({ left: br.left + a * sx, top: br.top + b * sy, right: br.left + c * sx, bottom: br.top + d * sy }));
+        textGuard({ labels: [...box.querySelectorAll('.ph-lbl, .ph-val')], obstacles: [...box.querySelectorAll('.ph-knob, .ph-jack, .ph-tog, .ph-hole, canvas.ph-scope, canvas.ph-vu')], sections, pad: 1 }); };
+      new ResizeObserver(() => requestAnimationFrame(guardMtx)).observe(box); setTimeout(guardMtx, 300);
+      window._mtxGuard = guardMtx;
+      setInterval(() => { const R = document.documentElement; if (R.classList.contains('mtx-photo') && !R.classList.contains('face-space')) guardMtx(); }, 1000);   // readouts change width as values change
       const cab = document.getElementById('mtxPhCables'), hist = Array.from({ length: 5 }, () => new Array(120).fill(0)), needle = [0, 0, 0];
       const frame = () => {
         const R = document.documentElement;
@@ -6299,7 +6350,8 @@
           scopes.forEach(([cv, i, col]) => { const h = hist[i]; h.push(i === 4 ? (v[4] || 0) * 2 - 1 : (v[i] || 0)); h.shift();
             const c = cv.getContext('2d'), w = cv.width, ht = cv.height; c.fillStyle = '#040506'; c.fillRect(0, 0, w, ht);
             c.strokeStyle = 'rgba(34,230,240,.12)'; for (let g = 1; g < 4; g++) { c.beginPath(); c.moveTo(0, ht * g / 4); c.lineTo(w, ht * g / 4); c.stroke(); }
-            c.shadowColor = col; c.shadowBlur = 5; c.strokeStyle = col; c.lineWidth = 2.5; c.beginPath(); h.forEach((y, k) => { const X = k / (h.length - 1) * w, Y = ht / 2 - y * (ht / 2 - 6); k ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.stroke(); c.shadowBlur = 0; });
+            c.shadowColor = col; c.shadowBlur = 5; c.strokeStyle = col; c.lineWidth = 2.5; c.beginPath(); h.forEach((y, k) => { const X = k / (h.length - 1) * w, Y = ht / 2 - y * (ht / 2 - 6); k ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.stroke(); c.shadowBlur = 0;
+            if (cv.dataset.title) { c.font = `700 ${Math.round(ht * (i === 4 ? 0.15 : 0.16))}px system-ui, sans-serif`; c.fillStyle = 'rgba(255,255,255,.85)'; c.textBaseline = 'top'; c.fillText(cv.dataset.title, 6, 5); } });
           const tgt = [Math.max(...[0, 1, 2, 3].map(k => Math.abs(v[k] || 0))), Math.abs(v[4] || 0), Math.max(...[6, 7, 8, 9, 10].map(k => Math.abs(v[k] || 0)))];
           vus.forEach((cv, k) => { needle[k] += (tgt[k] - needle[k]) * 0.18; const c = cv.getContext('2d'), w = cv.width; c.clearRect(0, 0, w, w);
             const px = w / 2, py = w * 0.74, a = Math.PI * (1.25 + 0.5 * Math.max(0, Math.min(1.04, needle[k])));

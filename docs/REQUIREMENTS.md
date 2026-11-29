@@ -241,3 +241,10 @@ switch between all the looks at any time:
 - [x] Look remembered: per session, and your last look is the starting look of new copies of each plugin (view, face, skin, size, SPACE, Crate layout)
 - [x] Faceplate flip switches visibly flip in every plugin (the photo's own lever, mirrored), and follow the setting
 - [x] Crate: folder chips are on/off filters; 🎲 RANDOM is a toggle (never jumps to a new beat by itself)
+
+## Rule: text never overlaps (29 Nov 2026, after it happened twice)
+- [x] Every photo face (all faceplates, The Matrix hardware) runs the **text guard**: labels and readouts may not touch a knob, jack,
+      switch, screen, meter, another label or a printed panel line; they slide to the nearest clear spot or shrink a little; a
+      readout with no room shows when you point at / turn its control.
+- [x] `tests/ui_text_overlap.py` opens all 14 plugins at 3 window sizes and fails on any overlap. **Run it before every report**
+      along with SuiteTests.
