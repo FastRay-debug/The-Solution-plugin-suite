@@ -2,8 +2,12 @@
 
 ---
 
-You're making the hardware look for **The Crate**, an audio plugin. I need **10 images** of a first-generation, early-80s hip-hop
-DJ setup: two direct-drive turntables and a two-channel battle mixer, covered in real spray-paint graffiti. Make the images one at a
+You're making the hardware look for **The Crate**, an audio plugin. I need **11 images** of a first-generation, early-80s hip-hop
+DJ setup: two direct-drive turntables and a two-channel battle mixer, covered in real spray-paint graffiti.
+
+**The story:** this is the setup that rocked every block party in the Bronx in 1984. It has been dragged through basements, rec
+centres and park jams for years. It's battered, hand-painted, held together with tape and still the hardest-hitting rig on the
+block. It should feel legendary: like a museum piece you're allowed to touch. Make the images one at a
 time, in the order below, and keep going after each one until all 10 are done. Then put them in one zip file called
 `the_crate_turntables.zip`, saving each image under the file name shown.
 
@@ -22,6 +26,16 @@ time, in the order below, and keep going after each one until all 10 are done. T
   - letters partly rubbed off where hands touch
   - a sticker peeling at one corner
   - silver duct tape on a corner
+- **Battle scars:**
+  - cigarette-burn marks and a dent in one corner
+  - a strip of masking tape on the mixer with channel names in marker ("A" and "B")
+  - a crayon cue mark on each record
+  - a coin taped to the top of one headshell, the way old-school DJs weighted their needles
+  - a frayed RCA cable hanging off the back
+- **Atmosphere:**
+  - a little haze in the air, so the spotlight makes a soft visible beam
+  - dust specks floating in the light
+  - the warm, slightly faded colour of an 80s colour photo, while staying sharp and modern in resolution
 - **No glow.** Nothing is neon or lit up except the small lamps and LEDs. No cartoon outlines, no airbrushed perfection, no
   shiny plastic, no lens flares.
 - **Lighting:**
@@ -73,9 +87,17 @@ turntables are fully in frame. Same lens, same distance, same lighting in every 
   reflections.
 
 ## The 10 images
-1. `crate_rig_scene.png`: the whole setup on a scuffed dark wooden table in a dim basement, in front of an old brick wall.
-   - Across the wall is a big `BILLET AUDIO` piece, with `FAST RAY` lower right and the tag `the engineer` lower left.
-   - Milk crates of records are on the floor.
+1. `crate_rig_scene.png`: the whole setup on a scuffed folding table draped with an old army blanket, in a dim basement, in
+   front of an old brick wall.
+   - **On the wall:** a big `BILLET AUDIO` piece, with `FAST RAY` lower right and the tag `the engineer` lower left. Tape on the
+     bricks holds a few faded flyers with no readable words, and some Polaroid photos of a crowd.
+   - **Around the gear:**
+     - milk crates stuffed with records on the floor, one record sleeve leaning on a crate (plain sleeve, no art)
+     - a big chrome boombox with no brand name on the floor
+     - a sheet of flattened cardboard for breakdancing in front of the table
+     - a coiled microphone cable, a pair of big old headphones resting on the mixer, and cassette tapes with handwritten labels
+       that say only `FAST RAY` or `B.A. '84`
+     - a single bare bulb hanging behind
    - This is the plugin's main face. Same camera as the rest, but pulled back a little so the wall shows above the equipment.
 2. `crate_rig_assembled.png`: the same setup, fully assembled, on the green background.
 3. `crate_rig_front.png`: the same setup seen straight from the front at table height, on the green background (an extra view
@@ -88,11 +110,16 @@ turntables are fully in frame. Same lens, same distance, same lighting in every 
 9. `crate_tt_tonearm.png`: only one tonearm with its base, counterweight, headshell and cartridge.
 10. `crate_mixer.png`: only the battle mixer, with the exact panel layout above.
 
+11. `crate_poster.png` (bonus, for the website and the box art): a dramatic low-angle hero shot of the whole rig at night
+    under a streetlight in a park, with a chain-link fence and the `BILLET AUDIO` mural on a handball wall behind. A little haze
+    is in the air. The big words `BILLET AUDIO` and `FAST RAY` are on the wall (no other text). 16:9, cinematic, as if from an
+    80s documentary shot on film.
+
 ## Before you finish
 - Count on the mixer: **9 knobs (3×3), 1 round VU meter, 1 LED meter slot, 2 upfaders, 1 crossfader, 6 switches.**
 - The only words anywhere are `BILLET AUDIO`, `FAST RAY`, `the engineer`, `B.A. '84` and the Fast Ray sticker, spelled
   correctly. No brand names or logos.
-- Images 2–10 use the same camera angle and scale.
+- Images 2–10 use the same camera angle and scale (image 11 is free).
 - Nothing glows except the lamps and LEDs. It must look like a photograph of real gear.
 - Redo any image that fails a check before you make the zip.
 
