@@ -163,3 +163,21 @@ switch between all the looks at any time:
 - **Per module:** a Gemini prompt pack (same rules as GEMINI_CRATE_TURNTABLES.md: real-photo look, no brands, exact control
   layout, matching camera, green background, parts for the explode), then wiring + tests like The Crate.
 - Status: direction agreed; not started yet (do it after the current Crate stages / The Drive unless Fast Ray reorders).
+
+## THE GARAGE (Fast Ray's idea): build your own plugin from the parts of every plugin
+- **Getting in:** a door in the 3D immersive world (or the Billet Audio hub) leads into The Garage: a photoreal workbench in the
+  same style as the hardware looks.
+- **Parts shelf:** every 3D / photoreal part from every plugin, for example the Bunker's circuit cards (sub synth, low shelf, M/S
+  matrix…), the Anchor clipper, the Aether particle cloud + delay, the Void room, the Orbit tube, the Mosaic morph, the Land
+  ground, the Matrix modulators, Crate turntables.
+  - **Each part is the real DSP stage from its module** (the shared engine already runs them all), so a build sounds like its parts.
+- **Build:**
+  - Drag parts onto the board: placement = signal chain, plus series / parallel wiring and a mix per part.
+  - Design the face: chassis, knob / meter / switch / globe placement mapped to any part's controls, car-paint finishes,
+    engraved name, graffiti.
+- **Out:** a design file loaded by one installed "player" shell plugin, which takes your name and face. Real new plugin binaries
+  can't be produced on the user's machine: DAWs need installed, validated plugins.
+  - Every suite feature works on a build: presets, history, MIDI learn, Rack Link, safety ceiling, Basic / 3D looks, explode
+    your own build.
+  - Designs can be shared as files, and later possibly a design marketplace.
+- **Status:** idea agreed and named "The Garage"; build after the 3D-models standard (it uses those parts).
