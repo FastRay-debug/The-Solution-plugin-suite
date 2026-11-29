@@ -180,4 +180,16 @@ switch between all the looks at any time:
   - Every suite feature works on a build: presets, history, MIDI learn, Rack Link, safety ceiling, Basic / 3D looks, explode
     your own build.
   - Designs can be shared as files, and later possibly a design marketplace.
+- **Form (decided):** The Garage is a **standalone app** (like the Skin Editor and Solution Utility). It gets the full screen and
+  GPU, is crash-safe for the DAW session, works with any DAW, and can go VR later.
+  - Builds play in the DAW through one **Garage Player** plugin.
+  - **Live link:** while both are open, every change in the app is heard right away in the Player on your track.
+- **God developer mode** (switch in the app):
+  - open any part's internals: ranges, curves, response, defaults
+  - wire anything to anything, Matrix modulators included
+  - an expression block for your own maths
+  - your own presets, and locking a build for others
+  - export a design pack (marketplace later)
+- **Simple mode** stays drag, wire, decorate.
+- Doors into The Garage: the 3D world, the Billet Audio hub, and "Open in The Garage" in every plugin.
 - **Status:** idea agreed and named "The Garage"; build after the 3D-models standard (it uses those parts).
