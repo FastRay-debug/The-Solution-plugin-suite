@@ -311,6 +311,7 @@ endif()
 target_link_libraries(SolutionUtility PRIVATE
     SolutionSuiteUI
     RTNeural
+    signalsmith-stretch
     juce::juce_audio_processors
     juce::juce_audio_formats
     juce::juce_dsp
