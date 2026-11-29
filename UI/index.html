@@ -608,6 +608,70 @@
     .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.78); align-items: center; justify-content: center; z-index: 50; }
     .modal.open { display: flex; }
     .modal.open { backdrop-filter: blur(3px) saturate(0.7); -webkit-backdrop-filter: blur(3px) saturate(0.7); }
+
+    /* ===== The Matrix: its own face (1970 'Cuda, Panther Pink + matte graphite, magenta/cyan traces) ===== */
+    html.has-own:not(.face-space) .main > .wing .space-grid, html.has-own.face-space .main > .wing .own-grid { display: none !important; }
+    #faceSpaceBtn { position: fixed; z-index: 45; right: 14px; bottom: 74px; font-size: 9px; letter-spacing: .12em; padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--gold); background: rgba(10,12,16,.9); color: var(--gold); display: none; white-space: nowrap; }
+    html.has-own #faceSpaceBtn, html.face-matrix #faceSpaceBtn { display: block; }
+    html.face-matrix:not(.face-space) #faceSpaceBtn { display: none; }
+    html.face-matrix:not(.face-space) #plate { display: none !important; }
+    #mtxFace { display: none; }
+    html.face-matrix:not(.face-space) .main > .wing, html.face-matrix:not(.face-space) .main > .center-col { display: none !important; }
+    html.face-matrix:not(.face-space) .main { grid-template-columns: 1fr; }
+    html.face-matrix:not(.face-space) #mtxFace { display: grid; }
+    #mtxFace { --pink: #e0218a; --pink2: #ff4fb3; --cyan: #22e6f0; --graph: #1c1d22; --graph2: #2a2c33;
+      position: relative; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1.05fr); grid-template-rows: auto 1fr; gap: 10px; min-height: 0; height: 100%;
+      background: linear-gradient(160deg, #3a0f27 0%, #1a1016 38%, var(--graph) 100%); border-radius: 10px; padding: 10px;
+      box-shadow: inset 0 0 0 2px rgba(224,33,138,0.55), inset 0 0 40px rgba(0,0,0,0.8); font-family: inherit; color: #f4e9f1; overflow: hidden; }
+    #mtxFace .mtx-title { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 4px 10px; border-radius: 6px;
+      background: linear-gradient(180deg, var(--pink2), var(--pink) 55%, #a3135f); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 2px 8px rgba(224,33,138,.35); color: #fff; }
+    #mtxFace .mtx-title b { letter-spacing: .22em; font-size: 15px; text-shadow: 0 1px 0 rgba(0,0,0,.35); white-space: nowrap; }
+    #mtxFace .mtx-title small { letter-spacing: .16em; font-size: 9px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    #mtxFace .mtx-title button, #mtxFace .mtx-bay button { font-size: 9px; padding: 3px 9px; border-radius: 4px; border: 1px solid rgba(255,255,255,.55); background: rgba(20,8,16,.55); color: #fff; white-space: nowrap; }
+    #mtxFace .mtx-chip { font: 700 10px ui-monospace, Consolas, monospace; background: rgba(0,0,0,.45); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+    #mtxFace .mtx-head { display: flex; align-items: center; gap: 6px; font-size: 10px; letter-spacing: .16em; font-weight: 700; color: var(--pink2); white-space: nowrap; }
+    #mtxFace .mtx-led { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); flex: none; }
+    #mtxFace .mtx-jack { width: 14px; height: 14px; border-radius: 50%; flex: none; cursor: pointer; margin-left: auto;
+      background: radial-gradient(circle at 50% 50%, #050506 0 3px, #9ca3af 3.5px 5px, #e5e7eb 5.5px 6px, #6b7280 6.5px); box-shadow: 0 1px 2px rgba(0,0,0,.6); }
+    #mtxFace .mtx-head .mtx-jack + .mtx-jack { margin-left: 4px; }
+    #mtxFace .mtx-jack.sel { box-shadow: 0 0 0 2px var(--cyan), 0 0 10px var(--cyan); }
+    #mtxFace .mtx-lfos { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px; min-height: 0; }
+    #mtxFace .mtx-lfo, #mtxFace .mtx-env, #mtxFace .mtx-bay { background: linear-gradient(180deg, var(--graph2), var(--graph)); border: 1px solid #3b2a35; border-radius: 8px; padding: 7px 8px;
+      display: flex; flex-direction: column; gap: 5px; min-height: 0; min-width: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+    #mtxFace .mtx-scope { width: 100%; height: 56px; min-height: 30px; flex: 1 1 auto; background: #06070a; border: 1px solid #2f1d29; border-radius: 4px; }
+    #mtxFace .mtx-shapes { display: flex; gap: 2px; }
+    #mtxFace .mtx-shapes button { flex: 1; min-width: 0; font-size: 11px; padding: 2px 0; border-radius: 3px; color: #d1d5db;
+      background: linear-gradient(180deg, #e5e7eb, #9ca3af 50%, #6b7280); color: #111; border: 1px solid #4b5563; box-shadow: inset 0 1px 0 #fff; }
+    #mtxFace .mtx-shapes button.on { background: linear-gradient(180deg, var(--pink2), var(--pink)); color: #fff; border-color: #fff; box-shadow: 0 0 8px rgba(224,33,138,.8); }
+    #mtxFace .mtx-row { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+    #mtxFace .mtx-row select { font-size: 9px; max-width: 70px; background: #0b0c10; color: #fff; border: 1px solid #4b2a3e; }
+    #mtxFace .knob-cell.mtx-k { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 0; }
+    #mtxFace .mtx-k .knob-wrap { width: 40px; height: 40px; }
+    #mtxFace .knob-lbl { font-size: 8px; letter-spacing: .14em; color: #f9a8d4; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+    #mtxFace .knob-val { font: 700 9px ui-monospace, Consolas, monospace; color: var(--cyan); white-space: nowrap; }
+    #mtxFace .knob-wrap .knob-svg circle:nth-child(2) { stroke: var(--pink2); }
+    #mtxFace .mtx-mid { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+    #mtxFace .mtx-vus { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    #mtxFace .mtx-vus canvas { width: 100%; height: auto; aspect-ratio: 150 / 86; border-radius: 4px; border: 2px solid #111; box-shadow: 0 0 0 1px #6b7280, inset 0 0 8px rgba(0,0,0,.6); }
+    #mtxFace .mtx-macros { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; flex: 1 1 auto; min-height: 0; align-items: center; }
+    #mtxFace .mtx-mac { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    #mtxFace .mtx-mac .knob-wrap { width: 72px; height: 72px; }
+    #mtxFace .mtx-mac .mtx-jack { margin-left: 2px; }
+    #mtxFace .mtx-lfos { grid-column: 1; grid-row: 2; } #mtxFace .mtx-mid { grid-column: 2; grid-row: 2; }
+    #mtxFace .mtx-bay { overflow: hidden; grid-column: 3; grid-row: 2; }
+    #mtxRoutes { flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+    .mtx-route { display: grid; grid-template-columns: 14px 1fr 22px; gap: 5px; align-items: center; padding: 4px 5px; border-radius: 5px; background: #0d0e12; border: 1px solid #2f1d29; }
+    .mtx-route .mtx-plug { width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; background: #050506; }
+    .mtx-route .mtx-rt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .mtx-route .mtx-rl { display: flex; gap: 3px; min-width: 0; }
+    .mtx-route select { font-size: 9px; min-width: 0; flex: 1; background: #0b0c10; color: #fff; border: 1px solid #3b2a35; }
+    .mtx-route input[type=range] { flex: 1; min-width: 0; accent-color: var(--pink); }
+    .mtx-route b { font: 700 9px ui-monospace, Consolas, monospace; color: var(--cyan); min-width: 34px; text-align: right; }
+    .mtx-route button { font-size: 10px; padding: 0; height: 20px; }
+    #mtxFace .mtx-hint { font-size: 9px; color: #c4a5b8; line-height: 1.4; }
+    #mtxCables { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+    #mtxCables path { fill: none; stroke-linecap: round; }
+    html.face-matrix.face-space #mtxSpaceBack { display: inline-block !important; }
     #backPill { position: fixed; left: 8px; top: 8px; z-index: 200; display: none; font: 700 11px/1 inherit; letter-spacing: .08em; padding: 7px 12px 7px 10px; border-radius: 999px; border: 1.5px solid var(--gold); background: rgba(10,12,16,0.92); color: var(--gold); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); white-space: nowrap; }
     #backPill.on { display: block; }
     .back-btn { align-self: flex-start; flex: none; font-size: 10px !important; font-weight: 700; letter-spacing: .08em; padding: 3px 10px !important; border-radius: 999px !important; border: 1.5px solid var(--gold) !important; color: var(--gold) !important; background: rgba(10,12,16,0.9) !important; white-space: nowrap; }
@@ -925,6 +989,10 @@
     .cr-mix label { display: inline-flex; align-items: center; gap: 5px; font-size: 9px; letter-spacing: .08em; color: var(--mute); }
     .cr-mix input[type=range] { width: 120px; accent-color: var(--gold); }
     .cr-mix b { min-width: 48px; font: 700 10px ui-monospace, Consolas, monospace; color: var(--gold); text-align: right; }
+    .cr-fchip { cursor: pointer; user-select: none; }
+    .cr-fchip small { opacity: .6; font-size: 8px; }
+    .cr-fchip.on { background: var(--gold); color: #111; border-color: var(--gold); }
+    .cr-fchip.on b, .cr-fchip.on small { color: #111; }
     .cr-take { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--gold); border-radius: 999px; padding: 1px 3px 1px 8px; font-size: 9px; max-width: 100%; }
     .cr-take b { color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
     .cr-take button { font-size: 9px !important; padding: 1px 6px !important; border-radius: 999px !important; }
@@ -1462,6 +1530,54 @@
         <span>Drag from any right-side OUT jack to a left-side IN jack</span>
         <span id="patchMsg" style="color:var(--accent2);">Signal Path: Input → Module DSP → Room Matcher → -0.5 dBFS Guard</span>
       </div>
+    </div>
+    <div id="mtxFace" aria-label="The Matrix">
+      <div class="mtx-title"><b>THE MATRIX</b><small>CROSS-SUITE CV MODULATION ENGINE</small><span style="flex:1"></span><span id="mtxCount" class="mtx-chip">0 ROUTES</span>
+        <button onclick="openModMatrix()" data-tip="Every route as a table (Ctrl+Alt+X)">ROUTE TABLE</button><button onclick="mtxSpace(true)" data-tip="The spatial controls every plugin shares (Shift+Tab flips back)">SPACE ▸</button></div>
+      <div class="mtx-lfos">
+      <div class="mtx-lfo" data-src="0">
+        <div class="mtx-head"><span class="mtx-led"></span>LFO 1<span class="mtx-jack" data-src="0" data-tip="LFO 1: click, then + PATCH to send it to any control on any track"></span></div>
+        <canvas class="mtx-scope" width="220" height="60"></canvas>
+        <div class="mtx-shapes"><button data-mtx-shape="1" data-v="0" data-tip="Sine">∿</button><button data-mtx-shape="1" data-v="1" data-tip="Tri">⋀</button><button data-mtx-shape="1" data-v="2" data-tip="Saw ↑">⟋</button><button data-mtx-shape="1" data-v="3" data-tip="Saw ↓">⟍</button><button data-mtx-shape="1" data-v="4" data-tip="Square">⊓</button><button data-mtx-shape="1" data-v="5" data-tip="S&H">⊔⊓</button><button data-mtx-shape="1" data-v="6" data-tip="Smooth">≈</button></div>
+        <div class="mtx-row"><select data-sync="mtx_lfo1_sync" onchange="bind('mtx_lfo1_sync', +this.value, '', 1)" data-tip="Free-running or locked to the DAW tempo"><option value="0">Free</option><option value="1">1/16</option><option value="2">1/8</option><option value="3">1/4</option><option value="4">1/2</option><option value="5">1 Bar</option><option value="6">2 Bars</option><option value="7">4 Bars</option></select>
+          <div class="knob-cell mtx-k" data-tip="LFO 1 rate when Free"><div class="knob-wrap" data-param="mtx_lfo1_rate" data-min="0.01" data-max="20" data-val="0.5" data-unit=" Hz" data-mult="1"></div><div class="knob-lbl">RATE</div><div class="knob-val" id="v-mtx_lfo1_rate">0.50 Hz</div></div></div>
+      </div>
+      <div class="mtx-lfo" data-src="1">
+        <div class="mtx-head"><span class="mtx-led"></span>LFO 2<span class="mtx-jack" data-src="1" data-tip="LFO 2: click, then + PATCH to send it to any control on any track"></span></div>
+        <canvas class="mtx-scope" width="220" height="60"></canvas>
+        <div class="mtx-shapes"><button data-mtx-shape="2" data-v="0" data-tip="Sine">∿</button><button data-mtx-shape="2" data-v="1" data-tip="Tri">⋀</button><button data-mtx-shape="2" data-v="2" data-tip="Saw ↑">⟋</button><button data-mtx-shape="2" data-v="3" data-tip="Saw ↓">⟍</button><button data-mtx-shape="2" data-v="4" data-tip="Square">⊓</button><button data-mtx-shape="2" data-v="5" data-tip="S&H">⊔⊓</button><button data-mtx-shape="2" data-v="6" data-tip="Smooth">≈</button></div>
+        <div class="mtx-row"><select data-sync="mtx_lfo2_sync" onchange="bind('mtx_lfo2_sync', +this.value, '', 1)" data-tip="Free-running or locked to the DAW tempo"><option value="0">Free</option><option value="1">1/16</option><option value="2">1/8</option><option value="3">1/4</option><option value="4">1/2</option><option value="5">1 Bar</option><option value="6">2 Bars</option><option value="7">4 Bars</option></select>
+          <div class="knob-cell mtx-k" data-tip="LFO 2 rate when Free"><div class="knob-wrap" data-param="mtx_lfo2_rate" data-min="0.01" data-max="20" data-val="1.0" data-unit=" Hz" data-mult="1"></div><div class="knob-lbl">RATE</div><div class="knob-val" id="v-mtx_lfo2_rate">1.00 Hz</div></div></div>
+      </div>
+      <div class="mtx-lfo" data-src="2">
+        <div class="mtx-head"><span class="mtx-led"></span>LFO 3<span class="mtx-jack" data-src="2" data-tip="LFO 3: click, then + PATCH to send it to any control on any track"></span></div>
+        <canvas class="mtx-scope" width="220" height="60"></canvas>
+        <div class="mtx-shapes"><button data-mtx-shape="3" data-v="0" data-tip="Sine">∿</button><button data-mtx-shape="3" data-v="1" data-tip="Tri">⋀</button><button data-mtx-shape="3" data-v="2" data-tip="Saw ↑">⟋</button><button data-mtx-shape="3" data-v="3" data-tip="Saw ↓">⟍</button><button data-mtx-shape="3" data-v="4" data-tip="Square">⊓</button><button data-mtx-shape="3" data-v="5" data-tip="S&H">⊔⊓</button><button data-mtx-shape="3" data-v="6" data-tip="Smooth">≈</button></div>
+        <div class="mtx-row"><select data-sync="mtx_lfo3_sync" onchange="bind('mtx_lfo3_sync', +this.value, '', 1)" data-tip="Free-running or locked to the DAW tempo"><option value="0">Free</option><option value="1">1/16</option><option value="2">1/8</option><option value="3">1/4</option><option value="4">1/2</option><option value="5">1 Bar</option><option value="6">2 Bars</option><option value="7">4 Bars</option></select>
+          <div class="knob-cell mtx-k" data-tip="LFO 3 rate when Free"><div class="knob-wrap" data-param="mtx_lfo3_rate" data-min="0.01" data-max="20" data-val="0.25" data-unit=" Hz" data-mult="1"></div><div class="knob-lbl">RATE</div><div class="knob-val" id="v-mtx_lfo3_rate">0.25 Hz</div></div></div>
+      </div>
+      <div class="mtx-lfo" data-src="3">
+        <div class="mtx-head"><span class="mtx-led"></span>LFO 4<span class="mtx-jack" data-src="3" data-tip="LFO 4: click, then + PATCH to send it to any control on any track"></span></div>
+        <canvas class="mtx-scope" width="220" height="60"></canvas>
+        <div class="mtx-shapes"><button data-mtx-shape="4" data-v="0" data-tip="Sine">∿</button><button data-mtx-shape="4" data-v="1" data-tip="Tri">⋀</button><button data-mtx-shape="4" data-v="2" data-tip="Saw ↑">⟋</button><button data-mtx-shape="4" data-v="3" data-tip="Saw ↓">⟍</button><button data-mtx-shape="4" data-v="4" data-tip="Square">⊓</button><button data-mtx-shape="4" data-v="5" data-tip="S&H">⊔⊓</button><button data-mtx-shape="4" data-v="6" data-tip="Smooth">≈</button></div>
+        <div class="mtx-row"><select data-sync="mtx_lfo4_sync" onchange="bind('mtx_lfo4_sync', +this.value, '', 1)" data-tip="Free-running or locked to the DAW tempo"><option value="0">Free</option><option value="1">1/16</option><option value="2">1/8</option><option value="3">1/4</option><option value="4">1/2</option><option value="5">1 Bar</option><option value="6">2 Bars</option><option value="7">4 Bars</option></select>
+          <div class="knob-cell mtx-k" data-tip="LFO 4 rate when Free"><div class="knob-wrap" data-param="mtx_lfo4_rate" data-min="0.01" data-max="20" data-val="2.0" data-unit=" Hz" data-mult="1"></div><div class="knob-lbl">RATE</div><div class="knob-val" id="v-mtx_lfo4_rate">2.00 Hz</div></div></div>
+      </div>
+      </div>
+      <div class="mtx-mid">
+        <div class="mtx-vus"><canvas id="mtxVu0" width="150" height="86" data-tip="LFO bus: how hard the 4 LFOs are swinging"></canvas><canvas id="mtxVu1" width="150" height="86" data-tip="ENV 1: this track's level follower"></canvas><canvas id="mtxVu2" width="150" height="86" data-tip="CV out: the strongest macro / random signal leaving The Matrix"></canvas></div>
+        <div class="mtx-macros"><div class="knob-cell big mtx-mac" data-tip="Macro 1: one knob that moves many controls on many tracks at once"><div class="knob-lbl">MACRO 1<span class="mtx-jack" data-src="6"></span></div><div class="knob-wrap" data-param="mtx_macro1" data-min="0" data-max="1" data-val="0" data-unit="%" data-mult="100"></div><div class="knob-val" id="v-mtx_macro1">0%</div></div><div class="knob-cell big mtx-mac" data-tip="Macro 2: one knob that moves many controls on many tracks at once"><div class="knob-lbl">MACRO 2<span class="mtx-jack" data-src="7"></span></div><div class="knob-wrap" data-param="mtx_macro2" data-min="0" data-max="1" data-val="0" data-unit="%" data-mult="100"></div><div class="knob-val" id="v-mtx_macro2">0%</div></div><div class="knob-cell big mtx-mac" data-tip="Macro 3: one knob that moves many controls on many tracks at once"><div class="knob-lbl">MACRO 3<span class="mtx-jack" data-src="8"></span></div><div class="knob-wrap" data-param="mtx_macro3" data-min="0" data-max="1" data-val="0" data-unit="%" data-mult="100"></div><div class="knob-val" id="v-mtx_macro3">0%</div></div><div class="knob-cell big mtx-mac" data-tip="Macro 4: one knob that moves many controls on many tracks at once"><div class="knob-lbl">MACRO 4<span class="mtx-jack" data-src="9"></span></div><div class="knob-wrap" data-param="mtx_macro4" data-min="0" data-max="1" data-val="0" data-unit="%" data-mult="100"></div><div class="knob-val" id="v-mtx_macro4">0%</div></div></div>
+        <div class="mtx-env"><div class="mtx-head"><span class="mtx-led"></span>ENVELOPES<span class="mtx-jack" data-src="4" data-tip="ENV 1: follows this track's level"></span><span class="mtx-jack" data-src="5" data-tip="ENV 2: follows the Rack Link group key"></span><span class="mtx-jack" data-src="10" data-tip="RANDOM: a new value every beat"></span></div>
+          <canvas class="mtx-scope" id="mtxEnvScope" width="300" height="40"></canvas>
+          <div class="mtx-row"><div class="knob-cell mtx-k" data-tip="Envelope attack"><div class="knob-wrap" data-param="mtx_env_atk" data-min="1" data-max="500" data-val="10" data-unit=" ms" data-mult="1"></div><div class="knob-lbl">ATTACK</div><div class="knob-val" id="v-mtx_env_atk">10 ms</div></div>
+            <div class="knob-cell mtx-k" data-tip="Envelope release"><div class="knob-wrap" data-param="mtx_env_rel" data-min="10" data-max="2000" data-val="250" data-unit=" ms" data-mult="1"></div><div class="knob-lbl">RELEASE</div><div class="knob-val" id="v-mtx_env_rel">250 ms</div></div></div></div>
+      </div>
+      <div class="mtx-bay">
+        <div class="mtx-head"><span class="mtx-led"></span>CV PATCH BAY<span style="flex:1"></span><button id="mtxPatch" onclick="mtxAddPatch()" data-tip="Patch the selected source (click a jack) to a control (P)">+ PATCH</button></div>
+        <div id="mtxRoutes"></div>
+        <div class="mtx-hint">Click a <b>jack</b> on any source, then <b>+ PATCH</b>. Pick the track and control, set the depth. Cables glow with the signal.</div>
+      </div>
+      <svg id="mtxCables"></svg>
     </div>
   </div>
 
@@ -2021,6 +2137,7 @@
     </div>
   </div>
 
+  <button id="faceSpaceBtn" onclick="faceSpace(!document.documentElement.classList.contains('face-space'))" data-tip="Flip between this plugin's own controls and the spatial controls every plugin shares (Shift+Tab)">SPACE ▸</button>
   <button id="backPill" onclick="goBack()" data-tip="Back to the plugin's face (Esc)">◀ BACK</button>
   <div class="modal" id="crateModal" onclick="if(event.target===this)closeCrate()">
     <div class="modal-box">
@@ -2096,7 +2213,7 @@
           <div class="cr-meta" id="crNextMeta"></div>
           <canvas id="crNextWave" width="220" height="30" style="width:100%;height:30px;border:1px solid var(--bezel);border-radius:4px;background:#05070a;"></canvas>
           <button class="cr-drop" onclick="crDrop()" data-tip="Play the next-up beat from the next bar (Enter)">DROP ⇥</button>
-          <div class="cr-btns"><button onclick="crSkip()" data-tip="Skip to the next beat (X)">⏭ SKIP</button><button onclick="crRandom()" data-tip="Any beat at random">🎲 RANDOM</button></div>
+          <div class="cr-btns"><button onclick="crSkip()" data-tip="Skip to the next beat (X)">⏭ SKIP</button><button id="crRandNext" onclick="crApRandomToggle()" data-tip="Random order on / off: Next Up (and autopilot) pick beats at random instead of best fit. Nothing changes until you DROP, skip or step ◀ ▶.">🎲 RANDOM: OFF</button></div>
         </div>
       </div>
       <div id="crDj">
@@ -2535,7 +2652,7 @@
           fgArc.setAttribute('stroke-dasharray', `${(norm * 127).toFixed(1)} 170`);
         }
         renderKnob(val);
-        knobRegistry[param] = { set: (v) => renderKnob(v), unit, mult };
+        { const prev = knobRegistry[param]; knobRegistry[param] = { set: prev ? (v) => { prev.set(v); renderKnob(v); } : (v) => renderKnob(v), unit, mult }; }   // one control can have a knob on the face and one under SPACE
 
         let dragging = false, startY = 0, startVal = val;
         el.addEventListener('mousedown', (e) => {
@@ -2562,6 +2679,24 @@
           renderKnob(next); bind(param, next, unit, mult); if (window.knobTick) window.knobTick(param, (next - min) / (max - min || 1));
         });
       });
+    }
+    // Every module's own face: its own controls in the wings and in the photo faceplate's sockets. The spatial controls every
+    // module shares stay one flip away (SPACE, Shift+Tab). The Stage's own controls ARE the spatial ones; The Matrix has a full face.
+    const MODULE_FACES = {"bunker": [["bunker_sub", "SUB HARMONICS", "%", 1, "Sub-octave synth: a clean sine an octave under your bass (40-160 Hz tracking)", 0.0, 100.0, 0.0], ["bunker_sub_hz", "SUB TRACKING", " Hz", 1, "Highest note the sub synth follows", 50.0, 160.0, 110.0], ["bunker_dyn", "LOW TAMER", "%", 1, "120 Hz dynamic shelf: only dips when the sub booms past the mix", 0.0, 100.0, 0.0], ["bunker_x1", "LOW / MID", " Hz", 1, "Split-Core crossover between the low and mid bands", 60.0, 300.0, 120.0], ["bunker_x2", "MID / HIGH", " Hz", 1, "Split-Core crossover between the mid and high bands", 800.0, 6000.0, 2500.0], ["bunker_w_low", "LOW WIDTH", "%", 1, "Stereo width of the lows (0 = mono)", 0.0, 200.0, 100.0], ["bunker_w_mid", "MID WIDTH", "%", 1, "Stereo width of the mids", 0.0, 200.0, 100.0], ["bunker_w_high", "HIGH WIDTH", "%", 1, "Stereo width of the highs", 0.0, 200.0, 100.0], ["infra_lift_db", "INFRA LIFT", " dB", 1, "Infrasonic Lift: felt-not-heard weight under 30 Hz", 0.0, 12.0, 6.0]], "land": [["land_dist", "DISTANCE", " m", 1, "How far away the sound is, outdoors", 1.0, 200.0, 10.0], ["land_src_h", "SOURCE HEIGHT", " m", 1, "Height of the sound above the ground", 0.0, 20.0, 1.5], ["land_lis_h", "LISTENER HEIGHT", " m", 1, "Height of your ears above the ground", 0.2, 10.0, 1.7], ["land_wind", "WIND", "%", 1, "Wind: drifts and flutters the sound", 0.0, 100.0, 0.0], ["stage_azimuth", "DIRECTION", "°", 1, "Where the sound is around you", -180.0, 180.0, 0.0], ["land_mix", "OUTDOOR MIX", "%", 1, "How much of the outdoor model you hear", 0.0, 100.0, 100.0], ["stage_width", "WIDTH", "%", 100, "Stereo width of the source", 0.0, 2.0, 1.0], ["trim_out_db", "OUTPUT", " dB", 1, "Output trim", -24.0, 24.0, 0.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "loft": [["stage_elevation", "ELEVATION", "°", 1, "Lifts the sound vertically above the main pocket", -90.0, 90.0, 0.0], ["stage_distance", "HEIGHT DISTANCE", " m", 1, "How far up and away it sits", 0.5, 40, 2], ["char_amount", "AIR SHEEN", "%", 100, "Upper-air sheen from the warm-gold air-band stage", 0.0, 1.0, 1.0], ["smooth_amount", "SMOOTH", "%", 100, "Takes the harsh edge off the top", 0.0, 1.0, 0.0], ["transient_sustain", "CEILING TAIL", "%", 1, "More or less of the ceiling ring after each hit", -100.0, 100.0, 0.0], ["stage_depth", "DEPTH", "%", 100, "Depth / drive of the space", 0.0, 1.0, 0.25], ["stage_width", "SPREAD", "%", 100, "Width of the overhead spread", 0.0, 2.0, 1.0], ["room_match_mix", "CEILING ROOM", "%", 100, "Acoustic ceiling model mix", 0.0, 1.0, 0.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "orbit": [["orbit_tube_drive", "TUBE DRIVE", "%", 1, "Koren triode tube drive", 0.0, 100.0, 40.0], ["orbit_tube_bias", "TUBE BIAS", "", 1, "Asymmetry of the tube: even-harmonic warmth", -1.0, 1.0, 0.0], ["orbit_tube_mix", "TUBE MIX", "%", 1, "Tube parallel blend", 0.0, 100.0, 100.0], ["regen_throttle", "THROTTLE", "%", 100, "Regen Throttle: pushes the loop and the drive harder", 0, 1, 0], ["stage_azimuth", "ORBIT POSITION", "°", 1, "Where the sound orbits around you", -180.0, 180.0, 0.0], ["orbit_regen_mix", "REGEN LOOP", "%", 1, "Level of the clocked BBD loop repeats", 0.0, 100.0, 0.0], ["orbit_regen_ms", "LOOP TIME", " ms", 1, "Loop time when free-running", 20.0, 2000.0, 375.0], ["orbit_regen_clock", "BBD CLOCK", " Hz", 1, "Bucket-brigade clock: lower = darker, grittier repeats", 2000.0, 48000.0, 12000.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "bridge": [["bridge_k1", "CV 1", "%", 100, "Bridge knob 1: map it to any control of a hosted plugin", 0.0, 1.0, 0.5], ["bridge_k2", "CV 2", "%", 100, "Bridge knob 2", 0.0, 1.0, 0.5], ["bridge_k3", "CV 3", "%", 100, "Bridge knob 3", 0.0, 1.0, 0.5], ["bridge_k4", "CV 4", "%", 100, "Bridge knob 4", 0.0, 1.0, 0.5], ["trim_in_db", "INPUT", " dB", 1, "Input trim into the hosted chain", -24.0, 24.0, 0.0], ["bridge_k5", "CV 5", "%", 100, "Bridge knob 5", 0.0, 1.0, 0.5], ["bridge_k6", "CV 6", "%", 100, "Bridge knob 6", 0.0, 1.0, 0.5], ["bridge_k7", "CV 7", "%", 100, "Bridge knob 7", 0.0, 1.0, 0.5], ["bridge_k8", "CV 8", "%", 100, "Bridge knob 8", 0.0, 1.0, 0.5]], "void": [["void_size", "ROOM SCALE", "%", 1, "Size of the room you drew", 25.0, 400.0, 100.0], ["void_height", "CEILING", " m", 1, "Ceiling height", 1.5, 30.0, 3.0], ["void_absorb", "ABSORPTION", "%", 1, "How much the walls soak up", 0.0, 100.0, 30.0], ["void_warp", "SPACE WARP", "%", 1, "Non-Euclidean warp: bends the reflections", -50.0, 50.0, 0.0], ["void_scramble", "PHASE SCRAMBLE", "%", 1, "Quantum phase scrambling for impossible tails", 0.0, 100.0, 0.0], ["void_mix", "ROOM MIX", "%", 1, "How much room you hear", 0.0, 100.0, 35.0], ["void_sx", "SOURCE X", "%", 100, "Where the source stands in the room", 0.0, 1.0, 0.3], ["void_sy", "SOURCE Y", "%", 100, "Where the source stands in the room", 0.0, 1.0, 0.5], ["void_lx", "LISTENER X", "%", 100, "Where you stand in the room", 0.0, 1.0, 0.7]], "anchor": [["anchor_drive", "CLIP DRIVE", " dB", 1, "Drive into the clipper (up to +24 dB)", 0.0, 24.0, 0.0], ["anchor_ceiling", "CEILING", " dB", 1, "Clip ceiling", -12.0, 0.0, -0.3], ["anchor_knee", "KNEE", "%", 1, "How soft the clip corner is", 0.0, 100.0, 50.0], ["glue_amount", "GLUE", "%", 100, "Buss glue", 0.0, 1.0, 0.0], ["trim_in_db", "INPUT", " dB", 1, "Input trim", -24.0, 24.0, 0.0], ["anchor_blend", "CLIP BLEND", "%", 1, "Parallel clean / clipped blend (PAM keeps it comb-free)", 0.0, 100.0, 100.0], ["anchor_out", "OUTPUT", " dB", 1, "Clipper output", -24.0, 12.0, 0.0], ["smooth_amount", "SMOOTH", "%", 100, "Takes the harsh edge off", 0.0, 1.0, 0.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "aether": [["aether_cloud", "PARTICLE CLOUD", "%", 1, "Granular particle cloud amount", 0.0, 100.0, 0.0], ["aether_x", "TEXTURE", "%", 100, "Cloud texture (XY pad X)", 0.0, 1.0, 0.5], ["aether_y", "DENSITY", "%", 100, "Cloud density (XY pad Y)", 0.0, 1.0, 0.5], ["aether_scatter", "SCATTER", "%", 1, "How far the grains scatter in time", 0.0, 100.0, 60.0], ["aether_spread", "SPREAD", "%", 1, "Stereo spread of the cloud", 0.0, 100.0, 70.0], ["aether_dly_mix", "DELAY MIX", "%", 1, "Clarity tape delay mix", 0.0, 100.0, 0.0], ["aether_dly_fb", "FEEDBACK", "%", 1, "Delay feedback", 0.0, 95.0, 35.0], ["aether_dly_focus", "FOCUS", "%", 1, "Narrows the repeats to the midrange", 0.0, 100.0, 0.0], ["aether_dly_duck", "DUCK", "%", 1, "Repeats duck while you sing / play", 0.0, 100.0, 0.0]], "mosaic": [["mosaic_morph", "MORPH", "%", 1, "How much of the spectral morph you hear", 0.0, 100.0, 60.0], ["mosaic_x", "MORPH X", "%", 100, "4-corner XY pad: X", 0.0, 1.0, 0.5], ["mosaic_y", "MORPH Y", "%", 100, "4-corner XY pad: Y", 0.0, 1.0, 0.5], ["mosaic_preserve", "TRANSIENT KEEP", "%", 1, "Keeps drum hits crisp through the morph", 0.0, 100.0, 60.0], ["char_amount", "CHARACTER", "%", 100, "Character amount", 0.0, 1.0, 1.0], ["transient_attack", "ATTACK", "%", 1, "Transient attack", -100.0, 100.0, 40.0], ["smooth_amount", "SMOOTH", "%", 100, "Takes the harsh edge off", 0.0, 1.0, 0.0], ["stage_width", "WIDTH", "%", 100, "Stereo width", 0.0, 2.0, 1.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "innerspace": [["stage_azimuth", "HEAD ANGLE", "°", 1, "Where the sound is on the 360° binaural sphere", -180.0, 180.0, 0.0], ["stage_elevation", "ELEVATION", "°", 1, "Up / down on the sphere", -90.0, 90.0, 0.0], ["stage_distance", "DISTANCE", " m", 1, "Distance on the sphere", 0.5, 40, 2], ["stage_haas_itd", "ITD", " ms", 1, "Woodworth interaural time difference", 0.0, 35.0, 0.0], ["room_correct_amount", "ROOM CORRECT", "%", 100, "Headphone / room correction amount", 0.0, 1.0, 1.0], ["room_match_mix", "STUDIO ROOM", "%", 100, "How much of the listening room you hear", 0.0, 1.0, 0.0], ["stage_width", "WIDTH", "%", 100, "Width of the source", 0.0, 2.0, 1.0], ["stage_depth", "DEPTH", "%", 100, "Depth", 0.0, 1.0, 0.25], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "scope": [["glue_amount", "SUITE GLUE", "%", 100, "Glue across the whole suite", 0.0, 1.0, 0.0], ["trim_in_db", "INPUT", " dB", 1, "Input trim", -24.0, 24.0, 0.0], ["trim_out_db", "OUTPUT", " dB", 1, "Output trim", -24.0, 24.0, 0.0], ["mono_lows_hz", "MONO LOWS", " Hz", 1, "Mono everything below this (0 = off)", 0.0, 300.0, 0.0], ["unmask_depth", "UNMASK", " dB", 1, "Unmask depth across linked tracks", 0.0, 12.0, 6.0], ["smooth_amount", "SMOOTH", "%", 100, "Takes the harsh edge off", 0.0, 1.0, 0.0], ["char_amount", "CHARACTER", "%", 100, "Character amount", 0.0, 1.0, 1.0], ["infra_lift_db", "INFRA LIFT", " dB", 1, "Infrasonic Lift", 0.0, 12.0, 6.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "crate": [["crate_beat_level", "BEAT", " dB", 1, "Beat level", -60.0, 12.0, 0.0], ["crate_vocal_level", "VOCAL", " dB", 1, "Vocal level", -60.0, 12.0, 0.0], ["crate_duck", "DUCK BEAT", "%", 1, "Duck the beat while you sing", 0.0, 100.0, 0.0], ["crate_lowcut", "BEAT LOW CUT", " Hz", 1, "Low cut on the beat", 20.0, 400.0, 20.0], ["crate_pocket", "POCKET LOCK", "%", 1, "Moves the beat's groove toward your pocket", 0.0, 100.0, 0.0], ["crate_xfade", "SWITCH FADE", " ms", 1, "Crossfade when the beat switches", 5.0, 2000.0, 30.0], ["crate_offset_ms", "NUDGE", " ms", 1, "Fine nudge of the beat", -250.0, 250.0, 0.0], ["trim_out_db", "OUTPUT", " dB", 1, "Output trim", -24.0, 24.0, 0.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]]};
+    {
+      const modKey = (new URLSearchParams(location.search).get('module') || '').toLowerCase().replace(/^the\s+/, '').replace(/\s+/g, '');
+      const isMtx = modKey === 'matrix';
+      if (isMtx) { document.documentElement.classList.add('face-matrix'); document.getElementById('matrixCore')?.remove(); }
+      else document.getElementById('mtxFace')?.remove();
+      const def = MODULE_FACES[modKey];
+      if (def) {
+        document.documentElement.classList.add('has-own');
+        const grids = [...document.querySelectorAll('.main > .wing .knob-grid')];
+        const cell = (c, big) => { const [id, lbl, unit, mult, tip, mn, mx, dv] = c; const d = document.createElement('div'); d.className = 'knob-cell' + (big ? ' big' : ''); if (big) d.style.gridColumn = 'span 2';
+          d.dataset.tip = tip; d.innerHTML = `<div class="knob-lbl">${lbl}</div><div class="knob-wrap" data-param="${id}" data-min="${mn}" data-max="${mx}" data-val="${dv}" data-unit="${unit}" data-mult="${mult}"></div><div class="knob-val" id="v-${id}">${unit === ' Hz' && dv * mult >= 1000 ? (dv * mult / 1000).toFixed(1) + ' kHz' : (dv * mult).toFixed(mult === 100 || unit === '%' ? 0 : 1) + unit}</div>`; return d; };
+        [[0, 5], [5, 9]].forEach(([a, b], w) => { const g = grids[w]; if (!g) return; const own = document.createElement('div'); own.className = 'knob-grid own-grid';
+          def.slice(a, b).forEach((c, i) => own.appendChild(cell(c, i === 0))); g.classList.add('space-grid'); g.parentNode.insertBefore(own, g); });
+      }
     }
     initKnobs();
 
@@ -2731,7 +2866,9 @@
     function toggleGlobePin() { globePinned = !globePinned; setGlobeBig(globePinned); flashHint(globePinned ? 'Globe expanded (Ctrl+Alt+E to shrink)' : 'Globe back in its window'); }
     function applyGlobeLook() { const map = plateFor(); if (!window.gl3d || !window.gl3d.setGlobeStyle) return; window.gl3d.setGlobeStyle(globeStyle); if (map) window.gl3d.setGlobeColour(map.globe || 0x22c5ff); }
     function cycleGlobeStyle(silent) { setGlobeScene(SCENES[(SCENES.indexOf(globeStyle) + 1) % SCENES.length], silent); }
-    function plateMoves() { return [...document.querySelectorAll('.main > .wing .knob-cell')]; }
+    function plateMoves() {
+      const R = document.documentElement, sel = !R.classList.contains('has-own') ? '.main > .wing .knob-grid .knob-cell' : R.classList.contains('face-space') ? '.main > .wing .space-grid .knob-cell' : '.main > .wing .own-grid .knob-cell';
+      return [...document.querySelectorAll(sel)]; }
     function enterPlate(map) {
       const main = document.querySelector('.main'); let pl = document.getElementById('plate');
       if (!pl) { pl = document.createElement('div'); pl.id = 'plate'; main.appendChild(pl); }
@@ -4241,8 +4378,8 @@
     const state = { stage_azimuth: 0, stage_elevation: 0, stage_depth: 0.25, stage_width: 1.0, rms: 0.14 };
 
     function showValue(id, num, unit, mult = 1) {
-      const el = document.getElementById('v-' + id);
-      if (el) el.textContent = (num * mult).toFixed(mult === 100 ? 0 : 1) + unit;
+      const v = num * mult, txt = unit === ' Hz' && Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + ' kHz' : v.toFixed(mult === 100 || unit === '%' ? 0 : 1) + unit;
+      document.querySelectorAll(`[id="v-${id}"]`).forEach(el => el.textContent = txt);
     }
     function bind(id, val, unit, mult = 1) {
       const num = parseFloat(val); if (window._bxUserT) window._bxUserT[id] = Date.now();
@@ -4325,6 +4462,7 @@
         if (m.ui && m.ui.basicStyle) bxStyle = m.ui.basicStyle;
         if (m.ui && m.ui.crateLook && typeof crSetLook === 'function') crSetLook(m.ui.crateLook, true);
         if (m.ui && m.ui.crateShortList) crShortlist = m.ui.crateShortList.split('\n').filter(Boolean);
+        if (m.ui && typeof m.ui.crateFolderFilter === 'string') crFolderOn = new Set(m.ui.crateFolderFilter.split('\n').filter(Boolean));
         if (m.ui && m.ui.crateAutopilot !== undefined) { const n = +m.ui.crateAutopilot; crAp = [4, 8, 16].includes(n) ? n : 0; }
         if (m.ui && m.ui.crateApRandom !== undefined) crApRandom = m.ui.crateApRandom === '1';
         if (m.ui && m.ui.crateLayout) { crLayout = ['list', 'galaxy', 'dj'].includes(m.ui.crateLayout) ? m.ui.crateLayout : 'deck'; if (crLayout === 'dj') emit('crate', { cmd: 'dj', args: { cmd: 'mode', on: true } }); if (crOpen) { crRender(); if (crLayout === 'dj') requestAnimationFrame(djDraw); } }
@@ -5402,6 +5540,8 @@
       ['cratePrev', 'Ctrl+Alt+[', 'The Crate: previous beat', () => crStep(-1)],
       ['crateBeatEarlier', '[', 'The Crate (open): move the beat 1 beat earlier (Shift = 4, Alt = 8)', () => crBar1(-1)],
       ['crateBeatLater', ']', 'The Crate (open): move the beat 1 beat later (Shift = 4, Alt = 8)', () => crBar1(1)],
+      ['matrixPatch', 'P', 'The Matrix: patch the selected source to a control', () => mtxAddPatch()],
+      ['faceSpace', 'Shift+Tab', 'Flip between this plugin\'s own controls and the spatial controls every plugin shares (SPACE)', () => faceSpace(!document.documentElement.classList.contains('face-space'))],
       ['crateNextUpPrev', ',', 'The Crate (open): previous candidate for next up', () => crNextStep(-1)],
       ['crateNextUpNext', '.', 'The Crate (open): next candidate for next up', () => crNextStep(1)],
       ['crateNudgeMs', 'Shift+, / Shift+.', 'The Crate (open): nudge the beat 1 ms earlier / later (buttons: 5 ms, hold to repeat)', () => crNudgeMs(1)],
@@ -5918,9 +6058,10 @@
     }
     if (window.__JUCE__ && window.__JUCE__.backend) window.__JUCE__.backend.addEventListener('matrixState', (m) => { mmRoutes = (m.routes || []).map(r => Object.assign({}, r)); mmIsMatrix = !!m.isMatrix; if (document.getElementById('modMatrixModal').classList.contains('open')) renderModMatrix(); });
     if (mmIsMatrix) {
-      document.getElementById('matrixCore').style.display = 'flex';
+      const mcEl = document.getElementById('matrixCore'); if (mcEl) mcEl.style.display = 'flex';
       (function meters() {
-        const cv = document.getElementById('modMeters'), c = cv.getContext('2d'), W = cv.width, H = cv.height, v = (window._tele || {}).mod || [];
+        const cv = document.getElementById('modMeters'); if (!cv) return;    // The Matrix's own face has its own meters
+        const c = cv.getContext('2d'), W = cv.width, H = cv.height, v = (window._tele || {}).mod || [];
         c.fillStyle = '#05070a'; c.fillRect(0, 0, W, H); const n = MOD_SOURCES.length, bw = W / n;
         const gold = getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#d4af37';
         for (let i = 0; i < n; i++) { const x = (v[i] || 0), bipolar = i < 4 || i === 10, mid = bipolar ? H / 2 : H - 8;
@@ -5930,6 +6071,102 @@
         requestAnimationFrame(meters);
       })();
     }
+
+    // ===================== THE MATRIX: its own face (LFO banks, envelopes, macros, VU monitors, CV patch bay) =====================
+    let mtxSel = 0;
+    const MTX_COL = (src) => src < 4 ? '#ff4fb3' : src < 6 ? '#22e6f0' : src < 10 ? '#a78bfa' : '#fbbf24';
+    function faceSpace(on) {
+      document.documentElement.classList.toggle('face-space', !!on);
+      const b = document.getElementById('faceSpaceBtn'); if (b) b.textContent = on ? '◀ OWN CONTROLS' : 'SPACE ▸';
+      if (typeof plateOn !== 'undefined' && plateOn && typeof refreshPlate === 'function') refreshPlate();
+      flashHint(on ? 'SPACE: the spatial controls every plugin shares' : 'This plugin\'s own controls');
+    }
+    function mtxSpace(on) { faceSpace(on); }
+    function mtxTargets() {
+      const tracks = [{ slot: -2, label: 'This track', name: '' }].concat(((window._rackState || {}).instances || []).filter(o => !o.self).map(o => ({ slot: o.slot, label: (o.name || o.module), name: o.name || '' })));
+      const ctl = (paramInfo.length ? paramInfo : Object.keys(knobRegistry).map(id => ({ id, name: paramLabel(id) }))).filter(p => !/^mtx_/.test(p.id));
+      return { tracks, ctl };
+    }
+    function mtxAddPatch() {
+      if (!mmIsMatrix) return;
+      if (mmRoutes.length >= 32) { flashHint('The Matrix holds 32 routes'); return; }
+      mmRoutes.push({ src: mtxSel, slot: -2, track: '', id: 'stage_width', depth: 0.5, phase: 0 }); saveModMatrix(); mtxRenderRoutes(); if (typeof renderModMatrix === 'function') renderModMatrix();
+      flashHint('Patched ' + MOD_SOURCES[mtxSel] + ' - now pick the track and control');
+    }
+    let mtxRouteSig = '';
+    function mtxRenderRoutes() {
+      const el = document.getElementById('mtxRoutes'); if (!el) return;
+      const { tracks, ctl } = mtxTargets();
+      const sig = JSON.stringify(mmRoutes) + tracks.length + ':' + ctl.length; if (sig === mtxRouteSig) return; mtxRouteSig = sig;
+      el.innerHTML = mmRoutes.map((r, i) => `<div class="mtx-route" data-r="${i}" style="color:${MTX_COL(r.src)}"><span class="mtx-plug"></span><div class="mtx-rt">
+          <div class="mtx-rl"><select onchange="mmRoutes[${i}].src=+this.value;saveModMatrix();mtxRenderRoutes()" data-tip="Source">${MOD_SOURCES.map((x, k) => `<option value="${k}" ${k === r.src ? 'selected' : ''}>${x}</option>`).join('')}</select>
+          <select onchange="const t=JSON.parse(this.value);mmRoutes[${i}].slot=t.slot;mmRoutes[${i}].track=t.name;saveModMatrix()" data-tip="Track">${tracks.map(t => `<option value='${JSON.stringify({ slot: t.slot, name: t.name }).replace(/'/g, '&#39;')}' ${t.slot === r.slot ? 'selected' : ''}>${escapeHtml(t.label)}</option>`).join('')}</select></div>
+          <div class="mtx-rl"><select onchange="mmRoutes[${i}].id=this.value;saveModMatrix()" data-tip="Control it moves">${ctl.map(p => `<option value="${p.id}" ${p.id === r.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}</select>
+          <input type="range" min="-1" max="1" step="0.01" value="${r.depth}" oninput="mmRoutes[${i}].depth=+this.value;this.nextElementSibling.textContent=(this.value>0?'+':'')+Math.round(this.value*100)+'%';saveModMatrix()" ondblclick="this.value=0.5;this.oninput()" data-tip="Depth: −100% to +100% (double-click = 50%)"><b>${(r.depth > 0 ? '+' : '') + Math.round(r.depth * 100)}%</b></div></div>
+          <button onclick="mmRoutes.splice(${i},1);saveModMatrix();mtxRenderRoutes()" data-tip="Unpatch">✕</button></div>`).join('') || '<div class="mtx-hint" style="padding:6px">No cables yet.</div>';
+      const c = document.getElementById('mtxCount'); if (c) c.textContent = mmRoutes.length + (mmRoutes.length === 1 ? ' ROUTE' : ' ROUTES');
+    }
+    if (document.getElementById('mtxFace')) {
+      const face = document.getElementById('mtxFace');
+      face.querySelectorAll('.mtx-jack').forEach(j => j.onclick = (e) => { e.stopPropagation(); mtxSel = +j.dataset.src; face.querySelectorAll('.mtx-jack').forEach(x => x.classList.toggle('sel', x === j)); flashHint('Source: ' + MOD_SOURCES[mtxSel] + ' - + PATCH sends it anywhere'); });
+      face.querySelector('.mtx-jack')?.classList.add('sel');
+      face.querySelectorAll('[data-mtx-shape]').forEach(b => b.onclick = () => { const id = 'mtx_lfo' + b.dataset.mtxShape + '_shape'; bind(id, +b.dataset.v, '', 1); });
+      const hist = Array.from({ length: 5 }, () => new Array(160).fill(0));
+      const needle = [0, 0, 0];
+      function drawVu(cv, v, label) {
+        const c = cv.getContext('2d'), W = cv.width, H = cv.height, cx = W / 2, cy = H + 18, R = H + 6;
+        const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#fff6e0'); g.addColorStop(1, '#e8d9b5'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+        c.strokeStyle = '#3b2a35'; c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, R - 22, Math.PI * 1.22, Math.PI * 1.78); c.stroke();
+        for (let k = 0; k <= 10; k++) { const a = Math.PI * (1.22 + 0.56 * k / 10), r1 = R - 22, r2 = R - (k % 5 ? 28 : 32); c.strokeStyle = k >= 8 ? '#e0218a' : '#3b2a35'; c.lineWidth = k % 5 ? 1 : 1.6;
+          c.beginPath(); c.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); c.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); c.stroke(); }
+        c.fillStyle = '#3b2a35'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.fillText(label, cx, H - 8);
+        const a = Math.PI * (1.22 + 0.56 * Math.max(0, Math.min(1.05, v))); c.strokeStyle = '#111'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * (R - 18), cy + Math.sin(a) * (R - 18)); c.stroke();
+        c.fillStyle = '#e0218a'; c.beginPath(); c.arc(cx, H + 2, 6, Math.PI, 0); c.fill();
+      }
+      function scope(cv, h, col) {
+        const c = cv.getContext('2d'), W = cv.width, H = cv.height; c.fillStyle = '#06070a'; c.fillRect(0, 0, W, H);
+        c.strokeStyle = 'rgba(34,230,240,0.12)'; c.lineWidth = 1; for (let k = 1; k < 4; k++) { c.beginPath(); c.moveTo(0, H * k / 4); c.lineTo(W, H * k / 4); c.stroke(); }
+        c.shadowColor = col; c.shadowBlur = 6; c.strokeStyle = col; c.lineWidth = 2; c.beginPath();
+        h.forEach((v, i) => { const x = i / (h.length - 1) * W, y = H / 2 - v * (H / 2 - 4); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); c.shadowBlur = 0;
+      }
+      const cables = document.getElementById('mtxCables');
+      function drawCables(v) {
+        const fr = face.getBoundingClientRect(); let html = '';
+        document.querySelectorAll('#mtxRoutes .mtx-route').forEach(row => {
+          const r = mmRoutes[+row.dataset.r]; if (!r) return;
+          const jack = face.querySelector(`.mtx-jack[data-src="${r.src}"]`), plug = row.querySelector('.mtx-plug'); if (!jack || !plug) return;
+          const a = jack.getBoundingClientRect(), b = plug.getBoundingClientRect(); if (!b.height) return;
+          const x1 = a.left + a.width / 2 - fr.left, y1 = a.top + a.height / 2 - fr.top, x2 = b.left + b.width / 2 - fr.left, y2 = b.top + b.height / 2 - fr.top;
+          const sag = 40 + Math.abs(x2 - x1) * 0.18, col = MTX_COL(r.src), lv = Math.min(1, Math.abs(v[r.src] || 0) * Math.abs(r.depth));
+          const d = `M${x1.toFixed(1)},${y1.toFixed(1)} C${(x1 + 30).toFixed(1)},${(y1 + sag).toFixed(1)} ${(x2 - 60).toFixed(1)},${(y2 + sag * 0.6).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`;
+          html += `<path d="${d}" stroke="rgba(0,0,0,0.55)" stroke-width="6"/><path d="${d}" stroke="${col}" stroke-width="3" opacity="${(0.45 + 0.55 * lv).toFixed(2)}" style="filter:drop-shadow(0 0 ${(2 + 8 * lv).toFixed(1)}px ${col})"/>`;
+        });
+        if (cables.innerHTML !== html) cables.innerHTML = html;
+      }
+      const frame = () => {
+        if (!document.documentElement.classList.contains('face-space')) {
+          const v = (window._tele || {}).mod || [];
+          face.querySelectorAll('.mtx-lfo').forEach((card, i) => { hist[i].push(v[i] || 0); hist[i].shift(); scope(card.querySelector('.mtx-scope'), hist[i], '#ff4fb3');
+            const sh = Math.round(state['mtx_lfo' + (i + 1) + '_shape'] || 0); card.querySelectorAll('[data-mtx-shape]').forEach(b => b.classList.toggle('on', +b.dataset.v === sh));
+            const sy = card.querySelector('select'); if (sy && document.activeElement !== sy) sy.value = String(Math.round(state['mtx_lfo' + (i + 1) + '_sync'] || 0)); });
+          hist[4].push((v[4] || 0) * 2 - 1); hist[4].shift(); const es = document.getElementById('mtxEnvScope'); if (es) scope(es, hist[4], '#22e6f0');
+          const tgt = [Math.max(...[0, 1, 2, 3].map(k => Math.abs(v[k] || 0))), Math.abs(v[4] || 0), Math.max(...[6, 7, 8, 9, 10].map(k => Math.abs(v[k] || 0)))];
+          for (let k = 0; k < 3; k++) { needle[k] += (tgt[k] - needle[k]) * 0.18; const cv = document.getElementById('mtxVu' + k); if (cv) drawVu(cv, needle[k], ['LFO BUS', 'ENV 1', 'CV OUT'][k]); }
+          mtxRenderRoutes(); drawCables(v);
+        }
+        requestAnimationFrame(frame);
+      };
+      setTimeout(frame, 0);          // after the whole page script has run
+      window.addEventListener('keydown', (e) => {
+        if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p' && !/INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '') && !document.querySelector('.modal.open') && !document.documentElement.classList.contains('face-space')) { e.preventDefault(); mtxAddPatch(); }
+      }, true);
+    }
+    window.addEventListener('keydown', (e) => {
+      if (!(e.shiftKey && e.key === 'Tab' && !e.ctrlKey && !e.altKey)) return;
+      const R = document.documentElement; if (!R.classList.contains('has-own') && !R.classList.contains('face-matrix')) return;
+      const t = (document.activeElement || {}).tagName || ''; if (/INPUT|SELECT|TEXTAREA/.test(t) || document.querySelector('.modal.open')) return;
+      e.preventDefault(); faceSpace(!R.classList.contains('face-space'));
+    }, true);
     // ===================== AUTO-CONNECT WIZARD (The Orbit): sources -> spatial zones =====================
     const AC_ZONES = { 'Front centre': { az: 0, el: 0, dist: 1.6, width: 0.8 }, 'Front left': { az: -30, el: 0, dist: 2.2, width: 1 }, 'Front right': { az: 30, el: 0, dist: 2.2, width: 1 },
       'Side left': { az: -90, el: 5, dist: 2.5, width: 1.1 }, 'Side right': { az: 90, el: 5, dist: 2.5, width: 1.1 }, 'Rear left': { az: -145, el: 10, dist: 3, width: 1.3 },
@@ -6810,11 +7047,17 @@
       return Math.max(0, Math.min(1, 0.45 * Math.exp(-d * 4) + 0.35 * chroma + 0.2 * Math.exp(-tr * 8)));
     }
     const crNowItem = () => crItems.find(e => e.p === crSt.path);
+    // folder chips are filters: none on = every folder; any on = only those folders
+    let crFolderOn = new Set();
+    const crNorm = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+    function crInFolder(path, f) { const a = crNorm(path), b = crNorm(f); return a === b || a.startsWith(b + '/'); }
+    function crSaveFolders() { emit('setUiProp', { key: 'crateFolderFilter', value: [...crFolderOn].join('\n') }); }
     function crVisible() {
       const q = (document.getElementById('crSearch')?.value || '').toLowerCase().trim();
       const onlyStar = document.getElementById('crOnlyStar')?.checked, onlyKey = document.getElementById('crOnlyKey')?.checked;
       const lo = +document.getElementById('crBpmLo')?.value || 0, hi = +document.getElementById('crBpmHi')?.value || 0, vk = crVocalKey();
       let v = crItems.filter(e => !e.bad);
+      if (crFolderOn.size) v = v.filter(e => [...crFolderOn].some(f => crInFolder(e.p, f)));
       if (q) v = v.filter(e => (e.n + ' ' + (e.pr || '') + ' ' + crKeyName(e.k) + ' ' + crCamelot(e.k)).toLowerCase().includes(q));
       if (onlyStar) v = v.filter(e => e.st > 0);
       if (onlyKey && vk >= 0) v = v.filter(e => { const d = crKeyDist(e.k, vk); return d >= 0 && d <= 1; });
@@ -6832,12 +7075,18 @@
       document.querySelectorAll('#crateModal [data-km]').forEach(b => b.classList.toggle('on', +b.dataset.km === Math.round(state.crate_key_mode || 0)));
       document.querySelectorAll('#crateModal [data-ap]').forEach(b => b.classList.toggle('on', +b.dataset.ap === crAp));
       document.getElementById('crApRand')?.classList.toggle('on', !!crApRandom);
+      { const rn = document.getElementById('crRandNext'); if (rn) { rn.classList.toggle('active', !!crApRandom); rn.textContent = crApRandom ? '🎲 RANDOM: ON' : '🎲 RANDOM: OFF'; } }
       document.getElementById('crDecks').style.display = crLayout === 'list' || crLayout === 'dj' ? 'none' : '';
       document.getElementById('crDj').style.display = crLayout === 'dj' ? 'grid' : 'none';
       { const kh = document.getElementById('crKeysHint'); if (kh) { kh.dataset.def = kh.dataset.def || kh.textContent; kh.textContent = crLayout === 'dj' ? 'DJ: Q/W cue/play A · O/P cue/play B · hold Z/X or N/M nudge · ←/→ crossfader · 1-4 hot cues (Shift sets) · L load into the active deck · Tab layout · Esc close' : kh.dataset.def; } }
       if (crLayout === 'dj') djRender();
-      document.getElementById('crFolders').innerHTML = crFoldersList.map(f => `<span class="cr-chip" data-tip="${escapeHtml(f)}"><b>${escapeHtml(f.split(/[\\/]/).filter(Boolean).pop() || f)}</b><i data-rmf="${escapeHtml(f)}" title="Remove this folder from The Crate (the files stay where they are)">✕</i></span>`).join('');
-      document.querySelectorAll('#crFolders [data-rmf]').forEach(x => x.onclick = () => emit('crate', { cmd: 'removeFolder', path: x.dataset.rmf }));
+      document.getElementById('crFolders').innerHTML = crFoldersList.map(f => { const on = crFolderOn.has(f), n = crItems.filter(e => crInFolder(e.p, f)).length;
+        return `<span class="cr-chip cr-fchip${on ? ' on' : ''}" data-fold="${escapeHtml(f)}" data-tip="${escapeHtml(f)} · click: show only this folder (click more to add them, click again to turn off)"><b>${escapeHtml(f.split(/[\\/]/).filter(Boolean).pop() || f)}</b> <small>${n}</small><i data-rmf="${escapeHtml(f)}" title="Remove this folder from The Crate (the files stay where they are)">✕</i></span>`; }).join('')
+        + (crFolderOn.size ? `<span class="cr-chip cr-fchip" data-fall="1" data-tip="Show every folder again">ALL</span>` : '');
+      document.querySelectorAll('#crFolders [data-rmf]').forEach(x => x.onclick = (ev) => { ev.stopPropagation(); if (confirm('Take this folder out of The Crate? (The files stay where they are.)')) { crFolderOn.delete(x.dataset.rmf); crSaveFolders(); emit('crate', { cmd: 'removeFolder', path: x.dataset.rmf }); } });
+      document.querySelectorAll('#crFolders [data-fold]').forEach(x => x.onclick = () => { const f = x.dataset.fold; if (crFolderOn.has(f)) crFolderOn.delete(f); else crFolderOn.add(f); crSaveFolders(); crSel = 0; crRender();
+        flashHint(crFolderOn.size ? 'Showing ' + [...crFolderOn].map(z => z.split(/[\\/]/).filter(Boolean).pop()).join(' + ') : 'Showing every folder'); });
+      document.querySelectorAll('#crFolders [data-fall]').forEach(x => x.onclick = () => { crFolderOn.clear(); crSaveFolders(); crRender(); flashHint('Showing every folder'); });
       const v = crVisible(); crSel = Math.max(0, Math.min(crSel, v.length - 1));
       document.getElementById('crHistBtn')?.classList.toggle('active', crShowHist);
       const gxOn = crLayout === 'galaxy' && !crShowHist;
@@ -7105,7 +7354,7 @@
     function crTogglePreview() { emit('crate', { cmd: 'preview', on: !crSt.preview }); }
     function crAutopilot(n) { crAp = n; crApNextBar = null; emit('setUiProp', { key: 'crateAutopilot', value: String(n) }); flashHint(n ? `Autopilot: a new beat every ${n} bars${crApRandom ? ', random order' : ''} (K keeps, X skips)` : 'Autopilot off'); crRender(); }
     let crApRandom = false, crNextSeenPath = '';
-    function crApRandomToggle() { crApRandom = !crApRandom; emit('setUiProp', { key: 'crateApRandom', value: crApRandom ? '1' : '0' }); flashHint(crApRandom ? '🎲 Next up: a random beat each time' : 'Next up: the best fit'); crNextIdx = 0; crRender(); }
+    function crApRandomToggle() { crApRandom = !crApRandom; emit('setUiProp', { key: 'crateApRandom', value: crApRandom ? '1' : '0' }); flashHint(crApRandom ? '🎲 Random order ON: Next Up is a random beat (nothing plays until you DROP or skip)' : 'Random order OFF: Next Up is the best fit'); crNextIdx = 0; crRender(); }
     // Next up: step through the candidates (◀ ▶ or , .) - random order shuffles them once
     let crNextIdx = 0, crRandOrder = [];
     function crCandidates(v = crVisible()) {
@@ -7696,7 +7945,7 @@
       const el = document.getElementById('v-' + id); if (!el) return;
       if (id === 'land_dist' || id === 'land_src_h' || id === 'land_lis_h') { el.textContent = (+v).toFixed(v < 10 ? 1 : 0) + ' m'; return; }
       if (/^mtx_lfo\d_rate$/.test(id)) { el.textContent = (+v).toFixed(v < 1 ? 2 : 1); return; }
-      if (/^mtx_macro/.test(id)) { el.textContent = (+v).toFixed(2); return; }
+      if (/^mtx_macro/.test(id)) { el.textContent = Math.round(v * 100) + '%'; return; }
       if (id === 'mtx_env_atk' || id === 'mtx_env_rel') { el.textContent = Math.round(v) + ' ms'; return; }
       if (id === 'orbit_regen_clock') { el.textContent = (v / 1000).toFixed(1) + ' kHz'; return; }
       if (id === 'orbit_tube_bias' || id === 'regen_throttle') { el.textContent = (+v).toFixed(2); return; }

@@ -228,3 +228,13 @@ switch between all the looks at any time:
 - [ ] ARA (read the vocal clip straight from the session) - check LUNA's ARA support first
 - [ ] Stems (Crate stage 7)
 - [ ] Not yet verified in LUNA: everything above
+
+## Own faces (29 Nov 2026, from the 13-module PDF)
+- [x] Every plugin's own controls on its face and in its faceplate sockets (was: the same 9 Stage knobs on all 14)
+- [x] SPACE flip (Shift+Tab) keeps the shared spatial controls one click away (nothing removed)
+- [x] The Matrix: own code-built face (LFO bays with live scopes, VUs, macros, envelopes, CV patch bay with live cables)
+- [x] Gemini pack for The Matrix photoreal hardware (docs/GEMINI_MATRIX.md, Panther Pink + graphite per the PDF)
+- [ ] Matrix photoreal hardware wired live (needs the Gemini zip)
+- [ ] Gemini packs + photoreal faces for the other modules, each per its PDF page
+- [ ] The Loft and Innerspace: real DSP of their own (today they run the shared engine with a different character)
+- [x] Crate: folder chips are on/off filters; 🎲 RANDOM is a toggle (never jumps to a new beat by itself)

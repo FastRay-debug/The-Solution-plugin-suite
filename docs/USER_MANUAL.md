@@ -295,6 +295,15 @@ Every module starts neutral, and its extra engines are off until you turn them u
 | **The Scope** | Analysis and session glue: diagnostics, meters, suite-wide Glue |
 | **The Crate** | Beat swapper: browse a folder of beats and hear any of them under your vocals, in time and in key (see below) |
 
+**Every plugin has its own face.** Its own controls sit up front (and in the sockets of its photo faceplate). The spatial
+controls every plugin shares (azimuth, elevation, Haas, M/S, depth, width…) are one flip away: **SPACE ▸** (bottom right) or
+**Shift+Tab**, and back again. The Stage's own controls are the spatial ones, so it has no flip.
+
+**The Matrix's face** (1970 'Cuda, Panther Pink and graphite): 4 LFO bays (live scope of the real LFO, 7 wave-shape switches,
+sync, rate), three VU monitors (LFO bus, ENV 1, CV out), 4 big macro knobs, the envelopes (live scope, attack, release) and the
+**CV patch bay**: click a source's jack, **+ PATCH** (P), pick the track and control and set the depth (−100% to +100%). Each
+route is a cable that glows with its signal. ROUTE TABLE shows every route as a list.
+
 ---
 
 ### The Crate: swap the beat under your vocals
@@ -360,7 +369,9 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
   auto-align; turn either off any time.
 - **◀ ▶ next to the beat name** plays the previous / next track in the list (from the next bar; click fast to skip several).
   **◀ ▶ in NEXT UP** (or **, .**) steps through the candidates before you DROP.
-- **Autopilot:** a new beat every **4, 8 or 16 bars**; 🎲 picks at random instead of best fit first.
+- **Autopilot:** a new beat every **4, 8 or 16 bars**.
+- **🎲 RANDOM: ON / OFF** (in Next Up, and next to the autopilot): a toggle. On, Next Up and the autopilot pick beats at random
+  instead of best fit first. Switching it never changes the beat that's playing; nothing happens until you DROP, skip or step.
 - **Mix:** the **BEAT and VOCAL faders** on the Crate screen (double-click = 0 dB, with a beat meter), and in the side panel: duck the beat while you sing, low cut on the beat, **Match loudness** (on: every beat at the
   same loudness, so a louder beat never wins just for being louder).
 - **Vocals from other tracks:** set *Sidechain Send* on those tracks' Solution plugins, then *Vocals: + Sidechain A–D* here.
@@ -382,6 +393,9 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
   next beat; tap stars to rate it.
 - **Tuning check:** beats tuned away from A = 440 Hz are corrected to your vocals' tuning automatically when the key match is on.
 - **Preview:** DAW stopped? ▶ PREVIEW plays from The Crate's own clock.
+- **Folder filters:** the folder chips next to the search box are on/off switches. Click one to show only that folder's beats,
+  click more to add them, click again to turn one off; **ALL** shows everything again. ✕ on a chip takes the folder out of The
+  Crate (after asking; the files stay where they are). Your filter is saved with the session.
 - **Big folders:** **✕ CANCEL** next to "analysing…" stops a long scan; the beats done so far stay, ⟳ carries on later.
 - **Space** plays / stops your DAW even while the plugin window has the keyboard (Windows; on Mac click the DAW first).
 - **◀ BACK** (top left of every screen that opens over the plugin, or Esc) takes you back. In DJ view it says **BACK TO MY
