@@ -4492,6 +4492,8 @@
         if (m.ui && m.ui.face) isoFace = m.ui.face !== 'skin';
         if (m.ui && m.ui.env) setEnv(m.ui.env, true);
         if (m.ui && m.ui.isoView && m.ui.isoView !== isoView) setIsoView(m.ui.isoView, true);
+        if (m.ui && m.ui.faceSpace !== undefined && (m.ui.faceSpace === '1') !== document.documentElement.classList.contains('face-space') && typeof faceSpace === 'function'
+            && (document.documentElement.classList.contains('has-own') || document.documentElement.classList.contains('face-matrix'))) faceSpace(m.ui.faceSpace === '1', true);
         if (m.ui && m.ui.engrave !== undefined) setEngrave(m.ui.engrave, true);
         if (m.ui && m.ui.vizFx) { try { const f = JSON.parse(m.ui.vizFx); Object.keys(vizFx).forEach(k => { if (typeof f[k] === 'boolean') setViz(k, f[k], true); }); } catch (e) {} }
         if (hasHardware()) { document.getElementById('hwOpt').hidden = false; if (isoFace) { const sel = document.getElementById('skinSelect'); if (sel) sel.value = '__hw'; } }
@@ -6090,11 +6092,12 @@
     // ===================== THE MATRIX: its own face (LFO banks, envelopes, macros, VU monitors, CV patch bay) =====================
     let mtxSel = 0;
     const MTX_COL = (src) => src < 4 ? '#ff4fb3' : src < 6 ? '#22e6f0' : src < 10 ? '#a78bfa' : '#fbbf24';
-    function faceSpace(on) {
+    function faceSpace(on, silent) {
       document.documentElement.classList.toggle('face-space', !!on);
+      if (!silent) emit('setUiProp', { key: 'faceSpace', value: on ? '1' : '0' });
       const b = document.getElementById('faceSpaceBtn'); if (b) b.textContent = on ? '◀ OWN CONTROLS' : 'SPACE ▸';
       if (typeof plateOn !== 'undefined' && plateOn && typeof refreshPlate === 'function') refreshPlate();
-      flashHint(on ? 'SPACE: the spatial controls every plugin shares' : 'This plugin\'s own controls');
+      if (!silent) flashHint(on ? 'SPACE: the spatial controls every plugin shares' : 'This plugin\'s own controls');
     }
     function mtxSpace(on) { faceSpace(on); }
     function mtxTargets() {

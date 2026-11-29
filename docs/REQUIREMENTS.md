@@ -237,5 +237,6 @@ switch between all the looks at any time:
 - [ ] Matrix photoreal hardware wired live (needs the Gemini zip)
 - [ ] Gemini packs + photoreal faces for the other modules, each per its PDF page
 - [ ] The Loft and Innerspace: real DSP of their own (today they run the shared engine with a different character)
+- [x] Look remembered: per session, and your last look is the starting look of new copies of each plugin (view, face, skin, size, SPACE, Crate layout)
 - [x] Faceplate flip switches visibly flip in every plugin (the photo's own lever, mirrored), and follow the setting
 - [x] Crate: folder chips are on/off filters; 🎲 RANDOM is a toggle (never jumps to a new beat by itself)

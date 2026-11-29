@@ -299,6 +299,10 @@ Every module starts neutral, and its extra engines are off until you turn them u
 controls every plugin shares (azimuth, elevation, Haas, M/S, depth, width…) are one flip away: **SPACE ▸** (bottom right) or
 **Shift+Tab**, and back again. The Stage's own controls are the spatial ones, so it has no flip.
 
+**Your look is remembered.** Each plugin keeps its look in your session (view, faceplate or hardware face, skin, window size,
+SPACE flip, Crate layout and the rest). And the last look you chose becomes the starting look of every **new** copy of that
+plugin, in any session (saved in *Billet Audio/The Solution/Settings/look_defaults.json*).
+
 **Faceplate switches move.** Flip switches on the photo faceplates really flip: the lever snaps up when it's on and down when it's
 off, and follows the setting when it changes from a shortcut, MIDI or the DAW. Lamp switches light up, buttons press in.
 

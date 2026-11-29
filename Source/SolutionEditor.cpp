@@ -4,6 +4,37 @@
 #include "Vendor.h"
 #include "HostTransport.h"
 
+// ---------- Your look, remembered: what you chose last time becomes the starting look of every new copy of this plugin ----------
+// (A session keeps its own look; this is only for plugins that have never been set up in that session.)
+namespace
+{
+    const juce::StringArray& lookKeys()
+    {
+        static const juce::StringArray k { "isoView", "face", "skin", "faceSpace", "crateLayout", "uiScaleUser", "env", "globeStyle",
+                                           "console3d", "plateFx", "engrave", "vizFx", "gfx", "lookMode", "theme", "accent", "bezel", "knob", "paint" };
+        return k;
+    }
+    juce::File lookDefaultsFile() { return SolutionVendor::userFolder ("Settings").getChildFile ("look_defaults.json"); }
+    juce::var lookDefaultsFor (const juce::String& module)
+    {
+        return juce::JSON::parse (lookDefaultsFile().loadFileAsString()).getProperty (module, {});
+    }
+    void rememberLook (const juce::String& module, const juce::String& key, const juce::String& value)
+    {
+        if (! lookKeys().contains (key)) return;
+        const auto f = lookDefaultsFile();
+        auto all = juce::JSON::parse (f.loadFileAsString());
+        if (! all.isObject()) all = juce::var (new juce::DynamicObject());
+        auto mine = all.getProperty (module, {});
+        if (! mine.isObject()) { mine = juce::var (new juce::DynamicObject()); all.getDynamicObject()->setProperty (module, mine); }
+        if (mine.getProperty (key, {}).toString() == value) return;
+        mine.getDynamicObject()->setProperty (key, value);
+        f.getParentDirectory().createDirectory();
+        f.replaceWithText (juce::JSON::toString (all));
+    }
+}
+
+
 #ifndef SOLUTION_BUNDLE_SKINS
 #define SOLUTION_BUNDLE_SKINS 1
 #endif
@@ -241,7 +272,11 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
            .withEventListener ("setUiProp", [this] (const juce::var& data)
            {
                if (auto* obj = data.getDynamicObject())
-                   audioProcessor.setUiProperty (obj->getProperty ("key").toString(), obj->getProperty ("value").toString());
+               {
+                   const auto key = obj->getProperty ("key").toString(), value = obj->getProperty ("value").toString();
+                   audioProcessor.setUiProperty (key, value);
+                   rememberLook (SOLUTION_MODULE_NAME, key, value);     // next new copy of this plugin starts the way you left it
+               }
            })
            .withEventListener ("setMic", [this] (const juce::var& data)
            {
@@ -639,7 +674,8 @@ SolutionAudioProcessorEditor::SolutionAudioProcessorEditor (SolutionAudioProcess
         const auto area = d != nullptr ? d->userArea : juce::Rectangle<int> (0, 0, 1920, 1080);
         const float maxS = juce::jmax (0.5f, juce::jmin (area.getWidth() * 0.97f / 1080.0f, area.getHeight() * 0.92f / 640.0f));
         const float autoS = juce::jlimit (0.5f, maxS, juce::jmin (area.getWidth() * 0.88f / 1080.0f, area.getHeight() * 0.85f / 640.0f));
-        const float chosen = audioProcessor.getUiProperty ("uiScaleUser").getFloatValue();
+        float chosen = audioProcessor.getUiProperty ("uiScaleUser").getFloatValue();
+        if (chosen <= 0.0f) chosen = lookDefaultsFor (SOLUTION_MODULE_NAME).getProperty ("uiScaleUser", {}).toString().getFloatValue();   // a new copy: your last size
         const float s = (chosen >= 0.5f && chosen <= 4.0f) ? juce::jmin (chosen, maxS) : autoS;
         sizingByCode = true;
         setSize (juce::roundToInt (1080 * s), juce::roundToInt (640 * s));
@@ -653,7 +689,7 @@ void SolutionAudioProcessorEditor::resized()
     webView.setBounds (getLocalBounds());
     const float s = (float) getWidth() / 1080.0f;
     audioProcessor.setUiProperty ("uiScale", juce::String (s, 3));
-    if (! sizingByCode && isShowing()) audioProcessor.setUiProperty ("uiScaleUser", juce::String (s, 3));   // you sized it: remember that
+    if (! sizingByCode && isShowing()) { audioProcessor.setUiProperty ("uiScaleUser", juce::String (s, 3)); rememberLook (SOLUTION_MODULE_NAME, "uiScaleUser", juce::String (s, 3)); }   // you sized it: remember that
     emitToViews ("uiSize", juce::var ((int) std::round (s * 100.0f)));
 }
 
@@ -691,6 +727,12 @@ void SolutionAudioProcessorEditor::sendParamState()
     {
         const auto name = st.getPropertyName (i).toString();
         if (name.startsWith ("ui_")) ui->setProperty (name.substring (3), st.getProperty (name));
+    }
+    {   // a look this session never set: start from how you left this plugin last time
+        const auto d = lookDefaultsFor (SOLUTION_MODULE_NAME);
+        if (auto* o = d.getDynamicObject())
+            for (auto& p : o->getProperties())
+                if (ui->getProperty (p.name).toString().isEmpty()) ui->setProperty (p.name, p.value);
     }
 
     juce::DynamicObject::Ptr payload = new juce::DynamicObject();
