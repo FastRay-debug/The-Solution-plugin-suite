@@ -193,3 +193,18 @@ switch between all the looks at any time:
 - **Simple mode** stays drag, wire, decorate.
 - Doors into The Garage: the 3D world, the Billet Audio hub, and "Open in The Garage" in every plugin.
 - **Status:** idea agreed and named "The Garage"; build after the 3D-models standard (it uses those parts).
+
+## VR (must-have, Fast Ray)
+- **3D world in VR:**
+  - walk / fly through the mix, grab tracks with your hands
+  - each plugin's hardware life-size, to turn and explode
+  - a door into The Garage
+  - head pose drives the binaural mix (built)
+- **The Garage in VR:** stand at the workbench, take parts off the shelf with your hands, wire and paint your build. It's a
+  standalone app, so it can use OpenXR at full power.
+- **Steps:**
+  1. Test the existing ENTER VR (WebXR → OpenXR: SteamVR / Meta Link / WMR) on a real headset, inside a plugin and in the
+     standalone apps.
+  2. If DAW plugin windows block it, VR lives in the standalone apps (Solution Utility / The Garage), linked live to the plugins.
+  3. Meta Quest standalone over Wi-Fi: the Quest browser connects to the computer the way the phone remote does.
+- **Needs:** a headset to test with (ask Fast Ray which one).
