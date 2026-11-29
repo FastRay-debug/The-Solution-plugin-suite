@@ -144,3 +144,22 @@ Nothing is removed from this list; items only move from ☐ to ✅. Build order 
 - [ ] Licensing, update checker, crash reporting (built switched off until a store is chosen)
 - [ ] Third-party credits file, EULA and privacy drafts, factory presets per module
 - [ ] Skin photo prompts for the remaining slots; standalone Meta Quest over Wi-Fi
+
+## NEW STANDARD (Fast Ray, after The Crate's photoreal rig): hardware looks for every plugin
+Everything we have stays. On top of it, every plugin (all 14, and every future one) gets the Crate treatment, and the user can
+switch between all the looks at any time:
+1. **Vanilla list** - plain list of every control (exists)
+2. **Basic view** - 2D knobs and sliders, no graphics (exists, Ctrl+Alt+0)
+3. **Faceplate** - photo skin with the real controls in its sockets, FX, globe (exists)
+4. **Photoreal hardware (live)** - Gemini renders made live like The Crate: moving parts, live meters and lamps, clickable / draggable
+   hardware, E explodes into the real photo parts with labels (The Crate and The Bunker have it; 12 to go)
+5. **3D model** - code-built, fully rotatable and explodable (The Crate has one; the look will be refined per module)
+- **Separate installer: "The Solution - 3D Models".** The photoreal layers and 3D models install once into the shared folder
+  (like the Skins installer). Plugins detect them and add looks 4 and 5 to the look switcher; without the pack, looks 1-3 work as
+  today. Keeps the main installer small.
+- **Switching:** one look switcher in every plugin (and a shortcut), remembered per plugin, with an "all plugins" option.
+- **Weak computers:** a quick GPU check on first open suggests the best look; Graphics Auto steps down by itself when frames drop
+  (exists), Low / Basic always available. We recommend a capable GPU for looks 4-5 rather than limiting them.
+- **Per module:** a Gemini prompt pack (same rules as GEMINI_CRATE_TURNTABLES.md: real-photo look, no brands, exact control
+  layout, matching camera, green background, parts for the explode), then wiring + tests like The Crate.
+- Status: direction agreed; not started yet (do it after the current Crate stages / The Drive unless Fast Ray reorders).
