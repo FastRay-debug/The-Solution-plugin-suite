@@ -84,6 +84,15 @@ if(BUNDLE_SKINS)
         UI/modules/bunker_iso_card_ms.webp
         UI/modules/bunker_iso_card_ceiling.webp
         UI/modules/scope_plate.webp
+        UI/modules/crate_scene.webp
+        UI/modules/crate_rig_assembled.webp
+        UI/modules/crate_mixer.webp
+        UI/modules/crate_plinth_a.webp
+        UI/modules/crate_plinth_b.webp
+        UI/modules/crate_platter.webp
+        UI/modules/crate_slipmat.webp
+        UI/modules/crate_record.webp
+        UI/modules/crate_tonearm.webp
         UI/skins/lincoln69.jpg
         UI/skins/camaro71.jpg
         UI/skins/mach1.jpg
@@ -128,6 +137,15 @@ else()
         UI/modules/bunker_iso_card_ms.webp
         UI/modules/bunker_iso_card_ceiling.webp
         UI/modules/scope_plate.webp
+        UI/modules/crate_scene.webp
+        UI/modules/crate_rig_assembled.webp
+        UI/modules/crate_mixer.webp
+        UI/modules/crate_plinth_a.webp
+        UI/modules/crate_plinth_b.webp
+        UI/modules/crate_platter.webp
+        UI/modules/crate_slipmat.webp
+        UI/modules/crate_record.webp
+        UI/modules/crate_tonearm.webp
     )
 endif()
 

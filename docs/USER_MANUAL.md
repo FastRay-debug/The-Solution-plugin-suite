@@ -311,13 +311,14 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 - **Tempo:** Auto plays each beat at half, normal or double time, whichever is nearest your session; or force ½× / 1× / 2×.
 - **FIT score** on every beat: how well it suits your vocals (key, how far it stretches, room left for the voice, groove). Sort by it.
 - **Deck view:** Now Playing (spinning record, waveform, hot cues) and Next Up with **DROP ⇥**. **List view** for a plain list.
-- **The old-school rig (3D):** The Crate's main face is a first-generation 80s setup - two graffitied direct-drive turntables and a
-  battle mixer on a brick wall tagged BILLET AUDIO, FAST RAY and "the engineer". It's a real 3D model: drag to turn it, scroll to
-  zoom, double-click the background for the front view, **E** (or ⊕ EXPLODE) blows it apart into vinyl, slipmat, platter, tonearm,
-  plinth and mixer with labels. The record playing has the beat's name on its label and spins at the beat's speed; the tonearm
-  moves across it as the song plays; the start button and strobe lamp light up; the mixer's LEDs dance with the level.
-  The same rig is the Now Playing record (mini turntable) and sits on top of DJ mode, where it's live: drag a record to scratch,
-  click a green START button to play that deck, drag the pink crossfader. In low graphics the flat versions come back.
+- **The old-school rig:** The Crate's main face is a photoreal 1984 basement setup - two graffitied turntables and a battle mixer
+  in front of a brick wall tagged BILLET AUDIO, FAST RAY and "the engineer". It's live: the record labels print the beat playing
+  (left) and the next one (right) and spin with the music, the mixer's VU needle moves, the bare bulb breathes with the kick, the
+  left / right upfaders set the beat / vocal level (drag them), the left record opens The Crate, the right record drops the next
+  beat, and **E** (or ⊕ EXPLODE) takes the rig apart into its real parts - vinyl, slipmat, platter, tonearm, plinths, mixer - with
+  labels. The same photo rig sits on top of DJ mode (drag a record to scratch, click a label to play / pause that deck, drag the
+  crossfader and upfaders) and is the Now Playing record. **◐ 3D LOOK** switches to the code-built 3D version (rotatable) to
+  compare; your choice is remembered.
 - **DJ view (the DJ button, or Tab):** The Crate also works as DJ software, with your vocal as a channel on the mixer.
   - **Two decks:** waveform (click to jump), jog wheel (drag = scratch, Shift+drag or scroll = nudge), pitch fader ±16%, KEY lock,
     SYNC to the master (MASTER picks which deck leads), CUE, loops (½–16 beats, EXIT), beat jump (4 / 16 beats), 4 hot cues,
