@@ -69,6 +69,40 @@ Name: "modules\matrix"; Description: "The Matrix"; Types: full custom
 Name: "modules\scope"; Description: "The Scope"; Types: full custom
 Name: "modules\crate"; Description: "The Crate (beat swapper)"; Types: full custom
 
+[InstallDelete]
+; Old copies from the "Fast Ray Media" days: same plugin IDs as the new ones, so a DAW can list the old one
+; (under the old company name) and hide the new one. Only our own plugin files are removed; the folder only if it's then empty.
+Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Bunker.vst3"
+Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\The Bunker.clap"
+Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Stage.vst3"
+Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\The Stage.clap"
+Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Land.vst3"
+Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\The Land.clap"
+Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Loft.vst3"
+Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\The Loft.clap"
+Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Orbit.vst3"
+Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\The Orbit.clap"
+Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Bridge.vst3"
+Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\The Bridge.clap"
+Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Void.vst3"
+Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\The Void.clap"
+Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Anchor.vst3"
+Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\The Anchor.clap"
+Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Aether.vst3"
+Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\The Aether.clap"
+Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Mosaic.vst3"
+Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\The Mosaic.clap"
+Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\Innerspace.vst3"
+Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\Innerspace.clap"
+Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Matrix.vst3"
+Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\The Matrix.clap"
+Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Scope.vst3"
+Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\The Scope.clap"
+Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Crate.vst3"
+Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\The Crate.clap"
+Type: dirifempty; Name: "{commoncf64}\VST3\Fast Ray Media"
+Type: dirifempty; Name: "{commoncf64}\CLAP\Fast Ray Media"
+
 [Files]
 Source: "{#Src}\Utility\Solution Utility.exe"; DestDir: "{app}\Utility"; Components: utility; Flags: ignoreversion skipifsourcedoesntexist
 ; The Bunker
