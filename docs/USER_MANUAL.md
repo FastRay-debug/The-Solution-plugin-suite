@@ -299,6 +299,9 @@ Every module starts neutral, and its extra engines are off until you turn them u
 controls every plugin shares (azimuth, elevation, Haas, M/S, depth, width…) are one flip away: **SPACE ▸** (bottom right) or
 **Shift+Tab**, and back again. The Stage's own controls are the spatial ones, so it has no flip.
 
+**Faceplate switches move.** Flip switches on the photo faceplates really flip: the lever snaps up when it's on and down when it's
+off, and follows the setting when it changes from a shortcut, MIDI or the DAW. Lamp switches light up, buttons press in.
+
 **The Matrix's face** (1970 'Cuda, Panther Pink and graphite): 4 LFO bays (live scope of the real LFO, 7 wave-shape switches,
 sync, rate), three VU monitors (LFO bus, ENV 1, CV out), 4 big macro knobs, the envelopes (live scope, attack, release) and the
 **CV patch bay**: click a source's jack, **+ PATCH** (P), pick the track and control and set the depth (−100% to +100%). Each

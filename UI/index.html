@@ -962,6 +962,13 @@
     #plate [data-win] #vp { transition: width 0.28s cubic-bezier(.2,.8,.2,1), height 0.28s cubic-bezier(.2,.8,.2,1); }
     #plate [data-win].zoomed #vp { box-shadow: 0 0 0 3px rgba(200,200,210,0.55), 0 0 0 7px rgba(20,20,24,0.9), 0 0 0 9px rgba(200,200,210,0.35), 0 18px 50px rgba(0,0,0,0.9), inset 0 0 50px rgba(0,0,0,0.9); }
     #plate .ptog:hover { box-shadow: 0 0 0 1px var(--accent); }
+    #plate .ptog { transition: transform .08s; }
+    #plate .ptog:active { transform: translate(-50%, -50%) scale(0.94); }
+    /* flip switch: the photo's own lever, mirrored about its nut in the other position, with a springy snap */
+    #plate .ptog.lever .lv-img { position: absolute; inset: 0; background-repeat: no-repeat; text-decoration: none; pointer-events: none;
+      transform: scaleY(1); transition: transform .16s cubic-bezier(.3, 1.7, .5, 1); }
+    #plate .ptog.lever.on .lv-img, #plate .ptog.lever.native-on:not(.on) .lv-img { transform: scaleY(-1); }
+    #plate .ptog.lever i { z-index: 2; }
     #plate .ptog i { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); width: 6px; height: 6px; border-radius: 50%; background: #3a2a10; box-shadow: inset 0 1px 1px rgba(0,0,0,0.8); }
     #plate .ptog.on i { background: #ffcf5a; box-shadow: 0 0 8px #ffb020, 0 0 2px #fff; }
     #plate .ptog b { position: absolute; left: 50%; bottom: calc(var(--s) * -20px); transform: translateX(-50%); font-family: var(--plate-font); font-weight: 600; font-size: max(7px, calc(var(--s) * 12px));
@@ -2886,10 +2893,15 @@
         if (moved < 5) { globePinned = !globeBig; setGlobeBig(!globeBig); } }, true); const vp = document.getElementById('vp'); park(vp); win.appendChild(vp);
       const strip = document.createElement('div'); strip.className = 'pslot'; strip.dataset.strip = 1; pl.appendChild(strip); const ms = document.getElementById('meterStrip'); park(ms); strip.appendChild(ms);
       map.toggles.forEach(([x, y, label, target], i) => {
-        const t = document.createElement('div'); t.className = 'ptog ' + (map.toggles[i][4] || 'lever'); t.dataset.t = i; t.innerHTML = '<i></i><b>' + label + '</b>';
+        const kind = map.toggles[i][4] || 'lever';
+        const t = document.createElement('div'); t.className = 'ptog ' + kind; t.dataset.t = i;
+        // flip switches: a real chrome lever on a mounting plate covers the photo's lever and snaps up (on) / down (off)
+        // flip switches: the photo's own lever, mirrored about its nut when the switch is in the other position (so it really flips)
+        t.innerHTML = (kind === 'lever' ? '<s class="lv-img"></s>' : '') + '<i></i><b>' + label + '</b>';
         t.title = label === 'PANELS' ? 'Show every panel (Ctrl+Alt+B)' : label; t.onclick = () => { fxClunk(); if (target === 'panels') togglePlateFit(); else { const b = document.querySelector(target); if (b) b.click(); } syncPlateToggles(); };
         pl.appendChild(t);
       });
+      clearInterval(window._ptogSync); window._ptogSync = setInterval(syncPlateToggles, 300);   // keys, MIDI, the DAW: the switches follow
       if (map.tach) { const g = document.createElement('div'); g.className = 'pslot ptach'; g.dataset.tach = 1; pl.appendChild(g); const tr = document.querySelector('.tach.right'); if (tr) { park(tr); g.appendChild(tr); } }
       if (map.xbtn && XMOD[xKey]) { const xb = document.createElement('div'); xb.className = 'xstud'; xb.dataset.xbtn = 1; xb.setAttribute('data-tip', 'Look inside: explode the hardware (E)'); xb.onclick = (e) => { e.stopPropagation(); xExplode(); }; pl.appendChild(xb); }
       if (map.styleLamp) { const t = document.createElement('div'); t.className = 'ptog plamp'; t.dataset.lamp = 1; t.title = 'Globe style: glass sphere / holographic wireframe (Ctrl+Alt+Y)'; t.onclick = () => cycleGlobeStyle(); pl.appendChild(t); }
@@ -2941,7 +2953,10 @@
         const dpr = Math.min(2, window.devicePixelRatio || 1); vuc.width = Math.round((r[2] - r[0]) * k * dpr); vuc.height = Math.round((r[3] - r[1]) * k * dpr); }
       const xs = pl.querySelector('[data-xbtn]'); if (xs && map.xbtn) { xs.style.left = map.xbtn[0] * k + 'px'; xs.style.top = map.xbtn[1] * k + 'px'; xs.style.width = xs.style.height = Math.max(14, 30 * k) + 'px'; }
       const lamp = pl.querySelector('[data-lamp]'); if (lamp) { lamp.style.left = map.styleLamp[0] * k + 'px'; lamp.style.top = map.styleLamp[1] * k + 'px'; lamp.style.width = lamp.style.height = 40 * k + 'px'; }
-      pl.querySelectorAll('.ptog:not([data-lamp])').forEach(t => { const [x, y, , , , w, h] = map.toggles[+t.dataset.t]; t.style.left = x * k + 'px'; t.style.top = y * k + 'px'; t.style.width = (w || 46) * k + 'px'; t.style.height = (h || 80) * k + 'px'; });
+      pl.querySelectorAll('.ptog:not([data-lamp])').forEach(t => { const [x, y, , , , w, h] = map.toggles[+t.dataset.t]; t.style.left = x * k + 'px'; t.style.top = y * k + 'px'; t.style.width = (w || 46) * k + 'px'; t.style.height = (h || 80) * k + 'px';
+        const li = t.querySelector('.lv-img'); if (li) { const ww = w || 46, hh = h || 80; li.style.backgroundImage = "url('" + (map.src || '/skins/' + currentSkin + '.jpg') + "')";
+          li.style.backgroundSize = (map.w * k) + 'px ' + (map.h * k) + 'px'; li.style.backgroundPosition = (-(x - ww / 2) * k) + 'px ' + (-(y - hh / 2) * k) + 'px';
+          t.classList.toggle('native-on', map.leverNative === 'on'); } });
       window.dispatchEvent(new Event('resize')); if (xOn) xLayout(); layoutViz();
       requestAnimationFrame(declutterPlateLabels);
     }
