@@ -8,6 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import './robohand.js';
 import './galaxy.js';
+import './turntable.js';
 
 const api = window.stageApi;
 const glCanvas = document.getElementById('glCanvas');

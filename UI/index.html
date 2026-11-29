@@ -956,6 +956,18 @@
     .dj-wave { width: 100%; height: 30px; border: 1px solid var(--bezel); border-radius: 4px; background: #05070a; cursor: pointer; }
     @media (max-height: 600px) { #crateModal .modal-box { overflow-y: auto; } #crateModal .cr-browser { flex: none; height: 220px; } }
     @media (max-width: 900px), (max-height: 600px) { .dj-jog { width: 64px; height: 64px; } .dj-pitch { height: 60px; } .dj-ctrls { min-width: 0; } #crDj { grid-template-columns: 1fr 160px 1fr; } .dj-pads button { padding: 2px 1px; } .dj-mixer .dj-ch label { font-size: 8px; } }
+    /* ---------- The Crate: 80s graffiti turntable rig (3D) ---------- */
+    #crateFace { position: absolute; inset: 0; z-index: 6; background: #0a0708; display: none; }
+    html.crate-rig #crateFace { display: block; }
+    #crateFace canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #crateFace .cf-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 6px; z-index: 2; }
+    #crateFace .cf-bar button { font-size: 11px; padding: 5px 12px; background: rgba(10,7,8,0.75); backdrop-filter: blur(4px); }
+    #crateFace .cf-bar .cf-open { background: #ff2e88; color: #000; font-weight: 800; letter-spacing: .08em; }
+    #crateFace .cf-now { position: absolute; left: 14px; top: 10px; z-index: 2; font-size: 11px; color: #e5e7eb; text-shadow: 0 1px 3px #000; }
+    #djRigWrap { grid-column: 1 / -1; position: relative; height: 240px; border: 1px solid var(--bezel); border-radius: 8px; overflow: hidden; display: none; }
+    #djRigWrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #crDj.rig-on #djRigWrap { display: block; } #crDj.rig-on .dj-jog { display: none; }
+    @media (max-height: 600px) { #djRigWrap { height: 150px; } }
   </style>
 </head>
 <body>
@@ -2001,6 +2013,7 @@
       <div class="cr-decks" id="crDecks">
         <div class="cr-deck" data-tip="Now playing. Drag across the waveform to scrub where the beat sits against your song.">
           <canvas id="crRecord" width="132" height="132" style="width:132px;height:132px;flex:none;"></canvas>
+          <div id="crMiniWrap" style="display:none;position:relative;width:170px;height:132px;flex:none;border-radius:6px;overflow:hidden;"><canvas id="crMini" style="position:absolute;inset:0;width:100%;height:100%;" data-tip="The record playing now - drag the platter to look closer"></canvas></div>
           <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;">
             <h5>NOW PLAYING</h5>
             <div class="cr-name" id="crNowName">Pick a beat below</div>
@@ -2043,6 +2056,8 @@
         </div>
       </div>
       <div id="crDj">
+        <div id="djRigWrap"><canvas id="djRig" data-tip="Your decks in 3D: drag a record to scratch · click the green START button to play · drag the pink crossfader · drag the table to look around · E explodes it"></canvas><canvas id="djRigLabels" style="pointer-events:none"></canvas>
+          <button onclick="djRigExplode()" style="position:absolute;right:6px;top:6px;font-size:9px;z-index:2;" data-tip="Explode the decks (E)">⊕ EXPLODE</button></div>
         <div class="dj-deck" id="djDeck0" data-deck="0"></div>
         <div class="dj-mixer">
           <div style="display:flex;justify-content:space-between;align-items:center;color:var(--gold);letter-spacing:.1em;"><span>MIXER</span><button id="djRec" onclick="djRec()" style="font-size:9px;" data-tip="Record the DJ mix (decks, sampler, your vocal) to Documents/Billet Audio/Crate Mixes">● REC</button></div>
@@ -3686,7 +3701,7 @@
       if (mod && !e.altKey && !e.shiftKey && k === 'p') { e.preventDefault(); openPalette(); return; }
       if (!mod && !e.altKey && e.key === '/' && !e.target.closest('input,select,textarea')) { e.preventDefault(); openPalette(); return; }
       if (mod && e.altKey && k === 'z') { e.preventDefault(); openHistory(); return; }
-      if (!mod && !e.altKey && !e.shiftKey && k === 'e' && !typing) { e.preventDefault(); xExplode(); return; }
+      if (!mod && !e.altKey && !e.shiftKey && k === 'e' && !typing) { e.preventDefault(); if (typeof crRigExplodeKey === 'function' && crRigExplodeKey()) return; xExplode(); return; }
       if (mod && e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && hasHardware() && isoFace) { e.preventDefault(); const i = ISO_VIEWS.indexOf(isoView), n = ISO_VIEWS[i + (e.key === 'ArrowLeft' ? 1 : -1)]; if (n) setIsoView(n); return; }
       if (mod && e.altKey && (e.code === 'Equal' || e.code === 'Minus' || e.code === 'NumpadAdd' || e.code === 'NumpadSubtract')) { e.preventDefault(); setUiSize(uiSizePct + ((e.code === 'Minus' || e.code === 'NumpadSubtract') ? -10 : 10)); return; }
       if (mod && e.altKey && k === 'n') { e.preventDefault(); setFx('night', !plateFx.night); flashHint(plateFx.night ? 'Night mode' : 'Day mode'); return; }
@@ -6920,6 +6935,76 @@
     function crArrange() { emit('crate', { cmd: crSt.arranged ? 'clearArrange' : 'arrange' }); if (crSt.arranged) flashHint('Arrangement off: the beat plays straight through'); }
     function crTogglePreview() { emit('crate', { cmd: 'preview', on: !crSt.preview }); }
     function crAutopilot(n) { crAp = n; crApNextBar = null; flashHint(n ? `Autopilot: a new beat every ${n} bars (K keeps, X skips)` : 'Autopilot off'); crRender(); }
+
+    // ===================== THE CRATE: 80s graffiti turntable rig (3D) =====================
+    let crFaceRig = null, crMiniRig = null, djRig = null, djScratch = [null, null];
+    const crRigOk = () => window.crateRig && !(typeof gfxLowNow === 'function' && gfxLowNow());
+    function crRigSetup() {
+      if (!crIsModule || !crRigOk()) return;
+      // the Crate's main face: the whole setup on a graffiti wall
+      if (!crFaceRig) {
+        const main = document.querySelector('.main'); if (!main) return;
+        const f = document.createElement('div'); f.id = 'crateFace';
+        f.innerHTML = `<canvas id="crFaceCv"></canvas><canvas id="crFaceLbl" style="pointer-events:none"></canvas><div class="cf-now" id="cfNow"></div>
+          <div class="cf-bar"><button class="cf-open" onclick="openCrate()" data-tip="Open The Crate (Ctrl+Alt+R)">▤ OPEN THE CRATE</button><button onclick="crFaceRig && crFaceRig.explode()" data-tip="Blow the setup apart (E)">⊕ EXPLODE</button><button onclick="crFaceRig && crFaceRig.resetView()" data-tip="Back to the front view (or double-click the background)">⟲ VIEW</button><button onclick="crSetLayout('dj'); openCrate()" data-tip="Open the DJ decks">🎧 DJ</button></div>`;
+        main.appendChild(f);
+        crFaceRig = crateRig.create(document.getElementById('crFaceCv'), document.getElementById('crFaceLbl'), 'face');
+        if (crFaceRig) {
+          document.documentElement.classList.add('crate-rig');
+          crFaceRig.on('play', () => crTogglePreview());
+          crFaceRig.on('scratch', () => {});
+        } else f.remove();
+      }
+      if (!crMiniRig) {
+        const w = document.getElementById('crMiniWrap'), cv = document.getElementById('crMini');
+        crMiniRig = w && cv ? crateRig.create(cv, null, 'mini') : null;
+        if (crMiniRig) { w.style.display = ''; document.getElementById('crRecord').style.display = 'none'; crMiniRig.on('play', () => crTogglePreview()); }
+      }
+      if (!djRig) {
+        djRig = crateRig.create(document.getElementById('djRig'), document.getElementById('djRigLabels'), 'dj');
+        if (djRig) {
+          document.getElementById('crDj').classList.add('rig-on');
+          djRig.on('play', (k) => djAction(k, 'play'));
+          djRig.on('xfade', (v) => crSetParam('dj_xfade', v));
+          djRig.on('scratch', (k, on, dSec) => {
+            if (on && !djScratch[k]) djScratch[k] = { sec: djDeckSt(k).pos || 0 };
+            if (!on) { djScratch[k] = null; djEmit({ cmd: 'scratch', deck: k, on: false }); return; }
+            djScratch[k].sec = Math.max(0, djScratch[k].sec + dSec); djEmit({ cmd: 'scratch', deck: k, on: true, sec: djScratch[k].sec });
+          });
+        }
+      }
+    }
+    function crRigTick() {
+      const keyHex = (k) => crKeyColor(k);
+      const now = crNowItem(), nx = typeof crNext === 'function' ? crNext() : null;
+      if (crFaceRig) {
+        crFaceRig.paused = crOpen;
+        const playing = !!(crSt.running && crSt.path);
+        crFaceRig.setState({ decks: [{ name: now ? now.n : '', keyHex: now ? keyHex(now.k) : '#555', playing, speed: crSt.rate ? Math.max(0.5, Math.min(2, crSt.rate)) : 1, progress: now && now.len ? (crSt.pos % now.len) / now.len : 0, level: crSt.beatLevel || 0, pitch: 0 },
+                                     { name: nx ? nx.n : '', keyHex: nx ? keyHex(nx.k) : '#555', playing: false, progress: 0, level: 0 }],
+          xfade: 0.5, vol: [Math.min(1, Math.pow(10, (state.crate_beat_level || 0) / 20) * 0.8), Math.min(1, Math.pow(10, (state.crate_vocal_level || 0) / 20) * 0.8)], eq: [[0, 0, 0], [0, 0, 0]] });
+        const cn = document.getElementById('cfNow'); if (cn) cn.innerHTML = now ? `▶ <b>${escapeHtml(now.n)}</b> · ${Math.round(now.bpm)} BPM · ${crKeyName(now.k)}` : 'No beat yet - open The Crate and pick one';
+      }
+      if (crMiniRig) {
+        crMiniRig.paused = !crOpen || crLayout === 'dj';
+        crMiniRig.setState({ decks: [{ name: now ? now.n : '', keyHex: now ? keyHex(now.k) : '#555', playing: !!(crSt.running && crSt.path), speed: 1, progress: now && now.len ? (crSt.pos % now.len) / now.len : 0, level: crSt.beatLevel || 0 }] });
+      }
+      if (djRig) {
+        djRig.paused = !crOpen || crLayout !== 'dj';
+        const D = [0, 1].map(k => { const d = djDeckSt(k), it = crItems.find(e => e.p === d.path);
+          return { name: d.name || '', keyHex: it ? keyHex(it.k) : '#555', playing: !!d.playing, scratching: !!djScratch[k], speed: d.bpm ? (d.tempo || d.bpm) / d.bpm : 1, progress: d.len ? d.pos / d.len : 0, level: d.level || 0, pitch: state[djPid(k, 'pitch')] || 0 }; });
+        djRig.setState({ decks: D, xfade: state.dj_xfade ?? 0.5, vol: [state.dj_a_vol ?? 0.8, state.dj_b_vol ?? 0.8],
+          eq: [[state.dj_a_hi || 0, state.dj_a_mid || 0, state.dj_a_lo || 0], [state.dj_b_hi || 0, state.dj_b_mid || 0, state.dj_b_lo || 0]] });
+      }
+    }
+    function djRigExplode() { if (djRig) { const on = djRig.explode(); flashHint(on ? '⊕ Exploded - E to put it back together' : 'Back together'); } }
+    function crRigExplodeKey() {
+      if (!crIsModule) return false;
+      if (crOpen && crLayout === 'dj' && djRig) { djRigExplode(); return true; }
+      if (!crOpen && crFaceRig) { const on = crFaceRig.explode(); flashHint(on ? '⊕ Exploded - E to put it back together' : 'Back together'); return true; }
+      return false;
+    }
+    if (crIsModule) { setTimeout(crRigSetup, 400); setInterval(() => { if (!crFaceRig && !djRig) crRigSetup(); crRigTick(); }, 50); }
     // ===================== THE CRATE: DJ mode =====================
     let djSt = { decks: [{}, {}], pads: [] }, djActive = 0, djAutoOn = false, djAuto = null, djJogAng = [0, 0];
     const djEmit = (args) => emit('crate', { cmd: 'dj', args });
@@ -7116,6 +7201,7 @@
       }
       const inSearch = document.activeElement && document.activeElement.id === 'crSearch';
       if (!inSearch && djKey(e, true)) return true;
+      if (!inSearch && crLayout === 'dj' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'e') { e.preventDefault(); djRigExplode(); return true; }
       if (e.key === 'Escape') { if (inSearch && document.activeElement.value) { document.activeElement.value = ''; crRender(); } else closeCrate(); e.preventDefault(); return true; }
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); crBack(); return true; }
       if (e.ctrlKey || e.metaKey || e.altKey) return false;
