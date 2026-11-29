@@ -615,6 +615,37 @@
     html.has-own #faceSpaceBtn, html.face-matrix #faceSpaceBtn { display: block; }
     html.face-matrix:not(.face-space) #faceSpaceBtn { display: none; }
     html.face-matrix:not(.face-space) #plate { display: none !important; }
+
+    /* ===== The Matrix: photoreal 'Cuda hardware face (Gemini), every part live ===== */
+    #mtxPhoto { display: none; position: relative; min-height: 0; height: 100%; align-items: center; justify-content: center; flex-direction: column; gap: 4px; }
+    html.face-matrix.mtx-photo:not(.face-space) #mtxPhoto { display: flex; }
+    html.face-matrix.mtx-photo:not(.face-space) #mtxFace { display: none !important; }
+    #mtxPh { position: relative; aspect-ratio: 1376 / 768; width: min(100%, calc((100% - 28px) * 1376 / 768)); max-height: calc(100% - 28px); container-type: size; }
+    #mtxPh > img { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; pointer-events: none; filter: drop-shadow(0 14px 22px rgba(0,0,0,.7)); }
+    #mtxPh .ph { position: absolute; transform: translate(-50%, -50%); }
+    #mtxPh canvas.ph-scope { position: absolute; border-radius: 2px; }
+    #mtxPh .ph-tog { cursor: pointer; background-repeat: no-repeat; transition: transform .16s cubic-bezier(.3, 1.7, .5, 1); }
+    #mtxPh .ph-tog.on { transform: translate(-50%, -50%) scaleY(-1); filter: drop-shadow(0 0 3px #22e6f0); }
+    #mtxPh .ph-tog:hover { outline: 1px solid rgba(34,230,240,.7); border-radius: 3px; }
+    #mtxPh .ph-knob { cursor: ns-resize; border-radius: 50%; background-repeat: no-repeat; touch-action: none; }
+    #mtxPh .ph-knob:hover { box-shadow: 0 0 0 2px rgba(255,79,179,.6); }
+    #mtxPh .ph-val { position: absolute; transform: translate(-50%, 0); font: 700 max(8px, 1.15cqw) ui-monospace, Consolas, monospace; color: #fff; background: rgba(10,6,10,.72); padding: 0 .4em; border-radius: 3px; white-space: nowrap; pointer-events: none; }
+    #mtxPh .ph-lbl { position: absolute; transform: translate(-50%, 0); font: 700 max(7px, .95cqw) system-ui, sans-serif; letter-spacing: .14em; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); white-space: nowrap; pointer-events: none; }
+    #mtxPh .ph-jack { cursor: pointer; border-radius: 50%; }
+    #mtxPh .ph-jack:hover, #mtxPh .ph-hole:hover { box-shadow: 0 0 0 2px rgba(34,230,240,.8); }
+    #mtxPh .ph-jack.sel { box-shadow: 0 0 0 2px #22e6f0, 0 0 12px #22e6f0; }
+    #mtxPh .ph-hole { cursor: pointer; border-radius: 50%; }
+    #mtxPh .ph-hole.used { box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
+    #mtxPh canvas.ph-vu { position: absolute; pointer-events: none; }
+    #mtxPhCables { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+    #mtxPhCables path { fill: none; stroke-linecap: round; }
+    .mtx-ph-bar { display: flex; gap: 6px; align-items: center; }
+    .mtx-ph-bar button { font-size: 9px; padding: 3px 9px; border-radius: 4px; border: 1px solid #e0218a; background: #1c1d22; color: #ff4fb3; white-space: nowrap; }
+    .mtx-pop { display: none; position: absolute; z-index: 30; min-width: 240px; background: #1c1d22; border: 1.5px solid #e0218a; border-radius: 8px; padding: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.7); flex-direction: column; gap: 5px; font-size: 10px; color: #f4e9f1; }
+    .mtx-pop.open { display: flex; }
+    .mtx-pop select, .mtx-pop input { font-size: 10px; background: #0b0c10; color: #fff; border: 1px solid #3b2a35; }
+    .mtx-pop .r { display: flex; gap: 5px; align-items: center; }
+    .mtx-pop b { color: #22e6f0; font: 700 10px ui-monospace, Consolas, monospace; }
     #mtxFace { display: none; }
     html.face-matrix:not(.face-space) .main > .wing, html.face-matrix:not(.face-space) .main > .center-col { display: none !important; }
     html.face-matrix:not(.face-space) .main { grid-template-columns: 1fr; }
@@ -1540,7 +1571,7 @@
     </div>
     <div id="mtxFace" aria-label="The Matrix">
       <div class="mtx-title"><b>THE MATRIX</b><small>CROSS-SUITE CV MODULATION ENGINE</small><span style="flex:1"></span><span id="mtxCount" class="mtx-chip">0 ROUTES</span>
-        <button onclick="openModMatrix()" data-tip="Every route as a table (Ctrl+Alt+X)">ROUTE TABLE</button><button onclick="mtxSpace(true)" data-tip="The spatial controls every plugin shares (Shift+Tab flips back)">SPACE ▸</button></div>
+        <button onclick="openModMatrix()" data-tip="Every route as a table (Ctrl+Alt+X)">ROUTE TABLE</button><button onclick="mtxLook('photo')" data-tip="The real 'Cuda hardware (Alt+P flips)">HARDWARE VIEW</button><button onclick="mtxSpace(true)" data-tip="The spatial controls every plugin shares (Shift+Tab flips back)">SPACE ▸</button></div>
       <div class="mtx-lfos">
       <div class="mtx-lfo" data-src="0">
         <div class="mtx-head"><span class="mtx-led"></span>LFO 1<span class="mtx-jack" data-src="0" data-tip="LFO 1: click, then + PATCH to send it to any control on any track"></span></div>
@@ -1586,6 +1617,10 @@
       </div>
       <svg id="mtxCables"></svg>
     </div>
+    <div id="mtxPhoto" aria-label="The Matrix (photo)"><div id="mtxPh"><img id="mtxPhImg" alt="" draggable="false"><svg id="mtxPhCables"></svg></div>
+      <div class="mtx-ph-bar"><span id="mtxPhCount" class="mtx-chip">0 ROUTES</span><button onclick="openModMatrix()" data-tip="Every route as a table (Ctrl+Alt+X)">ROUTE TABLE</button>
+        <button onclick="mtxLook('code')" data-tip="The Matrix as a clean panel (Alt+P flips)">PANEL VIEW</button><button onclick="mtxSpace(true)" data-tip="The spatial controls every plugin shares (Shift+Tab)">SPACE ▸</button></div>
+      <div id="mtxPop" class="mtx-pop"></div></div>
   </div>
 
   <div class="footer">
@@ -2694,7 +2729,7 @@
       const modKey = (new URLSearchParams(location.search).get('module') || '').toLowerCase().replace(/^the\s+/, '').replace(/\s+/g, '');
       const isMtx = modKey === 'matrix';
       if (isMtx) { document.documentElement.classList.add('face-matrix'); document.getElementById('matrixCore')?.remove(); }
-      else document.getElementById('mtxFace')?.remove();
+      else { document.getElementById('mtxFace')?.remove(); document.getElementById('mtxPhoto')?.remove(); }
       const def = MODULE_FACES[modKey];
       if (def) {
         document.documentElement.classList.add('has-own');
@@ -4492,6 +4527,7 @@
         if (m.ui && m.ui.face) isoFace = m.ui.face !== 'skin';
         if (m.ui && m.ui.env) setEnv(m.ui.env, true);
         if (m.ui && m.ui.isoView && m.ui.isoView !== isoView) setIsoView(m.ui.isoView, true);
+        if (m.ui && (m.ui.mtxLook === 'photo' || m.ui.mtxLook === 'code') && typeof mtxLook === 'function' && document.getElementById('mtxPhoto')) mtxLook(m.ui.mtxLook, true);
         if (m.ui && m.ui.faceSpace !== undefined && (m.ui.faceSpace === '1') !== document.documentElement.classList.contains('face-space') && typeof faceSpace === 'function'
             && (document.documentElement.classList.contains('has-own') || document.documentElement.classList.contains('face-matrix'))) faceSpace(m.ui.faceSpace === '1', true);
         if (m.ui && m.ui.engrave !== undefined) setEngrave(m.ui.engrave, true);
@@ -5558,6 +5594,7 @@
       ['crateBeatEarlier', '[', 'The Crate (open): move the beat 1 beat earlier (Shift = 4, Alt = 8)', () => crBar1(-1)],
       ['crateBeatLater', ']', 'The Crate (open): move the beat 1 beat later (Shift = 4, Alt = 8)', () => crBar1(1)],
       ['matrixPatch', 'P', 'The Matrix: patch the selected source to a control', () => mtxAddPatch()],
+      ['matrixLook', 'Alt+P', "The Matrix: flip between the 'Cuda hardware and the panel view", () => mtxLook(document.documentElement.classList.contains('mtx-photo') ? 'code' : 'photo')],
       ['faceSpace', 'Shift+Tab', 'Flip between this plugin\'s own controls and the spatial controls every plugin shares (SPACE)', () => faceSpace(!document.documentElement.classList.contains('face-space'))],
       ['crateNextUpPrev', ',', 'The Crate (open): previous candidate for next up', () => crNextStep(-1)],
       ['crateNextUpNext', '.', 'The Crate (open): next candidate for next up', () => crNextStep(1)],
@@ -6178,6 +6215,111 @@
       window.addEventListener('keydown', (e) => {
         if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p' && !/INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '') && !document.querySelector('.modal.open') && !document.documentElement.classList.contains('face-space')) { e.preventDefault(); mtxAddPatch(); }
       }, true);
+    }
+
+    // ===================== THE MATRIX: photoreal hardware face (every switch, knob, meter, scope and jack is live) =====================
+    const MTX_PH = {"w": 1376, "h": 768, "lfo": [{"win": [176, 170, 276, 238], "knob": [185, 284, 22], "jack": [265, 286, 17], "tog": [[157, 354], [180, 354], [203, 354], [227, 354], [250, 354], [273, 354], [296, 354]]}, {"win": [361, 170, 461, 238], "knob": [370, 284, 22], "jack": [450, 286, 17], "tog": [[333, 354], [356, 354], [379, 354], [403, 354], [426, 354], [449, 354], [472, 354]]}, {"win": [176, 408, 276, 476], "knob": [185, 524, 22], "jack": [265, 525, 17], "tog": [[157, 593], [180, 593], [203, 593], [227, 593], [250, 593], [273, 593], [296, 593]]}, {"win": [361, 408, 461, 476], "knob": [370, 524, 22], "jack": [450, 525, 17], "tog": [[333, 593], [356, 593], [379, 593], [403, 593], [426, 593], [449, 593], [472, 593]]}], "vu": [[577, 226, 55], [706, 226, 55], [835, 226, 55]], "macro": [[575, 357, 23], [663, 357, 23], [752, 357, 23], [840, 357, 23]], "macroJack": [[575, 425, 17], [663, 425, 17], [750, 425, 17], [838, 425, 17]], "envWin": [583, 493, 830, 573], "envKnob": [[541, 539, 23], [871, 539, 23]], "envJack": [[589, 619, 17], [666, 619, 17], [745, 619, 17], [822, 619, 17]], "bay": [[950, 279], [1001, 279], [1051, 279], [1101, 279], [1152, 279], [1203, 279], [950, 334], [1001, 334], [1051, 334], [1101, 334], [1152, 334], [1203, 334], [950, 389], [1001, 389], [1051, 389], [1101, 389], [1152, 389], [1203, 389], [950, 443], [1001, 443], [1051, 443], [1101, 443], [1152, 443], [1203, 443], [950, 498], [1001, 498], [1051, 498], [1101, 498], [1152, 498], [1203, 498], [950, 553], [1001, 553], [1051, 553], [1101, 553], [1152, 553], [1203, 553], [950, 607], [1001, 607], [1051, 607], [1101, 607], [1152, 607], [1203, 607]]};
+    function mtxLook(which, silent) {
+      document.documentElement.classList.toggle('mtx-photo', which === 'photo');
+      if (!silent) { emit('setUiProp', { key: 'mtxLook', value: which }); flashHint(which === 'photo' ? "The Matrix: the 'Cuda hardware" : 'The Matrix: panel view'); }
+    }
+    if (document.getElementById('mtxPhoto')) {
+      const box = document.getElementById('mtxPh'), img = document.getElementById('mtxPhImg'), SRC = '/modules/matrix_front.webp';
+      img.src = SRC; mtxLook('photo', true);                           // the hardware is The Matrix's face; PANEL VIEW is one click away
+      const W = MTX_PH.w, H = MTX_PH.h, P = (x, y) => ({ left: (x / W * 100) + '%', top: (y / H * 100) + '%' });
+      const size = (w, h) => ({ width: (w / W * 100) + '%', height: (h / H * 100) + '%' });
+      const crop = (el, x, y, w, h) => { el.style.backgroundImage = `url('${SRC}')`; el.style.backgroundSize = `${W / w * 100}% ${H / h * 100}%`;
+        el.style.backgroundPosition = `${(x - w / 2) / (W - w) * 100}% ${(y - h / 2) / (H - h) * 100}%`; };
+      const add = (cls, x, y, w, h, tip) => { const e = document.createElement('div'); e.className = 'ph ' + cls; Object.assign(e.style, P(x, y), size(w, h)); if (tip) e.dataset.tip = tip; box.appendChild(e); return e; };
+      const lbl = (text, x, y, cls = 'ph-lbl') => { const e = document.createElement('div'); e.className = cls; Object.assign(e.style, P(x, y)); e.textContent = text; box.appendChild(e); return e; };
+      // knobs: the photo's own knob cap turns with the value
+      const RANGE = { mtx_lfo1_rate: [0.01, 20, 0.5, ' Hz'], mtx_lfo2_rate: [0.01, 20, 1, ' Hz'], mtx_lfo3_rate: [0.01, 20, 0.25, ' Hz'], mtx_lfo4_rate: [0.01, 20, 2, ' Hz'],
+        mtx_macro1: [0, 1, 0, '%'], mtx_macro2: [0, 1, 0, '%'], mtx_macro3: [0, 1, 0, '%'], mtx_macro4: [0, 1, 0, '%'], mtx_env_atk: [1, 500, 10, ' ms'], mtx_env_rel: [10, 2000, 250, ' ms'] };
+      const fmt = (id, v) => { const r = RANGE[id]; return r[3] === '%' ? Math.round(v * 100) + '%' : r[3] === ' Hz' ? (v < 10 ? v.toFixed(2) : v.toFixed(1)) + ' Hz' : Math.round(v) + ' ms'; };
+      const knobs = [];
+      function knob(id, x, y, r, name) {
+        const e = add('ph-knob', x, y, 2 * r, 2 * r, name + ' · drag up / down (Shift = fine) · double-click = default'); crop(e, x, y, 2 * r, 2 * r);
+        const val = lbl('', x, y + r + 4, 'ph-val'), l = lbl(name, x, y - r - 16);
+        const [mn, mx, dv] = RANGE[id], log = / Hz/.test(RANGE[id][3]);
+        const toN = (v) => log ? Math.log(v / mn) / Math.log(mx / mn) : (v - mn) / (mx - mn), fromN = (n) => log ? mn * Math.pow(mx / mn, n) : mn + n * (mx - mn);
+        let drag = null;
+        e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); e.setPointerCapture(ev.pointerId); drag = { y: ev.clientY, n: toN(state[id] ?? dv) }; });
+        e.addEventListener('pointermove', (ev) => { if (!drag) return; const n = Math.max(0, Math.min(1, drag.n + (drag.y - ev.clientY) / (ev.shiftKey ? 900 : 180))); bind(id, fromN(n), '', 1); });
+        e.addEventListener('pointerup', () => drag = null);
+        e.addEventListener('dblclick', () => bind(id, dv, '', 1));
+        e.addEventListener('wheel', (ev) => { ev.preventDefault(); bind(id, fromN(Math.max(0, Math.min(1, toN(state[id] ?? dv) - Math.sign(ev.deltaY) * 0.02))), '', 1); }, { passive: false });
+        knobs.push(() => { const v = state[id] ?? dv; e.style.transform = `translate(-50%, -50%) rotate(${-135 + toN(v) * 270}deg)`; val.textContent = fmt(id, v); });
+      }
+      const SHAPES = ['Sine', 'Triangle', 'Saw up', 'Saw down', 'Square', 'Sample & hold', 'Smooth random'];
+      const togs = [], scopes = [], jacks = {};
+      function jack(src, x, y, r, name) {
+        const e = add('ph-jack', x, y, 2 * r, 2 * r, name + ': click, then click a hole in the patch bay to send it to any control on any track'); e.dataset.src = src;
+        e.onclick = () => { mtxSel = src; box.querySelectorAll('.ph-jack').forEach(j => j.classList.toggle('sel', j === e)); flashHint(name + ' picked - now click an empty hole in the patch bay'); };
+        jacks[src] = [x, y];
+      }
+      MTX_PH.lfo.forEach((L, i) => {
+        const [x0, y0, x1, y1] = L.win, cv = document.createElement('canvas'); cv.className = 'ph-scope'; cv.width = 200; cv.height = 136;
+        Object.assign(cv.style, P(x0, y0), size(x1 - x0, y1 - y0)); box.appendChild(cv); scopes.push([cv, i, '#ff4fb3']);
+        lbl('LFO ' + (i + 1), (x0 + x1) / 2, y0 - 16);
+        knob('mtx_lfo' + (i + 1) + '_rate', ...L.knob, 'RATE'); jack(i, ...L.jack, 'LFO ' + (i + 1));
+        L.tog.forEach(([x, y], k) => { const e = add('ph-tog', x, y, 16, 30, 'LFO ' + (i + 1) + ': ' + SHAPES[k]); crop(e, x, y, 16, 30);
+          e.onclick = () => { bind('mtx_lfo' + (i + 1) + '_shape', k, '', 1); if (typeof fxClunk === 'function') fxClunk(); }; togs.push([e, i, k]); });
+      });
+      MTX_PH.macro.forEach((k, i) => { knob('mtx_macro' + (i + 1), ...k, 'MACRO ' + (i + 1)); jack(6 + i, ...MTX_PH.macroJack[i], 'Macro ' + (i + 1)); });
+      { const [x0, y0, x1, y1] = MTX_PH.envWin, cv = document.createElement('canvas'); cv.className = 'ph-scope'; cv.width = 400; cv.height = 130;
+        Object.assign(cv.style, P(x0, y0), size(x1 - x0, y1 - y0)); box.appendChild(cv); scopes.push([cv, 4, '#22e6f0']); lbl('ENVELOPES', (x0 + x1) / 2, y0 - 16); }
+      knob('mtx_env_atk', ...MTX_PH.envKnob[0], 'ATTACK'); knob('mtx_env_rel', ...MTX_PH.envKnob[1], 'RELEASE');
+      [[4, 'ENV 1'], [5, 'ENV 2'], [10, 'RANDOM']].forEach(([src, n], i) => { jack(src, ...MTX_PH.envJack[i], n); lbl(n, MTX_PH.envJack[i][0], MTX_PH.envJack[i][1] + 22); });
+      const vus = MTX_PH.vu.map(([x, y, r], i) => { const cv = document.createElement('canvas'); cv.className = 'ph-vu'; cv.width = 220; cv.height = 220; Object.assign(cv.style, P(x - r, y - r), size(2 * r, 2 * r)); box.appendChild(cv);
+        lbl(['LFO BUS', 'ENV 1', 'CV OUT'][i], x, y + r + 4); return cv; });
+      const holes = MTX_PH.bay.map(([x, y], i) => { const e = add('ph-hole', x, y, 30, 30, i < 32 ? 'Patch hole ' + (i + 1) : 'Spare'); e.dataset.h = i; if (i >= 32) e.style.pointerEvents = 'none'; e.onclick = (ev) => holeClick(i, ev); return e; });
+      lbl('CV PATCH BAY', 1076, 236);
+      // patch bay: route n lives in hole n
+      const pop = document.getElementById('mtxPop');
+      function holeClick(i, ev) {
+        if (!mmIsMatrix) return;
+        if (i >= mmRoutes.length) { if (mmRoutes.length >= 32) return; mmRoutes.push({ src: mtxSel, slot: -2, track: '', id: 'stage_width', depth: 0.5, phase: 0 }); saveModMatrix(); i = mmRoutes.length - 1; flashHint('Patched ' + MOD_SOURCES[mtxSel] + ' - pick the track and control'); }
+        const r = mmRoutes[i], { tracks, ctl } = mtxTargets();
+        pop.innerHTML = `<div class="r"><b>ROUTE ${i + 1}</b><span style="flex:1"></span><button onclick="document.getElementById('mtxPop').classList.remove('open')">✕</button></div>
+          <div class="r">FROM <select onchange="mmRoutes[${i}].src=+this.value;saveModMatrix()">${MOD_SOURCES.map((x, k) => `<option value="${k}" ${k === r.src ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+          <div class="r">TRACK <select onchange="const t=JSON.parse(this.value);mmRoutes[${i}].slot=t.slot;mmRoutes[${i}].track=t.name;saveModMatrix()">${tracks.map(t => `<option value='${JSON.stringify({ slot: t.slot, name: t.name }).replace(/'/g, '&#39;')}' ${t.slot === r.slot ? 'selected' : ''}>${escapeHtml(t.label)}</option>`).join('')}</select></div>
+          <div class="r">MOVES <select onchange="mmRoutes[${i}].id=this.value;saveModMatrix()">${ctl.map(p => `<option value="${p.id}" ${p.id === r.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}</select></div>
+          <div class="r">DEPTH <input type="range" min="-1" max="1" step="0.01" value="${r.depth}" oninput="mmRoutes[${i}].depth=+this.value;this.nextElementSibling.textContent=(this.value>0?'+':'')+Math.round(this.value*100)+'%';saveModMatrix()" style="flex:1"><b>${(r.depth > 0 ? '+' : '') + Math.round(r.depth * 100)}%</b></div>
+          <div class="r"><button onclick="mmRoutes.splice(${i},1);saveModMatrix();document.getElementById('mtxPop').classList.remove('open')">UNPATCH</button></div>`;
+        const br = box.getBoundingClientRect(), pr = box.parentNode.getBoundingClientRect();
+        pop.style.left = Math.max(4, Math.min(pr.width - 250, ev.clientX - pr.left - 260)) + 'px'; pop.style.top = Math.max(4, Math.min(pr.height - 190, ev.clientY - pr.top - 40)) + 'px'; pop.classList.add('open');
+      }
+      const cab = document.getElementById('mtxPhCables'), hist = Array.from({ length: 5 }, () => new Array(120).fill(0)), needle = [0, 0, 0];
+      const frame = () => {
+        const R = document.documentElement;
+        if (R.classList.contains('mtx-photo') && !R.classList.contains('face-space')) {
+          const v = (window._tele || {}).mod || [];
+          knobs.forEach(f => f());
+          togs.forEach(([e, i, k]) => e.classList.toggle('on', Math.round(state['mtx_lfo' + (i + 1) + '_shape'] || 0) === k));
+          scopes.forEach(([cv, i, col]) => { const h = hist[i]; h.push(i === 4 ? (v[4] || 0) * 2 - 1 : (v[i] || 0)); h.shift();
+            const c = cv.getContext('2d'), w = cv.width, ht = cv.height; c.fillStyle = '#040506'; c.fillRect(0, 0, w, ht);
+            c.strokeStyle = 'rgba(34,230,240,.12)'; for (let g = 1; g < 4; g++) { c.beginPath(); c.moveTo(0, ht * g / 4); c.lineTo(w, ht * g / 4); c.stroke(); }
+            c.shadowColor = col; c.shadowBlur = 5; c.strokeStyle = col; c.lineWidth = 2.5; c.beginPath(); h.forEach((y, k) => { const X = k / (h.length - 1) * w, Y = ht / 2 - y * (ht / 2 - 6); k ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.stroke(); c.shadowBlur = 0; });
+          const tgt = [Math.max(...[0, 1, 2, 3].map(k => Math.abs(v[k] || 0))), Math.abs(v[4] || 0), Math.max(...[6, 7, 8, 9, 10].map(k => Math.abs(v[k] || 0)))];
+          vus.forEach((cv, k) => { needle[k] += (tgt[k] - needle[k]) * 0.18; const c = cv.getContext('2d'), w = cv.width; c.clearRect(0, 0, w, w);
+            const px = w / 2, py = w * 0.74, a = Math.PI * (1.25 + 0.5 * Math.max(0, Math.min(1.04, needle[k])));
+            c.strokeStyle = '#141414'; c.lineWidth = 3; c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(a) * w * 0.42, py + Math.sin(a) * w * 0.42); c.stroke(); });
+          const n = mmRoutes.length; holes.forEach((e, i) => e.classList.toggle('used', i < n));
+          let svg = '';
+          const bw = box.clientWidth / W, bh = box.clientHeight / H;
+          mmRoutes.forEach((r, i) => { const a = jacks[r.src], b = MTX_PH.bay[i]; if (!a || !b) return;
+            const x1 = a[0] * bw, y1 = a[1] * bh, x2 = b[0] * bw, y2 = b[1] * bh, sag = 30 + Math.abs(x2 - x1) * 0.22, col = MTX_COL(r.src), lv = Math.min(1, Math.abs(v[r.src] || 0) * Math.abs(r.depth));
+            const d = `M${x1.toFixed(1)},${y1.toFixed(1)} C${x1.toFixed(1)},${(y1 + sag).toFixed(1)} ${x2.toFixed(1)},${(y2 + sag).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`;
+            svg += `<path d="${d}" stroke="rgba(0,0,0,.6)" stroke-width="${(7 * bw).toFixed(1)}"/><path d="${d}" stroke="${col}" stroke-width="${(4.5 * bw).toFixed(1)}" opacity="${(0.6 + 0.4 * lv).toFixed(2)}" style="filter:drop-shadow(0 0 ${(1 + 6 * lv).toFixed(1)}px ${col})"/>`
+              + `<circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="${(6 * bw).toFixed(1)}" fill="#c9ced6"/><circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${(6 * bw).toFixed(1)}" fill="#c9ced6"/>`; });
+          if (cab.innerHTML !== svg) cab.innerHTML = svg;
+          const c = document.getElementById('mtxPhCount'); if (c) c.textContent = n + (n === 1 ? ' ROUTE' : ' ROUTES');
+        }
+        requestAnimationFrame(frame);
+      };
+      setTimeout(frame, 0);
+      box.querySelector('.ph-jack')?.classList.add('sel');
+      window.addEventListener('keydown', (e) => { if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyP') { e.preventDefault(); mtxLook(document.documentElement.classList.contains('mtx-photo') ? 'code' : 'photo'); } });
     }
     window.addEventListener('keydown', (e) => {
       if (!(e.shiftKey && e.key === 'Tab' && !e.ctrlKey && !e.altKey)) return;

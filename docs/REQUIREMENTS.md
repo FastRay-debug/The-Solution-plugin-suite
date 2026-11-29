@@ -234,7 +234,8 @@ switch between all the looks at any time:
 - [x] SPACE flip (Shift+Tab) keeps the shared spatial controls one click away (nothing removed)
 - [x] The Matrix: own code-built face (LFO bays with live scopes, VUs, macros, envelopes, CV patch bay with live cables)
 - [x] Gemini pack for The Matrix photoreal hardware (docs/GEMINI_MATRIX.md, Panther Pink + graphite per the PDF)
-- [ ] Matrix photoreal hardware wired live (needs the Gemini zip)
+- [x] Matrix photoreal hardware wired live (front view: switches, knobs, scopes, VUs, jacks, patch bay with live cables)
+- [ ] Matrix explode (E) from the Gemini parts; VU faces without the printed needle (ask Gemini)
 - [ ] Gemini packs + photoreal faces for the other modules, each per its PDF page
 - [ ] The Loft and Innerspace: real DSP of their own (today they run the shared engine with a different character)
 - [x] Look remembered: per session, and your last look is the starting look of new copies of each plugin (view, face, skin, size, SPACE, Crate layout)

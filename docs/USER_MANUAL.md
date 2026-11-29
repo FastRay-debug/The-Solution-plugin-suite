@@ -306,6 +306,12 @@ plugin, in any session (saved in *Billet Audio/The Solution/Settings/look_defaul
 **Faceplate switches move.** Flip switches on the photo faceplates really flip: the lever snaps up when it's on and down when it's
 off, and follows the setting when it changes from a shortcut, MIDI or the DAW. Lamp switches light up, buttons press in.
 
+**The Matrix's hardware face** (the real 'Cuda unit, Panther Pink): every part is live. The 7 switches in each LFO bay pick the
+wave shape (the lever really flips), the knobs turn (drag up / down, Shift = fine, double-click = default, mouse wheel), the
+little screens show each LFO and the envelopes live, the three VU meters show the LFO bus, ENV 1 and CV out. Patching: click a
+source's jack, then click an empty hole in the patch bay; pick the track, the control and the depth. Click a used hole to change
+or unpatch it. **PANEL VIEW** (Alt+P) flips to the clean panel below.
+
 **The Matrix's face** (1970 'Cuda, Panther Pink and graphite): 4 LFO bays (live scope of the real LFO, 7 wave-shape switches,
 sync, rate), three VU monitors (LFO bus, ENV 1, CV out), 4 big macro knobs, the envelopes (live scope, attack, release) and the
 **CV patch bay**: click a source's jack, **+ PATCH** (P), pick the track and control and set the depth (−100% to +100%). Each
