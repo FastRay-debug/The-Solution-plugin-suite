@@ -16,4 +16,6 @@ namespace SolutionVoice
     // Parses "Ctrl+Shift+R", "Space", "F9", "NumpadMultiply", "Home", "Enter"... and presses it in the
     // window that owns nativeWindow (the plugin's editor). Returns false if unsupported here.
     bool pressHostShortcut (const juce::String& keySpec, void* nativeWindow, juce::String& error);
+    // Gives the keyboard back to the plugin's own window (after a key was pressed in the DAW for it).
+    void refocusPluginWindow (void* nativeWindow);
 }

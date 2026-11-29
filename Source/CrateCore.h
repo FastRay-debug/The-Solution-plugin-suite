@@ -62,6 +62,8 @@ namespace SolutionDSP { namespace Crate {
             int vocalKey = -1;  double vocalCents = 0.0;     // detected or set by hand
             int tempoMult = tempoAuto;
             double offsetBeats = 0.0, offsetMs = 0.0;
+            // Every beat keeps its own nudge: while a switch is pending, the beat on its way out keeps the offsets it had
+            const void* altBeat = nullptr; double altOffsetBeats = 0.0, altOffsetMs = 0.0;
             bool switchOnBar = true, loop = true;
             float lowCutHz = 20.0f, xfadeMs = 30.0f;
             bool loudMatch = false; double targetLufs = -16.0;   // every beat at the same loudness
@@ -120,6 +122,7 @@ namespace SolutionDSP { namespace Crate {
             for (size_t i = 0; i < n; ++i) out[i] = vocalRing[(w + i) % n];
         }
         float vocalActivity() const { return vocalLevel.load(); }
+        size_t vocalWriteIndex() const { return ringWrite.load(); }
 
         // audio thread
         void process (float* l, float* r, int numSamples, const Transport& t, const Params& p, int vocalLatencyReported)
@@ -339,9 +342,11 @@ namespace SolutionDSP { namespace Crate {
             const double effBpm = beatBpm * tempoFold (beatBpm, t.bpm, p.tempoMult);
             const double rate = (t.bpm / effBpm) * fileSr / sr;
             const double bpb = juce::jmax (1.0, t.beatsPerBar);
+            const bool alt = p.altBeat != nullptr && p.altBeat == (const void*) &b;
+            const double offB = alt ? p.altOffsetBeats : p.offsetBeats, offMs = alt ? p.altOffsetMs : p.offsetMs;
             auto srcAt = [&] (double q)
             {
-                double qq = q - p.offsetBeats;
+                double qq = q - offB;
                 if (p.barMap != nullptr && p.barMapLen > 0 && qq >= 0)
                 {   // auto-arrange: this song bar plays that beat bar
                     const double bar = std::floor (qq / bpb);
@@ -354,7 +359,7 @@ namespace SolutionDSP { namespace Crate {
                     const double src = g < 0.5 + sw ? g * 0.5 / (0.5 + sw) : 0.5 + (g - 0.5 - sw) * 0.5 / (0.5 - sw);
                     qq = beat + src;
                 }
-                return (b.a.downbeatSec + qq * 60.0 / effBpm + p.offsetMs * 0.001) * fileSr;
+                return (b.a.downbeatSec + qq * 60.0 / effBpm + offMs * 0.001) * fileSr;
             };
             const double qEnd = ppq0 + n / sr * t.bpm / 60.0;
             d.st.setTransposeFactor ((float) (std::pow (2.0, semis / 12.0) * fileSr / sr));

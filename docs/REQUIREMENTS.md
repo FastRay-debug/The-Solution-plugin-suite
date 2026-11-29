@@ -208,3 +208,23 @@ switch between all the looks at any time:
   2. If DAW plugin windows block it, VR lives in the standalone apps (Solution Utility / The Garage), linked live to the plugins.
   3. Meta Quest standalone over Wi-Fi: the Quest browser connects to the computer the way the phone remote does.
 - **Needs:** a headset to test with (ask Fast Ray which one).
+
+## The Crate - first LUNA test fixes (29 Nov 2026)
+- [x] Clicking beats in the list works while the DAW plays (lists only redraw when they change)
+- [x] Space plays / stops the DAW from inside the plugin window (Windows: presses the DAW's own key, then refocuses the plugin)
+- [x] Plugin window opens at ~85% of the screen it's on (never bigger than the screen); a size you choose is remembered
+- [x] ◀ BACK on every overlay in all 14 plugins + floating back pill; Esc in DJ view returns to beat swapping
+- [x] Beat nudges −8 −4 −1 +1 +4 +8 (keys [ ] with Shift / Alt), ±5 ms with hold-to-repeat, live readout, buttons flash
+- [x] Every beat keeps its own nudge, saved in the session (the beat going out keeps its offsets until the switch)
+- [x] Auto-align: beat grid onto the vocal's grid + hook onto hook; drift chip with one-click fix
+- [x] Teach the song from a vocal file (browse or drag-drop): BWF time stamp, playhead, or matched against the live vocal
+- [x] First-run card suggesting the vocal drop + auto-align (can be hidden)
+- [x] Cancel a long folder scan
+- [x] Autopilot every 4 / 8 / 16 bars, random order option; ◀ ▶ in Now Playing and Next Up
+- [x] BEAT / VOCAL faders + beat meter on the Crate screen
+- [x] 🎤 LOAD VOCAL: The Crate plays a vocal stem locked to the song (Standalone / sessions without the vocal), learns from it, saved with the session
+- [x] Nudge meter: where the beat sits (whole beats + fine ms) at a glance
+- [ ] Vocal library (folders of vocal takes, organised like the beat crate) - asked for, not built yet
+- [ ] ARA (read the vocal clip straight from the session) - check LUNA's ARA support first
+- [ ] Stems (Crate stage 7)
+- [ ] Not yet verified in LUNA: everything above

@@ -90,7 +90,16 @@ bool pressHostShortcut (const juce::String& keySpec, void* nativeWindow, juce::S
     if (SendInput ((UINT) in.size(), in.data(), sizeof (INPUT)) != (UINT) in.size()) { error = "Windows blocked the key press."; return false; }
     return true;
 }
+void refocusPluginWindow (void* nativeWindow)
+{
+    if (auto hwnd = (HWND) nativeWindow)
+    {
+        if (auto root = GetAncestor (hwnd, GA_ROOT)) SetForegroundWindow (root);
+        SetFocus (hwnd);
+    }
+}
 #else
-bool pressHostShortcut (const juce::String&, void*, juce::String& error) { error = "Voice transport control is Windows-only for now."; return false; }
+bool pressHostShortcut (const juce::String&, void*, juce::String& error) { error = "Space-to-play / voice transport is Windows-only for now: on Mac click the DAW once, then Space."; return false; }
+void refocusPluginWindow (void*) {}
 #endif
 }

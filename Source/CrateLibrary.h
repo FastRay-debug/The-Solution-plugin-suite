@@ -56,7 +56,10 @@ namespace SolutionDSP { namespace Crate {
             for (auto& f : files) addFolder (f.isDirectory() ? f : f.getParentDirectory());
         }
 
-        void rescan() { wantScan.store (true); if (! isThreadRunning()) startThread (juce::Thread::Priority::low); notify(); }
+        void rescan() { paused.store (false); cancel.store (false); wantScan.store (true); if (! isThreadRunning()) startThread (juce::Thread::Priority::low); notify(); }
+        // Stop a long scan: what's analysed so far is kept; nothing scans again until you rescan or add a folder.
+        void cancelScan() { cancel.store (true); paused.store (true); }
+        bool isPaused() const { return paused.load(); }
         bool isScanning() const { return scanning.load(); }
         int scanDone() const { return done.load(); }
         int scanTotal() const { return total.load(); }
@@ -187,7 +190,7 @@ namespace SolutionDSP { namespace Crate {
         mutable std::mutex lock;
         juce::StringArray folders;
         std::map<juce::String, Entry> byPath;
-        std::atomic<bool> wantScan { false }, scanning { false };
+        std::atomic<bool> wantScan { false }, scanning { false }, cancel { false }, paused { false };
         std::atomic<int> done { 0 }, total { 0 }, changes { 0 };
         juce::uint32 lastScanMs = 0;
         juce::ThreadPool pool { 2 };
@@ -202,7 +205,7 @@ namespace SolutionDSP { namespace Crate {
         {
             while (! threadShouldExit())
             {
-                if (wantScan.exchange (false) || juce::Time::getMillisecondCounter() - lastScanMs > 120000) scan();   // watch folders: new beats show up
+                if (wantScan.exchange (false) || (! paused.load() && juce::Time::getMillisecondCounter() - lastScanMs > 120000)) scan();   // watch folders: new beats show up
                 wait (2000);
             }
         }
@@ -211,14 +214,18 @@ namespace SolutionDSP { namespace Crate {
         {
             scanning.store (true);
             std::vector<juce::File> files;
+            cancel.store (false);
             for (auto& folder : getFolders())
                 for (const auto& it : juce::RangedDirectoryIterator (juce::File (folder), true, "*", juce::File::findFiles))
+                {
+                    if (cancel.load() || threadShouldExit()) break;
                     if (extensions().contains (it.getFile().getFileExtension().toLowerCase())) files.push_back (it.getFile());
+                }
             total.store ((int) files.size()); done.store (0);
             int sinceSave = 0;
             for (auto& f : files)
             {
-                if (threadShouldExit() || wantScan.load()) break;
+                if (threadShouldExit() || wantScan.load() || cancel.load()) break;
                 Entry e;
                 const bool cached = find (f.getFullPathName(), e) && (e.analysed || e.failed) && e.size == f.getSize()
                                     && e.modMs == f.getLastModificationTime().toMilliseconds();

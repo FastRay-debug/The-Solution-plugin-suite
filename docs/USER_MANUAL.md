@@ -342,9 +342,26 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 - **Autopilot (4 or 8 bars):** a new best-fitting beat every few bars while you listen. **K** keeps it (shortlist), **X** skips.
 - **≈ More like this (M):** sorts the crate by how much each beat sounds like the one playing.
 - **Hot cues 1–4:** Shift+click (or Shift+1–4) sets a cue; click jumps the beat there from the next bar.
-- **Line it up:** drag across the waveform to choose where the beat sits against your song; ◄ ► nudge 10 ms (Shift = 1 ms);
-  −1 / +1 beat.
-- **Mix:** beat level, vocal level, duck the beat while you sing, low cut on the beat, **Match loudness** (on: every beat at the
+- **Line it up:** drag across the waveform to choose where the beat sits against your song; **−5 ms / +5 ms** nudge it (Shift =
+  1 ms; **hold** a button to keep going); **−8 −4 −1 / +1 +4 +8** move it whole beats (keys **[ ]**, Shift = 4, Alt = 8). The
+  readout between the ms buttons shows where this beat sits (double-click it to reset). **Every beat keeps its own nudge**,
+  saved in your session: come back to a beat and it's exactly where you left it.
+- **◎ AUTO-ALIGN (A):** The Crate lines every beat up with where your vocals really sit: the beat's grid on your syllables (so a
+  song recorded over a beat that wasn't on the DAW's grid still lines up) and its hook under your hook. Your own nudges always
+  win. **ALIGN NOW (Shift+A)** does it once. If a beat drifts off where your vocals are, a **BEAT 23 ms early · FIX** chip shows
+  up; click it to fix.
+- **🎤 LOAD VOCAL… (V):** load your vocal (a stem or a bounce). The Crate **plays it under every beat**, locked to the song, and
+  learns your song from it straight away (no play-through). Perfect for the **Standalone app** or a session without the vocal.
+  A WAV bounced from your DAW starts where it was bounced from (its time stamp); otherwise at bar 1, and **⇤** moves it to the
+  playhead. **▶ PLAYING / ■ LEARN ONLY** switches it: if this track already has your vocal, The Crate only learns from the file.
+  **✕** unloads it. It comes back with your session (file, start, on/off).
+- **Drag a vocal file onto the Crate screen** to teach it your song only: a DAW-bounced WAV lands where it was bounced from; any
+  other file is found in your song the moment you press play. The first time you open The Crate, a card suggests this and
+  auto-align; turn either off any time.
+- **◀ ▶ next to the beat name** plays the previous / next track in the list (from the next bar; click fast to skip several).
+  **◀ ▶ in NEXT UP** (or **, .**) steps through the candidates before you DROP.
+- **Autopilot:** a new beat every **4, 8 or 16 bars**; 🎲 picks at random instead of best fit first.
+- **Mix:** the **BEAT and VOCAL faders** on the Crate screen (double-click = 0 dB, with a beat meter), and in the side panel: duck the beat while you sing, low cut on the beat, **Match loudness** (on: every beat at the
   same loudness, so a louder beat never wins just for being louder).
 - **Vocals from other tracks:** set *Sidechain Send* on those tracks' Solution plugins, then *Vocals: + Sidechain A–D* here.
 - **It learns your song.** While your song plays through once, The Crate listens to your vocal bar by bar and works out where your
@@ -365,7 +382,11 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
   next beat; tap stars to rate it.
 - **Tuning check:** beats tuned away from A = 440 Hz are corrected to your vocals' tuning automatically when the key match is on.
 - **Preview:** DAW stopped? ▶ PREVIEW plays from The Crate's own clock.
-- **↶ BACK / Ctrl+Z** returns to the beat before; **■ STOP** turns the beat off; ★ stars beats; the filters show ★ only, beats that
+- **Big folders:** **✕ CANCEL** next to "analysing…" stops a long scan; the beats done so far stay, ⟳ carries on later.
+- **Space** plays / stops your DAW even while the plugin window has the keyboard (Windows; on Mac click the DAW first).
+- **◀ BACK** (top left of every screen that opens over the plugin, or Esc) takes you back. In DJ view it says **BACK TO MY
+  SONG** and returns to beat swapping.
+- **↶ LAST BEAT / Ctrl+Z** returns to the beat before; **■ STOP** turns the beat off; ★ stars beats; the filters show ★ only, beats that
   fit your key, or a BPM range. Moved files are found again by name and size.
 
 ## 14. Safety, recovery and performance
@@ -507,7 +528,13 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 | F · R | Galaxy: tour · whole view |
 | / | Search |
 | Ctrl+Z | Previous beat |
-| Esc | Close |
+| [ · ] | Beat 1 earlier · later (Shift = 4, Alt = 8) |
+| Shift+, · Shift+. | Nudge 1 ms earlier · later |
+| , · . | Previous · next candidate in Next Up |
+| A · Shift+A | Auto-align on/off · align now |
+| V | Load your vocal |
+| Space | Play / stop the DAW |
+| Esc | Back (DJ view → beat swapping; otherwise close) |
 
 ### Basic view
 

@@ -40,6 +40,7 @@
 #include "CrateLibrary.h"
 #include "CrateRender.h"
 #include "CrateDj.h"
+#include "CrateAlign.h"
 #include "VoidCore.h"
 #include "OrbitCore.h"
 #include "LandCore.h"
@@ -249,6 +250,21 @@ public:
     juce::String crateArrange();
     void crateClearArrange();
     void crateForgetSong();
+    // Auto-align: line the beat's grid up with where your vocals really sit (and its hook with yours when known).
+    juce::String crateAutoAlignNow();
+    void crateSetAutoAlign (bool on) { apvts.state.setProperty ("crateAutoAlign", on, nullptr); if (on) crateAutoAlignNow(); }
+    bool crateAutoAlignOn() const { return (bool) apvts.state.getProperty ("crateAutoAlign", false); }
+    // Teach The Crate your song without playing it: a vocal file (Browse) or vocal samples dropped on the Crate screen.
+    // placeAt: "auto" (the file's BWF time stamp, else match it against the vocal the next time the DAW plays),
+    // "playhead" (it starts where the DAW's playhead is now), "match" (always match against the live vocal).
+    juce::String crateLoadVocalFile (const juce::File& f, const juce::String& placeAt, int play = -1);   // play: -1 auto, 0 learn only, 1 play it
+    // A loaded vocal (stem / bounce) that The Crate plays itself, locked to the song: for the Standalone app, or a session
+    // without the vocal in it. Saved with the session (the file path, where it starts, on/off).
+    struct VocalTake { juce::AudioBuffer<float> audio; double sampleRate = 44100.0; juce::String name, path; };
+    void crateTakeSetOn (bool on) { crateTakeOn.store (on); apvts.state.setProperty ("crateVocalOn", on, nullptr); }
+    void crateTakeToPlayhead();
+    void crateTakeUnload();
+    juce::String crateLoadVocalData (std::vector<float>&& mono, double fs, double bwfSec, const juce::String& name, const juce::String& placeAt);
     // Capture: record the vocal take while the song plays once (for the Versions Pack). Versions: render it over beats.
     void crateArmCapture (bool on);
     juce::String crateVersionsPack (const juce::StringArray& paths, const juce::String& songName);
@@ -567,7 +583,27 @@ private:
     size_t crateLearnIdx = 0; std::vector<float> crateLearnBuf; int crateLearnBar = -1; float crateLearnPrevE = 0.0f; int crateLearnFrame = 0; double crateLearnFrameE = 0;
     int crateVocalHook = -1; double crateVocalSwing = 0.0; std::vector<std::uint8_t> crateVocalPhrases;
     void crateLearn();
+    void crateLearnSamples (const std::vector<float>& x, const std::vector<double>& q);
     void crateLearnChunk (int bar);
+    void crateLearnStructure();
+    // every beat keeps its own nudge (saved in the session); the beat on its way out keeps its offsets until the switch
+    std::atomic<const void*> crateAltBeat { nullptr }; std::atomic<double> crateAltBeats { 0.0 }, crateAltMs { 0.0 };
+    juce::String crateOffsetsPath;                 // the beat the current offset parameters belong to
+    void crateRememberOffsets();
+    bool crateRecallOffsets (const juce::String& path);
+    void crateSetOffsets (double beats, double ms);
+    SolutionDSP::Crate::Align::Phase crateVocalPhase;   // last estimate of where the vocals sit against the DAW grid
+    double crateAlignAppliedMs = 0.0; bool crateAlignApplied = false; int crateAlignTicks = 0;
+    double crateDriftMs = 0.0;
+    // a dropped / browsed vocal waiting to be placed in the song
+    std::vector<float> crateDropMono; double crateDropFs = 0.0; std::vector<float> crateDropEnv;
+    juce::String crateDropName, crateSongSource;   // "" / "live" / "file: name"
+    bool crateDropPending = false; std::vector<float> crateDropLive; double crateDropLivePpq0 = -1.0, crateDropLiveLastPpq = -1.0; size_t crateDropIdx = 0;
+    void crateDropPlace (double startPpq);
+    std::shared_ptr<VocalTake> crateTake; std::vector<std::shared_ptr<VocalTake>> crateTakeKeep;
+    std::atomic<const VocalTake*> crateTakePlay { nullptr }; std::atomic<double> crateTakePpq { 0.0 }; std::atomic<bool> crateTakeOn { false };
+    void crateTakeSave();
+    void crateDropMatchTick();
     // auto-arrange bar map, double-buffered for the audio thread
     std::array<std::array<std::int16_t, SolutionDSP::Crate::CrateCore::maxBars>, 2> crateMaps {};
     std::array<int, 2> crateMapLen {}; std::atomic<int> crateMapActive { 0 }, crateMapSeen { 0 };

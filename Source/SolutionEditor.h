@@ -38,6 +38,7 @@ private:
     void sendRackState();
     void sendRoomResult();
     std::unique_ptr<juce::FileChooser> micFileChooser, referenceChooser, crateChooser;
+    juce::MemoryBlock crateDropBytes; juce::String crateDropId; int crateDropParts = 0;   // a vocal dropped on the Crate screen, arriving in pieces
     void handleCrateCommand (const juce::var& data);
     void sendCrateList();
     int crateListSent = -1;
@@ -82,6 +83,7 @@ private:
     juce::String executeVoice (const SolutionVoice::Command& cmd);
     std::vector<SolutionVoice::ParamInfo> voiceParamTable() const;
     struct PopoutWindow;
+    bool sizingByCode = false;                 // the constructor picking a size isn't "you chose this size"
     std::unique_ptr<PopoutWindow> popout;      // declared after webView: closes first
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SolutionAudioProcessorEditor)

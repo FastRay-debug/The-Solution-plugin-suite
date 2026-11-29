@@ -2907,6 +2907,74 @@ static void testCrateVersions()
 }
 
 
+static void testCrateAlign()
+{
+    using namespace CrateTest;
+    namespace AL = SolutionDSP::Crate::Align;
+    std::printf ("The Crate auto-align...\n");
+    // where the vocals sit against the grid: syllables on the 16ths, all shifted 0.12 beats late (with a little human jitter)
+    {
+        std::mt19937 rng (11); std::normal_distribution<double> jit (0.0, 0.012); std::discrete_distribution<int> pos ({ 40, 12, 30, 12 });   // like a rapper: most on the beat, then the 'and', fewest on the 16ths
+        for (double shift : { 0.0, 0.12, -0.2 })
+        {
+            std::vector<double> fr;
+            for (int i = 0; i < 400; ++i) { const int k = pos (rng); const double at = k * 0.25 + shift + jit (rng); fr.push_back (at - std::floor (at)); }
+            const auto ph = AL::vocalPhase (fr);
+            EXPECT (std::abs (ph.beats - shift) < 0.02 && ph.confidence > 0.35, "auto-align finds the vocals' grid %.2f beats off (got %.3f, confidence %.2f)", shift, ph.beats, ph.confidence);
+        }
+        std::uniform_real_distribution<double> u (0.0, 1.0); std::vector<double> flat; for (int i = 0; i < 400; ++i) flat.push_back (u (rng));
+        EXPECT (AL::vocalPhase (flat).confidence < 0.35, "auto-align doesn't trust onsets with no grid (confidence %.2f)", AL::vocalPhase (flat).confidence);
+        EXPECT (AL::vocalPhase ({ 0.1, 0.2 }).confidence == 0.0, "auto-align waits for enough syllables");
+        EXPECT (std::abs (AL::nudgeMsForPhase (0.25, 120.0) + 125.0) < 1e-9, "a quarter beat late at 120 = the beat file moves 125 ms back");
+    }
+    // the nudge in the engine really moves the beat by that much: offsetMs = -125 at 120 BPM == offsetBeats = +0.25
+    {
+        const double sr = 48000.0;
+        auto beat = makeBeat (clickTrack (sr, 120.0, 20.0, 0.5), sr, false); beat->a.bpm = 120.0; beat->a.downbeatSec = 0.5;
+        CrateCore::Params pa; pa.offsetMs = AL::nudgeMsForPhase (0.25, 120.0);
+        CrateCore::Params pb; pb.offsetBeats = 0.25;
+        CrateCore a, b; a.prepare (sr, 512); b.prepare (sr, 512); a.requestBeat (beat.get(), true); b.requestBeat (beat.get(), true);
+        const auto oa = render (a, sr, 120.0, 6.0, 512, pa), ob = render (b, sr, 120.0, 6.0, 512, pb);
+        double d = 0, e = 0; for (int i = (int) sr; i < (int) (5 * sr); ++i) { d += std::abs (oa.getSample (0, i) - ob.getSample (0, i)); e += std::abs (ob.getSample (0, i)); }
+        EXPECT (e > 1.0 && d < e * 0.05, "auto-align's ms nudge = the same move in beats (difference %.4f)", d / juce::jmax (1e-9, e));
+        // every beat keeps its own offsets: the beat named in altBeat plays with the alt offsets
+        CrateCore::Params pc; pc.altBeat = beat.get(); pc.altOffsetBeats = 0.25; pc.offsetBeats = 3.0;
+        CrateCore c; c.prepare (sr, 512); c.requestBeat (beat.get(), true);
+        const auto oc = render (c, sr, 120.0, 6.0, 512, pc);
+        d = 0; for (int i = (int) sr; i < (int) (5 * sr); ++i) d += std::abs (oc.getSample (0, i) - ob.getSample (0, i));
+        EXPECT (d < e * 0.05, "a beat on its way out keeps its own nudge (difference %.4f)", d / juce::jmax (1e-9, e));
+    }
+    // a dropped vocal file: find where the live stretch sits inside it
+    {
+        std::mt19937 rng (5); std::uniform_real_distribution<float> u (-1, 1);
+        const double fs = 12000.0; std::vector<float> file ((size_t) (fs * 60));
+        double env = 0; for (size_t i = 0; i < file.size(); ++i) { if (i % 2400 == 0) env = u (rng) > 0 ? 0.6 : 0.02; file[i] = (float) env * u (rng); }   // words and gaps
+        const size_t at = (size_t) (fs * 23.37);
+        std::vector<float> live (file.begin() + (ptrdiff_t) at, file.begin() + (ptrdiff_t) (at + (size_t) (fs * 9)));
+        for (auto& v : live) v = v * 0.5f + 0.003f * u (rng);              // quieter, a little noise (a different mic gain / reverb send)
+        const auto ef = AL::envelope (file.data(), file.size(), fs), el = AL::envelope (live.data(), live.size(), fs);
+        const auto lag = AL::bestLag (ef, el);
+        EXPECT (std::abs (lag.frames - 2337) <= 1 && lag.score > 0.05, "dropped vocal found in the song (frame %d, want 2337, score %.2f)", lag.frames, lag.score);
+        std::vector<float> other (live.size()); for (auto& v : other) v = 0.3f * u (rng);
+        const auto el2 = AL::envelope (other.data(), other.size(), fs);
+        EXPECT (AL::bestLag (ef, el2).frames < 0 || AL::bestLag (ef, el2).score < 0.05, "a different vocal isn't matched");
+    }
+    // BWF time stamp from a WAV bounced by the DAW
+    {
+        const double sr = 48000.0;
+        auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("crate_bwf_" + juce::String (juce::Random::getSystemRandom().nextInt()) + ".wav");
+        auto meta = juce::WavAudioFormat::createBWAVMetadata ("vocal", "test", "ref", juce::Time::getCurrentTime(), (juce::int64) (sr * 12.5), "");
+        { juce::WavAudioFormat wav; std::unique_ptr<juce::OutputStream> os (f.createOutputStream());
+          std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), sr, 1, 24, meta, 0)); os.release();
+          juce::AudioBuffer<float> z (1, 4800); z.clear(); w->writeFromAudioSampleBuffer (z, 0, z.getNumSamples()); }
+        juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> r (fm.createReaderFor (f));
+        const double sec = r != nullptr ? AL::bwfSeconds (r->metadataValues, r->sampleRate) : -2.0;
+        EXPECT (std::abs (sec - 12.5) < 1e-6, "reads where the DAW bounced the vocal from (%.3f s, want 12.5)", sec);
+        r.reset(); f.deleteFile();
+        juce::StringPairArray none; EXPECT (AL::bwfSeconds (none, sr) < 0, "no time stamp = -1");
+    }
+}
+
 static void testCrateDj()
 {
     using namespace CrateTest;
@@ -3101,6 +3169,7 @@ int main()
     testCrateStructure();
     testCrateVersions();
     testCrateDj();
+    testCrateAlign();
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

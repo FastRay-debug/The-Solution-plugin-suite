@@ -292,6 +292,27 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
                }
            })
            .withEventListener ("voice", [this] (const juce::var& d) { handleVoice (d); })
+           .withEventListener ("hostTransport", [this] (const juce::var&)
+           {
+               // Space in the plugin window: the WebView keeps the key, so press the DAW's own play/stop key for it,
+               // then give the keyboard back to the plugin window.
+               const bool playing = audioProcessor.hostPlaying.load();
+               const auto keys = SolutionVoice::defaultTransportKeys (SolutionVoice::hostIdentity());
+               const auto saved = juce::JSON::parse (audioProcessor.getUiProperty (voiceKeysProp()));
+               const juce::String action = playing ? "stop" : "play";
+               const auto custom = saved.getProperty (action, {}).toString();
+               const auto key = custom.isNotEmpty() ? custom : (playing ? keys.stop : keys.play);
+               juce::String err;
+               if (! SolutionVoice::pressHostShortcut (key, getPeer() != nullptr ? getPeer()->getNativeHandle() : nullptr, err))
+               { emitToViews ("hostTransportResult", juce::var (err)); return; }
+               juce::Component::SafePointer<SolutionAudioProcessorEditor> safe (this);
+               juce::Timer::callAfterDelay (120, [safe]
+               {
+                   if (safe == nullptr) return;
+                   SolutionVoice::refocusPluginWindow (safe->getPeer() != nullptr ? safe->getPeer()->getNativeHandle() : nullptr);
+                   safe->webView.grabKeyboardFocus();
+               });
+           })
            .withEventListener ("curveWanted", [this] (const juce::var& d) { audioProcessor.curveWanted = (bool) d.getProperty ("on", false); lastCurveGen = -1; })
            .withEventListener ("voidRoom", [this] (const juce::var& d)
            {
@@ -610,9 +631,19 @@ SolutionAudioProcessorEditor::SolutionAudioProcessorEditor (SolutionAudioProcess
 
     setResizable (true, true);
     setResizeLimits (540, 320, 4320, 2560);
-    {   // the window size you chose last time (UI size slider / dragging the corner)
-        const float s = audioProcessor.getUiProperty ("uiScale").getFloatValue();
-        if (s >= 0.5f && s <= 4.0f) setSize (juce::roundToInt (1080 * s), juce::roundToInt (640 * s)); else setSize (1080, 640);
+    {   // Opens at a good size for the screen it's on: the size you chose last time (UI size slider / dragging the corner),
+        // otherwise most of the screen. Never bigger than the screen, so the window can't get stuck off the edge.
+        const auto& displays = juce::Desktop::getInstance().getDisplays();
+        const auto* d = displays.getDisplayForPoint (juce::Desktop::getMousePosition());
+        if (d == nullptr) d = displays.getPrimaryDisplay();
+        const auto area = d != nullptr ? d->userArea : juce::Rectangle<int> (0, 0, 1920, 1080);
+        const float maxS = juce::jmax (0.5f, juce::jmin (area.getWidth() * 0.97f / 1080.0f, area.getHeight() * 0.92f / 640.0f));
+        const float autoS = juce::jlimit (0.5f, maxS, juce::jmin (area.getWidth() * 0.88f / 1080.0f, area.getHeight() * 0.85f / 640.0f));
+        const float chosen = audioProcessor.getUiProperty ("uiScaleUser").getFloatValue();
+        const float s = (chosen >= 0.5f && chosen <= 4.0f) ? juce::jmin (chosen, maxS) : autoS;
+        sizingByCode = true;
+        setSize (juce::roundToInt (1080 * s), juce::roundToInt (640 * s));
+        sizingByCode = false;
     }
     startTimerHz (60);
 }
@@ -622,6 +653,7 @@ void SolutionAudioProcessorEditor::resized()
     webView.setBounds (getLocalBounds());
     const float s = (float) getWidth() / 1080.0f;
     audioProcessor.setUiProperty ("uiScale", juce::String (s, 3));
+    if (! sizingByCode && isShowing()) audioProcessor.setUiProperty ("uiScaleUser", juce::String (s, 3));   // you sized it: remember that
     emitToViews ("uiSize", juce::var ((int) std::round (s * 100.0f)));
 }
 
@@ -984,6 +1016,7 @@ void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
     else if (cmd == "addPath") { juce::File f (path); if (f.exists()) lib->addFiles ({ f }); sendCrateList(); }
     else if (cmd == "removeFolder") { lib->removeFolder (path); sendCrateList(); }
     else if (cmd == "rescan") lib->rescan();
+    else if (cmd == "cancelScan") { lib->cancelScan(); emitToViews ("crateError", juce::var ("OK:Scan stopped - the beats analysed so far are in your crate. ⟳ picks it up again.")); }
     else if (cmd == "play")
     {
         juce::Component::SafePointer<SolutionAudioProcessorEditor> safe (this);
@@ -1017,6 +1050,38 @@ void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
     }
     else if (cmd == "remote") audioProcessor.crateRemoteCommand (obj->getProperty ("what").toString(), obj->getProperty ("args"));
     else if (cmd == "forgetSong") audioProcessor.crateForgetSong();
+    else if (cmd == "autoAlign") audioProcessor.crateSetAutoAlign ((bool) obj->getProperty ("on"));
+    else if (cmd == "alignNow") emitToViews ("crateError", audioProcessor.crateAutoAlignNow());
+    else if (cmd == "takeOn") audioProcessor.crateTakeSetOn ((bool) obj->getProperty ("on"));
+    else if (cmd == "takePlayhead") { audioProcessor.crateTakeToPlayhead(); emitToViews ("crateError", juce::var ("OK:Your vocal now starts at the playhead")); }
+    else if (cmd == "takeUnload") audioProcessor.crateTakeUnload();
+    else if (cmd == "vocalBrowse")
+    {
+        const auto placeAt = obj->getProperty ("placeAt").toString();
+        crateChooser = std::make_unique<juce::FileChooser> ("Load your vocal (a stem or a bounce of the vocal track - a WAV from your DAW lands in the right place)", juce::File::getSpecialLocation (juce::File::userMusicDirectory), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg");
+        crateChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this, placeAt] (const juce::FileChooser& fc)
+        {
+            if (! fc.getResult().existsAsFile()) return;
+            emitToViews ("crateError", audioProcessor.crateLoadVocalFile (fc.getResult(), placeAt.isNotEmpty() ? placeAt : "auto"));
+        });
+    }
+    else if (cmd == "vocalData")
+    {   // a vocal dropped on the Crate screen: 16-bit mono in base64 pieces, put back together here
+        const auto id = obj->getProperty ("id").toString();
+        const int part = (int) obj->getProperty ("part"), parts = (int) obj->getProperty ("parts");
+        if (part == 0 || id != crateDropId) { crateDropId = id; crateDropBytes.reset(); crateDropParts = 0; }
+        juce::MemoryOutputStream mo (crateDropBytes, true);
+        if (! juce::Base64::convertFromBase64 (mo, obj->getProperty ("data").toString())) { crateDropId = {}; emitToViews ("crateError", juce::var ("Couldn't read the dropped file")); return; }
+        mo.flush();
+        if (++crateDropParts < parts) return;
+        const size_t n = crateDropBytes.getSize() / 2;
+        std::vector<float> mono (n);
+        const auto* p16 = static_cast<const std::int16_t*> (crateDropBytes.getData());
+        for (size_t i = 0; i < n; ++i) mono[i] = (float) (std::int16_t) juce::ByteOrder::swapIfBigEndian ((std::uint16_t) p16[i]) / 32768.0f;
+        crateDropBytes.reset(); crateDropId = {};
+        const double fs = (double) obj->getProperty ("fs"), bwf = (double) obj->getProperty ("bwf");
+        emitToViews ("crateError", audioProcessor.crateLoadVocalData (std::move (mono), fs > 0 ? fs : 11025.0, bwf, obj->getProperty ("name").toString(), obj->getProperty ("placeAt").toString()));
+    }
     else if (cmd == "preview") audioProcessor.crateSetPreview ((bool) obj->getProperty ("on"));
     else if (cmd == "stars") lib->setStars (path, (int) obj->getProperty ("stars"));
     else if (cmd == "cue") lib->setCue (path, (int) obj->getProperty ("slot"), (float) (double) obj->getProperty ("sec"));

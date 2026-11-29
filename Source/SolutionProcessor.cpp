@@ -1533,6 +1533,7 @@ void SolutionAudioProcessor::processStereoCore (juce::AudioBuffer<float>& buffer
             cp.vocalCents = manualKey >= 0 ? 0.0 : crateVocalCents.load (std::memory_order_relaxed);
             cp.tempoMult = (int) pv ("crate_tempo");
             cp.offsetBeats = pv ("crate_offset_beats"); cp.offsetMs = pv ("crate_offset_ms");
+            cp.altBeat = crateAltBeat.load (std::memory_order_acquire); cp.altOffsetBeats = crateAltBeats.load (std::memory_order_relaxed); cp.altOffsetMs = crateAltMs.load (std::memory_order_relaxed);
             cp.switchOnBar = pv ("crate_switch_bar") > 0.5f; cp.loop = pv ("crate_loop") > 0.5f;
             cp.lowCutHz = pv ("crate_lowcut"); cp.xfadeMs = pv ("crate_xfade"); cp.loudMatch = pv ("crate_loudmatch") > 0.5f;
             // duck the beat while the vocal is singing (smooth, up to -12 dB)
@@ -1556,6 +1557,24 @@ void SolutionAudioProcessor::processStereoCore (juce::AudioBuffer<float>& buffer
                     if (crateWriter->write (ch, numSamples)) crateCapSamples.fetch_add (numSamples);
                 }
             }
+            if (ct.playing && crateTakeOn.load (std::memory_order_relaxed))
+                if (const auto* tk = crateTakePlay.load (std::memory_order_acquire))
+                {   // the loaded vocal, read at the song position (constant tempo), resampled to the session rate
+                    const double start = crateTakePpq.load (std::memory_order_relaxed), bpm = juce::jmax (1.0, ct.bpm);
+                    const int chs = tk->audio.getNumChannels(), len = tk->audio.getNumSamples();
+                    for (int i = 0; i < numSamples; ++i)
+                    {
+                        const double q = ct.ppq + i / preparedSampleRate * bpm / 60.0;
+                        const double pos = (q - start) * 60.0 / bpm * tk->sampleRate;
+                        if (pos < 0.0 || pos >= len - 1) continue;
+                        const int k = (int) pos; const float fr = (float) (pos - k);
+                        for (int c = 0; c < 2; ++c)
+                        {
+                            const float* x = tk->audio.getReadPointer (juce::jmin (c, chs - 1));
+                            buffer.addSample (c, i, x[k] + (x[k + 1] - x[k]) * fr);
+                        }
+                    }
+                }
             crateCore.process (buffer.getWritePointer (0), buffer.getWritePointer (1), numSamples, ct, cp, crateVocalLatOn ? crateCore.vocalShiftLatency() : 0);
             crateHostPpq.store (ct.ppq); crateHostBpm.store (ct.bpm); crateHostBar.store (ct.beatsPerBar); crateRunning.store (ct.playing);
             if (crateDjOn.load (std::memory_order_relaxed))
@@ -2449,6 +2468,15 @@ void SolutionAudioProcessor::setStateInformation (const void* data, int sizeInBy
         std::vector<int> mp; for (auto& t : juce::StringArray::fromTokens (apvts.state.getProperty ("crateMap").toString(), ",", "")) if (t.isNotEmpty()) mp.push_back (t.getIntValue());
         crateMapSeen.store (crateMapActive.load()); crateSetMap (mp);
     }
+    if (isCrate()) crateOffsetsPath = apvts.state.getProperty ("crateBeat").toString();     // the restored offsets belong to that beat
+    if (isCrate())
+    {   // the loaded vocal comes back with the session, where it was, on or off
+        const juce::File vf (apvts.state.getProperty ("crateVocalFile").toString());
+        const double vp = (double) apvts.state.getProperty ("crateVocalPpq", 0.0); const bool von = (bool) apvts.state.getProperty ("crateVocalOn", false);
+        if (vf.existsAsFile())
+            juce::MessageManager::callAsync ([this, vf, vp, von, alive = std::weak_ptr<bool> (crateAlive)]
+            { if (! alive.lock()) return; crateLoadVocalFile (vf, "ppq:" + juce::String (vp, 6), von ? 1 : 0); crateTakeOn.store (von); crateTakePpq.store (vp); crateTakeSave(); });
+    }
     if (isCrate()) { const auto bp = apvts.state.getProperty ("crateBeat").toString(); if (bp.isNotEmpty()) juce::MessageManager::callAsync ([this, bp, alive = std::weak_ptr<bool> (crateAlive)] { if (alive.lock()) cratePlay (bp, true); }); }
     publishMatrixRoutes();
     if (moduleId == SolutionDSP::ModuleId::Bridge)
@@ -2538,6 +2566,19 @@ void SolutionAudioProcessor::cratePlay (const juce::String& path, bool immediate
         if (serial != crateLoadSerial) return;                          // a newer click won
         if (b == nullptr) { crateError = err; if (done) done (err); return; }
         crateError = {};
+        if (b->path != crateOffsetsPath)
+        {   // every beat keeps its own nudge: the one going out keeps its offsets until the switch, the new one gets its own
+            crateRememberOffsets();
+            crateAltBeats.store (pv ("crate_offset_beats")); crateAltMs.store (pv ("crate_offset_ms"));
+            crateAltBeat.store (crateNow != nullptr ? (const void*) crateNow.get() : nullptr, std::memory_order_release);
+            crateOffsetsPath = b->path;
+            crateAlignApplied = crateRecallOffsets (b->path);
+            if (! crateAlignApplied && crateAutoAlignOn())
+            {
+                crateNow = b;                                   // auto-align measures against this beat
+                crateAutoAlignNow();
+            }
+        }
         crateKeep.push_back (b); crateNow = b;
         if (wrapperType == wrapperType_Standalone) crateSetPreview (true);
         crateCore.requestBeat (b.get(), immediate);
@@ -2565,6 +2606,21 @@ void SolutionAudioProcessor::crateTick()
                          for (auto& p : crateDj.pads) if (p.load() == b.get()) return false;
                          return true; }), crateDjKeep.end());
     crateLearn();
+    crateDropMatchTick();
+    crateRememberOffsets();
+    if (++crateAlignTicks % 60 == 0 && crateNow != nullptr)
+    {   // auto-check: where the vocals sit against the grid now, and how far the beat is from that
+        crateVocalPhase = SolutionDSP::Crate::Align::vocalPhase (crateOnsetFrac);
+        const auto& a = crateNow->a;
+        const double eff = a.bpm * SolutionDSP::Crate::CrateCore::tempoFold (a.bpm, crateHostBpm.load(), (int) pv ("crate_tempo"));
+        if (crateVocalPhase.confidence > 0.35 && eff > 0)
+        {
+            const double want = SolutionDSP::Crate::Align::nudgeMsForPhase (crateVocalPhase.beats, eff);
+            crateDriftMs = (pv ("crate_offset_ms") - want) * eff / juce::jmax (1.0, crateHostBpm.load());   // file ms -> heard ms
+            if (crateAutoAlignOn() && ! crateAlignApplied) crateAutoAlignNow();
+        }
+        else crateDriftMs = 0.0;
+    }
     if (crateCapStarted.load() && ! crateRunning.load()) crateFinishCapture();     // transport stopped: the take is done
     // the vocal's key, from the last 30 s of singing (every ~3 s while there's voice)
     if (++crateTicks % 15 == 0 && crateCore.vocalActivity() > 0.003f && preparedSampleRate > 0)
@@ -2597,6 +2653,19 @@ juce::var SolutionAudioProcessor::crateStatus() const
     o->setProperty ("preview", cratePreview.load());
     o->setProperty ("songBars", (int) crateSong.size()); o->setProperty ("vocalHook", crateVocalHook); o->setProperty ("vocalSwing", std::round (crateVocalSwing * 1000.0) / 1000.0);
     o->setProperty ("arranged", crateMapLen[(size_t) crateMapActive.load()] > 0);
+    o->setProperty ("autoAlign", crateAutoAlignOn());
+    o->setProperty ("alignConf", std::round (crateVocalPhase.confidence * 100.0) / 100.0);
+    o->setProperty ("alignMs", std::round (crateVocalPhase.beats * 60000.0 / juce::jmax (1.0, crateHostBpm.load())));
+    o->setProperty ("driftMs", std::round (crateDriftMs));
+    o->setProperty ("songSource", crateSongSource);
+    if (crateTake != nullptr)
+    {
+        o->setProperty ("takeName", crateTake->name); o->setProperty ("takeOn", crateTakeOn.load());
+        o->setProperty ("takeBar", std::round ((crateTakePpq.load() / juce::jmax (1.0, crateHostBar.load()) + 1.0) * 10.0) / 10.0);
+        o->setProperty ("takeSec", std::round (crateTake->audio.getNumSamples() / crateTake->sampleRate));
+    }
+    o->setProperty ("dropPending", crateDropPending); o->setProperty ("dropName", crateDropName);
+    o->setProperty ("liveSec", crateDropPending ? (double) crateDropLive.size() / juce::jmax (1.0, crateCore.vocalFs()) : 0.0);
     if (auto* b = crateCore.playingBeat()) { o->setProperty ("beatHook", b->a.hookBar); o->setProperty ("beatSwing", std::round (b->a.swing * 1000.0) / 1000.0); o->setProperty ("beatBars", b->a.bars); }
     {
         juce::Array<juce::var> sl; for (auto& t : juce::StringArray::fromTokens (getUiProperty ("crateShortList"), "\n", "")) if (t.isNotEmpty()) sl.add (t);
@@ -2612,7 +2681,7 @@ juce::var SolutionAudioProcessor::crateStatus() const
     o->setProperty ("dj", crateDjStatus());
     o->setProperty ("ppq", crateHostPpq.load()); o->setProperty ("bpmHost", crateHostBpm.load()); o->setProperty ("beatsPerBar", crateHostBar.load()); o->setProperty ("running", crateRunning.load());
     o->setProperty ("error", crateError);
-    if (crateLib != nullptr) { o->setProperty ("scanning", crateLib->isScanning()); o->setProperty ("scanDone", crateLib->scanDone()); o->setProperty ("scanTotal", crateLib->scanTotal()); }
+    if (crateLib != nullptr) { o->setProperty ("scanning", crateLib->isScanning()); o->setProperty ("scanDone", crateLib->scanDone()); o->setProperty ("scanTotal", crateLib->scanTotal()); o->setProperty ("scanPaused", crateLib->isPaused()); }
     return juce::var (o);
 }
 
@@ -2642,6 +2711,14 @@ void SolutionAudioProcessor::crateLearn()
     std::vector<float> x; std::vector<double> q;
     crateLearnIdx = crateCore.readVocalSince (crateLearnIdx, x, q);
     if (x.empty()) return;
+    bool any = false; for (double v : q) if (v >= 0) { any = true; break; }
+    if (any && crateSongSource.isEmpty()) crateSongSource = "live";
+    crateLearnSamples (x, q);
+}
+
+// x: mono vocal at the vocal-tap rate; q: the song position (ppq) of each sample (-1 = DAW stopped)
+void SolutionAudioProcessor::crateLearnSamples (const std::vector<float>& x, const std::vector<double>& q)
+{
     const double bpb = juce::jmax (1.0, crateHostBar.load());
     const int frameLen = juce::jmax (8, (int) (0.005 * crateCore.vocalFs()));
     bool changed = false;
@@ -2653,7 +2730,7 @@ void SolutionAudioProcessor::crateLearn()
         crateLearnBuf.push_back (x[i]);
         if ((int) crateLearnBuf.size() >= 2048) crateLearnChunk (bar);
         auto& sb = crateSong[bar]; sb.energy += x[i] * x[i]; sb.samples++; changed = true;
-        // onsets (for the singer's swing): energy jumps of more than 6 dB in 5 ms frames
+        // onsets (for the singer's swing and the auto-align grid): energy jumps of more than 6 dB in 5 ms frames
         crateLearnFrameE += x[i] * x[i];
         if (++crateLearnFrame >= frameLen)
         {
@@ -2662,7 +2739,12 @@ void SolutionAudioProcessor::crateLearn()
             crateLearnPrevE = e; crateLearnFrame = 0; crateLearnFrameE = 0;
         }
     }
-    if (! changed || crateSong.size() < 8) return;
+    if (changed) crateLearnStructure();
+}
+
+void SolutionAudioProcessor::crateLearnStructure()
+{
+    if (crateSong.size() < 8) return;
     // structure: chroma + energy per bar, from the first to the last bar heard
     const int first = crateSong.begin()->first, last = crateSong.rbegin()->first;
     if (last - first > SolutionDSP::Crate::CrateCore::maxBars) return;
@@ -2681,10 +2763,198 @@ void SolutionAudioProcessor::crateLearn()
     }
 }
 
+// ---- The Crate: every beat keeps its own nudge (saved in the session)
+void SolutionAudioProcessor::crateRememberOffsets()
+{
+    if (crateOffsetsPath.isEmpty()) return;
+    const double b = pv ("crate_offset_beats"), ms = pv ("crate_offset_ms");
+    auto all = juce::JSON::parse (apvts.state.getProperty ("crateOffsets").toString());
+    if (! all.isObject()) all = juce::var (new juce::DynamicObject());
+    const auto cur = all.getProperty (crateOffsetsPath, {});
+    const bool same = cur.isArray() && cur.size() == 2 && std::abs ((double) cur[0] - b) < 1e-6 && std::abs ((double) cur[1] - ms) < 1e-4;
+    if (same) return;
+    if (! cur.isArray() && std::abs (b) < 1e-9 && std::abs (ms) < 1e-6) return;    // nothing to remember yet
+    juce::Array<juce::var> v { b, ms };
+    all.getDynamicObject()->setProperty (crateOffsetsPath, v);
+    apvts.state.setProperty ("crateOffsets", juce::JSON::toString (all, true), nullptr);
+    crateAlignApplied = true;      // a nudge by hand (or auto-align) wins over auto-align from now on
+}
+
+bool SolutionAudioProcessor::crateRecallOffsets (const juce::String& path)
+{
+    const auto v = juce::JSON::parse (apvts.state.getProperty ("crateOffsets").toString()).getProperty (path, {});
+    if (! v.isArray() || v.size() != 2) return false;
+    crateSetOffsets ((double) v[0], (double) v[1]);
+    return true;
+}
+
+void SolutionAudioProcessor::crateSetOffsets (double beats, double ms)
+{
+    auto set = [this] (const char* id, double val)
+    {
+        if (auto* prm = apvts.getParameter (id)) { prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 ((float) val)); prm->endChangeGesture(); }
+    };
+    set ("crate_offset_beats", juce::jlimit (-1024.0, 1024.0, beats));
+    set ("crate_offset_ms", juce::jlimit (-250.0, 250.0, ms));
+}
+
+// ---- The Crate: auto-align (the beat's grid onto where your vocals really sit; its hook under your hook)
+juce::String SolutionAudioProcessor::crateAutoAlignNow()
+{
+    const auto b = crateNow;
+    if (b == nullptr) return "Play a beat first";
+    crateVocalPhase = SolutionDSP::Crate::Align::vocalPhase (crateOnsetFrac);
+    const double bpb = juce::jmax (1.0, crateHostBar.load());
+    const double eff = b->a.bpm * SolutionDSP::Crate::CrateCore::tempoFold (b->a.bpm, crateHostBpm.load(), (int) pv ("crate_tempo"));
+    double beats = pv ("crate_offset_beats"), ms = pv ("crate_offset_ms");
+    juce::StringArray did;
+    if (crateVocalHook >= 0 && b->a.hookBar >= 0) { beats = (crateVocalHook - b->a.hookBar) * bpb; did.add ("hook on your hook"); }
+    const bool grid = crateVocalPhase.confidence > 0.35 && eff > 0;
+    if (grid)
+    {
+        ms = SolutionDSP::Crate::Align::nudgeMsForPhase (crateVocalPhase.beats, eff);
+        did.add ("grid on your vocals (" + juce::String (crateVocalPhase.beats * 60000.0 / juce::jmax (1.0, crateHostBpm.load()), 0) + " ms)");
+    }
+    if (did.isEmpty()) return "Play a bit more of your song (or drop your vocal file on the Crate) so The Crate can hear where you sit";
+    crateSetOffsets (beats, ms);
+    crateAlignApplied = grid; crateAlignAppliedMs = ms; crateDriftMs = 0.0;
+    crateRememberOffsets();
+    return "OK:Auto-aligned: " + did.joinIntoString (" · ");
+}
+
+// ---- The Crate: learn the song from a vocal file instead of playing it through
+juce::String SolutionAudioProcessor::crateLoadVocalFile (const juce::File& f, const juce::String& placeAt, int play)
+{
+    juce::AudioFormatManager fm; fm.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> r (fm.createReaderFor (f));
+    if (r == nullptr) return "Can't read " + f.getFileName();
+    if (r->lengthInSamples > (juce::int64) (r->sampleRate * 60 * 20)) return "That file is over 20 minutes - load just the vocal";
+    auto tk = std::make_shared<VocalTake>();
+    tk->audio.setSize ((int) juce::jmin (2u, r->numChannels), (int) r->lengthInSamples);
+    r->read (&tk->audio, 0, tk->audio.getNumSamples(), 0, true, tk->audio.getNumChannels() > 1);
+    tk->sampleRate = r->sampleRate; tk->name = f.getFileNameWithoutExtension(); tk->path = f.getFullPathName();
+    std::vector<float> mono ((size_t) tk->audio.getNumSamples());
+    for (int i = 0; i < tk->audio.getNumSamples(); ++i) { float m = 0; for (int c = 0; c < tk->audio.getNumChannels(); ++c) m += tk->audio.getSample (c, i); mono[(size_t) i] = m / (float) tk->audio.getNumChannels(); }
+    const double bwf = SolutionDSP::Crate::Align::bwfSeconds (r->metadataValues, r->sampleRate);
+    // play it? auto: yes, unless your vocal is already playing in this track (then it only teaches The Crate the song)
+    const bool on = play > 0 || (play < 0 && crateSongSource != "live");
+    const double bpm = crateHostBpm.load() > 1.0 ? crateHostBpm.load() : 120.0;
+    double startPpq = 0.0;                                         // bar 1, unless the file says where it was bounced from
+    if (placeAt.startsWith ("ppq:")) startPpq = placeAt.fromFirstOccurrenceOf ("ppq:", false, false).getDoubleValue();
+    else if (placeAt == "playhead") startPpq = crateHostPpq.load();
+    else if (bwf >= 0.0) startPpq = bwf * bpm / 60.0;
+    crateTake = tk; crateTakeKeep.push_back (tk); if (crateTakeKeep.size() > 3) crateTakeKeep.erase (crateTakeKeep.begin());
+    crateTakePpq.store (startPpq); crateTakePlay.store (tk.get(), std::memory_order_release); crateTakeOn.store (on);
+    crateTakeSave();
+    // a vocal that plays: learn it at the same place. Learn-only: as asked (time stamp / playhead / match it live).
+    auto res = crateLoadVocalData (std::move (mono), r->sampleRate, bwf, tk->name, on ? "ppq:" + juce::String (startPpq, 6) : placeAt);
+    if (on && res.startsWith ("OK:"))
+        res = "OK:" + tk->name + " loaded - it plays from bar " + juce::String (startPpq / juce::jmax (1.0, crateHostBar.load()) + 1.0, 1) + (bwf >= 0 ? " (its time stamp)" : "") + ". ⇤ moves it to the playhead.";
+    return res;
+}
+
+void SolutionAudioProcessor::crateTakeSave()
+{
+    apvts.state.setProperty ("crateVocalFile", crateTake != nullptr ? crateTake->path : juce::String(), nullptr);
+    apvts.state.setProperty ("crateVocalPpq", crateTakePpq.load(), nullptr);
+    apvts.state.setProperty ("crateVocalOn", crateTakeOn.load(), nullptr);
+}
+
+void SolutionAudioProcessor::crateTakeToPlayhead()
+{
+    if (crateTake == nullptr) return;
+    crateTakePpq.store (crateHostPpq.load());
+    crateTakeSave();
+}
+
+void SolutionAudioProcessor::crateTakeUnload()
+{
+    crateTakeOn.store (false); crateTakePlay.store (nullptr, std::memory_order_release);
+    crateTake = nullptr;          // stays alive in crateTakeKeep until the audio thread can't be reading it
+    crateTakeSave();
+}
+
+juce::String SolutionAudioProcessor::crateLoadVocalData (std::vector<float>&& mono, double fs, double bwfSec, const juce::String& name, const juce::String& placeAt)
+{
+    if (mono.size() < (size_t) (fs * 4)) return "That vocal is too short (needs a few seconds at least)";
+    // to the vocal tap's rate (simple box filter + linear interpolation is plenty for envelopes and chroma up to 2 kHz)
+    const double to = crateCore.vocalFs();
+    const int box = juce::jmax (1, (int) std::floor (fs / to));
+    std::vector<float> sm (mono.size());
+    { double acc = 0; for (size_t i = 0; i < mono.size(); ++i) { acc += mono[i]; if (i >= (size_t) box) acc -= mono[i - (size_t) box]; sm[i] = (float) (acc / box); } }
+    const size_t n = (size_t) std::floor ((double) mono.size() * to / fs);
+    crateDropMono.assign (n, 0.0f);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const double p = i * fs / to; const size_t k = (size_t) p; const double fr = p - (double) k;
+        crateDropMono[i] = k + 1 < sm.size() ? (float) (sm[k] * (1 - fr) + sm[k + 1] * fr) : sm[juce::jmin (k, sm.size() - 1)];
+    }
+    crateDropFs = to; crateDropName = name;
+    crateDropEnv = SolutionDSP::Crate::Align::envelope (crateDropMono.data(), crateDropMono.size(), to);
+    const double bpm = crateHostBpm.load() > 1.0 ? crateHostBpm.load() : 120.0;
+    if (placeAt.startsWith ("ppq:")) { crateDropPlace (placeAt.fromFirstOccurrenceOf ("ppq:", false, false).getDoubleValue()); return "OK:Learned " + name; }
+    if (placeAt == "playhead") { crateDropPlace (crateHostPpq.load()); return "OK:Learned " + name + " from the playhead"; }
+    if (placeAt != "match" && bwfSec >= 0.0) { crateDropPlace (bwfSec * bpm / 60.0); return "OK:Learned " + name + " at its time stamp (" + juce::String (bwfSec, 2) + " s)"; }
+    crateDropPending = true; crateDropLive.clear(); crateDropLivePpq0 = -1.0; crateDropLiveLastPpq = -1.0;
+    crateDropIdx = crateCore.vocalWriteIndex();       // only what plays from now on
+    return "OK:Got " + name + " - press play anywhere in your song: The Crate finds where it sits in a few seconds";
+}
+
+void SolutionAudioProcessor::crateDropPlace (double startPpq)
+{
+    if (crateDropMono.empty()) return;
+    crateForgetSong();
+    const double bpm = crateHostBpm.load() > 1.0 ? crateHostBpm.load() : 120.0;
+    std::vector<double> q (crateDropMono.size());
+    for (size_t i = 0; i < q.size(); ++i) q[i] = startPpq + (double) i / crateDropFs * bpm / 60.0;
+    for (auto& v : q) if (v < 0) v = 0;      // a vocal that starts before the session does: clamp, it's a pickup
+    crateLearnBar = -1; crateLearnBuf.clear(); crateLearnPrevE = 0; crateLearnFrame = 0; crateLearnFrameE = 0;
+    crateLearnSamples (crateDropMono, q);
+    crateLearnChunk (crateLearnBar); crateLearnBar = -1;
+    crateLearnStructure();
+    crateSongSource = "file: " + crateDropName;
+    crateDropPending = false; crateDropMono.clear(); crateDropMono.shrink_to_fit(); crateDropLive.clear();
+    if (crateAutoAlignOn()) { crateAlignApplied = false; crateAutoAlignNow(); }
+}
+
+// While a dropped vocal waits for a place: collect the live vocal as the DAW plays, then find it in the file.
+void SolutionAudioProcessor::crateDropMatchTick()
+{
+    if (! crateDropPending) return;
+    std::vector<float> x; std::vector<double> q;
+    crateDropIdx = crateCore.readVocalSince (crateDropIdx, x, q);
+    const double fs = crateCore.vocalFs(), bpm = crateHostBpm.load() > 1.0 ? crateHostBpm.load() : 120.0;
+    for (size_t i = 0; i < x.size(); ++i)
+    {
+        const double expect = crateDropLiveLastPpq + 1.0 / fs * bpm / 60.0;
+        if (q[i] < 0 || (crateDropLiveLastPpq >= 0 && std::abs (q[i] - expect) > 0.05)) { crateDropLive.clear(); crateDropLivePpq0 = -1.0; }   // stopped / jumped: start over
+        if (q[i] < 0) { crateDropLiveLastPpq = -1.0; continue; }
+        if (crateDropLive.empty()) crateDropLivePpq0 = q[i];
+        crateDropLive.push_back (x[i]); crateDropLiveLastPpq = q[i];
+    }
+    if (crateDropLive.size() < (size_t) (fs * 8) || crateDropFs <= 0) return;
+    const auto live = SolutionDSP::Crate::Align::envelope (crateDropLive.data(), crateDropLive.size(), fs);
+    const auto lag = SolutionDSP::Crate::Align::bestLag (crateDropEnv, live);
+    if (lag.frames >= 0 && lag.score > 0.05)
+    {
+        const double hop = std::round (crateDropFs * 0.01) / crateDropFs;            // seconds per envelope frame
+        crateDropPlace (crateDropLivePpq0 - lag.frames * hop * bpm / 60.0);
+        return;
+    }
+    if (crateDropLive.size() > (size_t) (fs * 30))       // nothing clear yet: keep the last 15 s and keep listening
+    {
+        const size_t drop = crateDropLive.size() - (size_t) (fs * 15);
+        crateDropLive.erase (crateDropLive.begin(), crateDropLive.begin() + (ptrdiff_t) drop);
+        crateDropLivePpq0 += drop / fs * bpm / 60.0;
+    }
+}
+
 void SolutionAudioProcessor::crateForgetSong()
 {
     crateSong.clear(); crateOnsetFrac.clear(); crateLearnBuf.clear(); crateLearnBar = -1;
     crateVocalHook = -1; crateVocalSwing = 0.0; crateVocalSwingA.store (0.0); crateVocalPhrases.clear();
+    crateLearnPrevE = 0; crateLearnFrame = 0; crateLearnFrameE = 0;
+    crateSongSource = {}; crateVocalPhase = {}; crateDriftMs = 0.0;
 }
 
 juce::String SolutionAudioProcessor::crateAlignHook()
