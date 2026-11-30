@@ -53,6 +53,7 @@ Name: "formats\standalone"; Description: "Standalone apps + Start Menu shortcuts
 Name: "utility";            Description: "Solution Utility (diagnostics: CPU cores, GPU, every Solution plugin)"; Types: full custom
 Name: "skins";              Description: "Default skin (more skins + the Skin Editor: separate Skins installer)"; Types: full custom
 Name: "facetrack";          Description: "Webcam head tracking (offline face model, about 23 MB)"; Types: full custom
+Name: "models3d";           Description: "3D models (The Crate's real turntables and mixer, about 12 MB)"; Types: full custom
 Name: "modules";            Description: "Modules";                             Types: full custom
 Name: "modules\bunker"; Description: "The Bunker"; Types: full custom
 Name: "modules\stage"; Description: "The Stage"; Types: full custom
@@ -206,6 +207,7 @@ Source: "{#Src}\Standalone\The Crate.exe"; DestDir: "{app}\Standalone"; Componen
 ; Shared skins
 Source: "{#Src}\Skins\lincoln69.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: skins; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#Src}\FaceTracking\*"; DestDir: "{commonappdata}\Billet Audio\The Solution\FaceTracking"; Components: facetrack; Flags: ignoreversion skipifsourcedoesntexist
+Source: "packaging\models3d\*.glb"; DestDir: "{commonappdata}\Billet Audio\The Solution\Models3D"; Components: models3d; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
 Name: "{group}\Solution Utility"; Filename: "{app}\Utility\Solution Utility.exe"; Components: utility

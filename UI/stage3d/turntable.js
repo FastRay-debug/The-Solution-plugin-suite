@@ -11,6 +11,52 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+// ---------------------------------------------------------------- the real 3D model (optional install)
+// Photoreal rig made from the Gemini art (Pixal3D -> Blender). Installed once for the whole suite in
+// <shared>/The Solution/Models3D and served at /models3d/. Without it the code-built rig below is used.
+// Named nodes: plinth_a/b, mixer, spin_a/b (platter+slipmat+name+record spin here), arm_a/b (tonearm pivot),
+// knob_01..12, fader_a/b, crossfader, pitch_a/b (glTF extras: travel_min/max in metres), slipmat_name_a/b.
+const MODEL_URL = '/models3d/crate_rig.glb';
+let modelPromise = null;
+function loadCrateModel() {
+  if (!modelPromise) modelPromise = new Promise((res, rej) => { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); l.load(MODEL_URL, res, undefined, rej); });
+  return modelPromise;
+}
+// The name on the rig (slipmat, mixer sticker, black deck). "BILLET AUDIO WORKS" is part of the model and can't be changed.
+const DEFAULT_NAME = 'Fast Ray the Engineer';
+let rigName = DEFAULT_NAME;
+const liveRigs = new Set();
+function splitName(n) {                       // "Fast Ray the Engineer" -> ["FAST RAY", "the Engineer"]
+  const w = n.trim().split(/\s+/); if (w.length < 3 && n.length < 14) return [n.toUpperCase(), ''];
+  let i = w.findIndex((x, k) => k > 0 && /^(the|da|tha|aka|a\.k\.a\.)$/i.test(x)); if (i < 1) i = Math.ceil(w.length / 2);
+  return [w.slice(0, i).join(' ').toUpperCase(), w.slice(i).join(' ')];
+}
+function nameSlipmatTexture(name) {          // transparent: lies on the black felt
+  const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'), rand = rnd(31);
+  const [a, b] = splitName(name);
+  drawPiece(g, a, 512, b ? 440 : 512, Math.min(210, 1500 / Math.max(4, a.length)), PALETTES[0], rand, -0.1);
+  if (b) drawTag(g, b, 512 - Math.min(380, b.length * 26), 650, 110, '#ffe600', rand, -0.06);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = false; return t;
+}
+function nameStickerTexture(name) {          // the handwriting field of the HELLO sticker
+  const c = document.createElement('canvas'); c.width = 512; c.height = 214; const g = c.getContext('2d');
+  g.fillStyle = '#f4f2ee'; g.fillRect(0, 0, 512, 214);
+  const n = name.length > 14 ? splitName(name) : [name, ''];
+  g.fillStyle = '#16161a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const size = n[1] ? 70 : Math.min(120, 1100 / Math.max(6, name.length));
+  g.font = `italic ${size}px "Segoe Print", "Brush Script MT", "Segoe Script", cursive`;
+  if (n[1]) { g.fillText(n[0].charAt(0) + n[0].slice(1).toLowerCase(), 256, 70); g.fillText(n[1], 256, 150); } else g.fillText(name, 256, 112);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function nameDeckTexture(name) {             // spray paint along the black deck's front
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 300; const g = c.getContext('2d'), rand = rnd(53);
+  drawPiece(g, name.toUpperCase(), 1024, 150, Math.min(190, 3000 / Math.max(6, name.length)), PALETTES[2], rand, -0.02);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
 
 // ---------------------------------------------------------------- graffiti
 const PALETTES = [
@@ -149,6 +195,100 @@ class Rig {
     this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.4, 2.2));   // only lamps / LEDs bloom, not the paint this.composer.addPass(new OutputPass());
     this.ray = new THREE.Raycaster(); this.bindInput();
     this.t0 = performance.now(); this.alive = true; this.raf = requestAnimationFrame(() => this.frame());
+    liveRigs.add(this);
+    if (mode !== 'mini') loadCrateModel().then(g => { if (this.alive) this.attachModel(g.scene.clone(true)); })
+      .catch(e => console.info('Crate 3D model not installed - using the code-built rig.', e && e.message));
+  }
+
+  // ---------------- the real model: swap the code-built gear for it, keep every control working
+  attachModel(root) {
+    this.decks.forEach(d => this.scene.remove(d.g)); if (this.mixer) this.scene.remove(this.mixer.g);
+    this.parts = []; this.model = root;
+    root.position.set(0, -0.02, 0.19);                  // feet on the table, centred front-to-back
+    this.scene.add(root); root.updateMatrixWorld(true);
+    const N = (n) => root.getObjectByName(n), v = new THREE.Vector3();
+    // a soft studio to reflect, so the brushed metal reads as metal instead of black chrome
+    if (!this.envTex) { const pm = new THREE.PMREMGenerator(this.renderer); this.envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); }
+    this.scene.environment = this.envTex;
+    // real model = real surfaces: softer key light, and only true lights (LEDs, lamps) bloom
+    this.scene.traverse(o => { if (o.isSpotLight) o.intensity *= 0.5; });
+    const bloom = this.composer.passes.find(p => p instanceof UnrealBloomPass); if (bloom) bloom.threshold = 3.2;
+    root.traverse(o => { if (o.isMesh && o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material];
+      ms.forEach(m => { if (m.map) m.map.anisotropy = 8; if (!('metalness' in m)) return;
+        // the AI-made metal/roughness maps read as mirror chrome under stage lights: use an even satin finish
+        if (m.metalnessMap || m.roughnessMap) { m.metalnessMap = null; m.roughnessMap = null; m.metalness = 0.35; m.roughness = 0.55; }
+        else if (/^record/.test(m.name)) { m.metalness = 0; m.roughness = 0.72; m.envMapIntensity = 0.04; return; }   // vinyl: soft sheen, no hot spot
+        else { m.metalness = Math.min(m.metalness, 0.5); m.roughness = Math.max(m.roughness, 0.45); }
+        m.envMapIntensity = 0.35; m.needsUpdate = true; }); } });
+    const reach = (arm) => {                            // pivot -> stylus, in the arm's own (unrotated) frame
+      let L = 0; const inv = new THREE.Matrix4().copy(arm.matrixWorld).invert();
+      arm.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position, m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+        for (let i = 0; i < p.count; i += 3) { v.fromBufferAttribute(p, i).applyMatrix4(m); L = Math.max(L, Math.hypot(v.x, v.z)); } });
+      return L; };
+    const radius = (o) => { const b = new THREE.Box3().setFromObject(o); return (b.max.x - b.min.x) / 2; };
+    const proxyMat = new THREE.MeshBasicMaterial({ visible: false });
+    this.decks = ['a', 'b'].map((t, k) => {
+      const spin = N('spin_' + t), arm = N('arm_' + t), plinth = N('plinth_' + t), rec = N('record_' + t);
+      const box = new THREE.Box3().setFromObject(plinth);
+      const start = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.03, 0.05), proxyMat);   // start/stop: front-left corner
+      start.position.set(box.min.x + 0.06, box.max.y - 0.01, box.max.z - 0.04); start.userData.action = ['play', k]; this.scene.add(start);
+      let name = null; N('slipmat_name_' + t)?.traverse(o => { if (o.isMesh && !name) name = o; });   // the mesh may sit one level down
+      this.addPart(spin, 'PLATTER · SLIPMAT · VINYL', new THREE.Vector3(0, 0.22, 0));
+      this.addPart(arm, 'TONEARM', new THREE.Vector3(0.06, 0.16, -0.06));
+      this.addPart(plinth, k ? 'DECK B' : 'DECK A · BILLET AUDIO WORKS', new THREE.Vector3(0, 0, 0));
+      return { g: plinth, platter: new THREE.Object3D(), slip: new THREE.Object3D(), record: spin, rec, recMat: null, arm, start, startMat: new THREE.MeshStandardMaterial(),
+        pcap: N('pitch_' + t), nameMesh: name, L: reach(arm), R: rec ? radius(rec) : 0.12, spinAng: 0, armAng: 0, name: null, key: null };
+    });
+    const knobs = []; for (let i = 1; i <= 12; i++) { const o = N('knob_' + String(i).padStart(2, '0')); if (o) knobs.push(o); }
+    const cross = N('crossfader'); if (cross) cross.userData.action = ['xfade'];
+    this.mixer = { g: N('mixer'), knobs, caps: [N('fader_a'), N('fader_b')], xcap: cross, leds: [[], []] };
+    this.addPart(this.mixer.g, 'BATTLE MIXER', new THREE.Vector3(0, 0, 0));
+    [...knobs, ...this.mixer.caps, cross, ...this.decks.map(d => d.pcap)].forEach(o => o && this.addPart(o, '', new THREE.Vector3(0, 0.12, 0)));
+    // name decals: mixer sticker (writing field under the red HELLO band) and the black deck's front
+    const decal = (w, h, x, y, z, tex) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.9, color: 0xcfcfcf, envMapIntensity: 0.1, polygonOffset: true, polygonOffsetFactor: -2 })); m.position.set(x, y, z); root.add(m); return m; };
+    this.sticker = decal(0.066, 0.032, -0.0125, 0.0595, 0.0012, null);
+    const pb = new THREE.Box3().setFromObject(N('plinth_b')); root.worldToLocal(pb.min); root.worldToLocal(pb.max);
+    this.deckTag = decal((pb.max.x - pb.min.x) * 0.85, 0.05, (pb.min.x + pb.max.x) / 2, pb.min.y + (pb.max.y - pb.min.y) * 0.5, pb.max.z + 0.0015, null);
+    this.addPart(this.sticker, '', new THREE.Vector3(0, 0, 0)); this.addPart(this.deckTag, '', new THREE.Vector3(0, 0, 0));
+    this.applyName();
+    (this.state.decks || []).forEach((dk, k) => { if (this.decks[k]) { this.decks[k].name = null; this.setRecord(k, dk.name || '', dk.keyHex); } });
+  }
+  addPart(o, label, explodeTo) { if (!o) return; o.userData.home = o.position.clone(); o.userData.explode = explodeTo; o.userData.label = label; this.parts.push(o); }
+  applyName() {
+    if (!this.model) return; const n = rigName || DEFAULT_NAME;
+    const swap = (mat, tex) => { if (!mat) return; if (mat.map) mat.map.dispose(); mat.map = tex; mat.transparent = true; mat.needsUpdate = true; };
+    this.decks.forEach(d => d.nameMesh && swap(d.nameMesh.material, nameSlipmatTexture(n)));
+    swap(this.sticker.material, nameStickerTexture(n)); this.sticker.material.transparent = false;
+    swap(this.deckTag.material, nameDeckTexture(n));
+  }
+  // where the arm must point so the stylus sits r metres from the spindle (rest = 0, pointing to the front)
+  armAngleFor(d, r) {
+    const P = d.arm.position, S = d.record.position, dx = S.x - P.x, dz = S.z - P.z, dl = Math.hypot(dx, dz);
+    const c = Math.max(-dl, Math.min(dl, (d.L * d.L + dl * dl - r * r) / (2 * d.L))), phi = Math.atan2(dx, dz), w = Math.acos(c / dl);
+    const a1 = phi + w, a2 = phi - w; return Math.abs(a1) < Math.abs(a2) ? a1 : a2;
+  }
+  updateModel(dt, t) {
+    const S = this.state;
+    this.decks.forEach((d, k) => {
+      const ds = (S.decks || [])[k] || {};
+      if (ds.playing && !ds.scratching) d.spinAng -= dt * (33.333 / 60) * 2 * Math.PI * (ds.speed || 1);
+      d.record.rotation.y = d.spinAng;
+      const p = Math.max(0, Math.min(1, ds.progress || 0));
+      const goal = ds.name ? (ds.playing || ds.progress > 0 ? this.armAngleFor(d, d.R * (0.95 - 0.58 * p)) : this.armAngleFor(d, d.R * 1.02)) : 0;
+      d.armAng += (goal - d.armAng) * (1 - Math.pow(0.05, dt)); d.arm.rotation.y = d.armAng;
+      if (d.pcap && d.pcap.userData.home) { const u = d.pcap.userData, mid = (u.travel_min + u.travel_max) / 2, half = (u.travel_max - u.travel_min) / 2;
+        d.pcap.userData.home.z = -(mid - Math.max(-1, Math.min(1, (ds.pitch || 0) / 16)) * half); }
+    });
+    const m = this.mixer, X = m.xcap;
+    if (X && X.userData.home) { const u = X.userData; X.userData.home.x = u.travel_min + (S.xfade ?? 0.5) * (u.travel_max - u.travel_min); }
+    (S.vol || [0.8, 0.8]).forEach((vv, k) => { const c = m.caps[k]; if (c && c.userData.home) { const u = c.userData; c.userData.home.z = -(u.travel_min + vv * (u.travel_max - u.travel_min)); } });
+    // EQ: left column = deck A, right column = deck B (gain, hi, mid, lo top to bottom)
+    const col = (c) => m.knobs.filter(o => o.userData.column === c).sort((a, b) => a.userData.row - b.userData.row);
+    (S.eq || [[0, 0, 0], [0, 0, 0]]).forEach((ch, k) => { const ks = col(k ? 4 : 1); ch.forEach((db, b) => { if (ks[b + 1]) ks[b + 1].rotation.y = -(db / 26) * 2.4; }); });
+  }
+  xfadeAt(px) {                                         // world x on the crossfader slot -> 0..1
+    if (this.model && this.mixer.xcap) { const u = this.mixer.xcap.userData, p = this.model.worldToLocal(new THREE.Vector3(px, 0, 0)); return Math.max(0, Math.min(1, (p.x - u.travel_min) / (u.travel_max - u.travel_min))); }
+    return Math.max(0, Math.min(1, (px - this.mixer.g.position.x + 0.065) / 0.13));
   }
   on(ev, fn) { this.handlers[ev] = fn; return this; }
   emit(ev, ...a) { if (this.handlers[ev]) this.handlers[ev](...a); }
@@ -250,7 +390,9 @@ class Rig {
   }
   setRecord(k, name, keyHex) {
     const d = this.decks[k]; if (!d || (d.name === name && d.key === keyHex)) return;
-    d.name = name; d.key = keyHex; const old = d.recMat.map; d.recMat.map = recordLabelTexture(name, keyHex || '#555', 11 + k * 7); d.recMat.needsUpdate = true; if (old) old.dispose();
+    d.name = name; d.key = keyHex;
+    if (!d.recMat) { if (d.rec) d.rec.visible = !!name; return; }        // real model: the record is there or not
+    const old = d.recMat.map; d.recMat.map = recordLabelTexture(name, keyHex || '#555', 11 + k * 7); d.recMat.needsUpdate = true; if (old) old.dispose();
     d.record.visible = !!name;
   }
   setState(s) { this.state = Object.assign(this.state, s); (s.decks || []).forEach((dk, k) => { if (this.decks[k]) this.setRecord(k, dk.name || '', dk.keyHex); }); }
@@ -281,7 +423,7 @@ class Rig {
       else if (drag.kind === 'scratch') { const a = platterAngle(e, this.decks[drag.deck]); if (a == null || drag.a == null) { drag.a = a; return; } let da = a - drag.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; drag.a = a;
         this.decks[drag.deck].spinAng -= da; this.emit('scratch', drag.deck, true, -da / (2 * Math.PI) * 1.8); }   // one turn = 1.8 s (33 rpm)
       else if (drag.kind === 'xfade' && this.mixer) { this.ray.setFromCamera(ndc(e), this.camera); const p = new THREE.Vector3(); const y = this.mixer.xcap.getWorldPosition(new THREE.Vector3()).y;
-        if (this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), p)) this.emit('xfade', Math.max(0, Math.min(1, (p.x - this.mixer.g.position.x + 0.065) / 0.13))); }
+        if (this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), p)) this.emit('xfade', this.xfadeAt(p.x)); }
     });
     const up = () => { if (drag && drag.kind === 'scratch') this.emit('scratch', drag.deck, false, 0); drag = null; };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
@@ -305,6 +447,7 @@ class Rig {
     this.expl += (this.explGoal - this.expl) * (1 - Math.pow(0.004, dt));
     const e = this.expl * this.expl * (3 - 2 * this.expl);
     this.parts.forEach(p => p.position.copy(p.userData.home).addScaledVector(p.userData.explode, e));
+    if (this.model) { this.updateModel(dt, t); this.parts.forEach(p => p.position.copy(p.userData.home).addScaledVector(p.userData.explode, e)); this.composer.render(); this.drawLabels(W, H); return; }
     // decks
     const S = this.state;
     this.decks.forEach((d, k) => {
@@ -344,10 +487,14 @@ class Rig {
     });
     g.globalAlpha = 1;
   }
-  dispose() { this.alive = false; cancelAnimationFrame(this.raf); this.renderer.dispose(); }
+  dispose() { this.alive = false; liveRigs.delete(this); cancelAnimationFrame(this.raf); this.renderer.dispose(); }
 }
 
 window.crateRig = {
   create(canvas, overlay, mode) { try { return new Rig(canvas, overlay, mode || 'dj'); } catch (e) { console.warn('rig unavailable', e); return null; } },
   graffitiTexture,
+  // the custom name on the slipmat, mixer sticker and black deck ("BILLET AUDIO WORKS" stays)
+  setName(n) { rigName = String(n || '').trim().slice(0, 32) || DEFAULT_NAME; liveRigs.forEach(r => r.applyName()); return rigName; },
+  getName() { return rigName; },
+  defaultName: DEFAULT_NAME,
 };

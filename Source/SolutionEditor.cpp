@@ -11,7 +11,8 @@ namespace
     const juce::StringArray& lookKeys()
     {
         static const juce::StringArray k { "isoView", "face", "skin", "faceSpace", "crateLayout", "uiScaleUser", "env", "globeStyle",
-                                           "console3d", "plateFx", "engrave", "vizFx", "gfx", "lookMode", "theme", "accent", "bezel", "knob", "paint" };
+                                           "console3d", "plateFx", "engrave", "vizFx", "gfx", "lookMode", "theme", "accent", "bezel", "knob", "paint",
+                                           "crateName" };
         return k;
     }
     juce::File lookDefaultsFile() { return SolutionVendor::userFolder ("Settings").getChildFile ("look_defaults.json"); }
@@ -71,6 +72,22 @@ namespace
                     juce::MemoryBlock mb;
                     if (f.existsAsFile() && f.loadFileAsData (mb))
                         return makeResource (mb.getData(), mb.getSize(), name.endsWith (".wasm") ? "application/wasm" : (name.endsWith (".mjs") || name.endsWith (".js")) ? "text/javascript" : "application/octet-stream");
+                }
+            return std::nullopt;
+        }
+
+        // 3D models (optional install, shared by the whole suite): e.g. The Crate's rig.
+        if (cleanUrl.startsWith ("/models3d/") && cleanUrl.endsWith (".glb"))
+        {
+            const auto name = cleanUrl.fromLastOccurrenceOf ("/", false, false);
+            if (! name.containsOnly ("abcdefghijklmnopqrstuvwxyz0123456789_-.") || name.contains ("..")) return std::nullopt;
+            for (auto vendor : { SolutionVendor::name, SolutionVendor::legacyName })
+                for (auto location : { juce::File::userApplicationDataDirectory, juce::File::commonApplicationDataDirectory })
+                {
+                    const auto f = juce::File::getSpecialLocation (location).getChildFile (SolutionVendor::prefix() + vendor + "/The Solution/Models3D").getChildFile (name);
+                    juce::MemoryBlock mb;
+                    if (f.existsAsFile() && f.loadFileAsData (mb))
+                        return makeResource (mb.getData(), mb.getSize(), "model/gltf-binary");
                 }
             return std::nullopt;
         }
