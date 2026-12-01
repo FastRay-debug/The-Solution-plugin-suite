@@ -250,3 +250,15 @@ switch between all the looks at any time:
       readout with no room shows when you point at / turn its control.
 - [x] `tests/ui_text_overlap.py` opens all 14 plugins at 3 window sizes and fails on any overlap. **Run it before every report**
       along with SuiteTests.
+
+## Billet hardware for the other 11 modules (30 Nov 2026, Gemini paste-once pack)
+- Source: Fast Ray's Gemini run of `docs/GEMINI_ALL_MODULES.md`, 6 images per module (scene, straight-on front, assembled,
+  enclosure, boards, signature part). Built in as `UI/modules/hw_<id>_*.webp` (green keyed to alpha).
+- Each module opens on its own unit (skin `hw_<id>`, menu group /hardware). Older photo skins stay; saved sessions keep their look.
+- The photo's own knobs turn (cap = crop of the photo, like The Bunker); 9 sockets in page order: left big, left 2×2, right big,
+  right row of 3. Six flip switches mirror the photo's lever. Meters are needle-free photos; the needle is drawn live from the
+  meter's own pivot. Name badge and BILLET plate are keep-out zones for labels.
+- The Bridge: the T-bar shifter is a real control (global DRY / WET), handle cut from the photo, slot patched underneath.
+- The Aether: the reel turns with the signal level.
+- E / stud / ⇲ EXPLODE: faceplate lifts, boards + signature part + enclosure fan out with labels (view only, no fake controls).
+- tests/ui_text_overlap.py now also checks every hardware explode and saves a screenshot of every face.

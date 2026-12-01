@@ -100,6 +100,63 @@ if(BUNDLE_SKINS)
         UI/modules/crate_slipmat.webp
         UI/modules/crate_record.webp
         UI/modules/crate_tonearm.webp
+        UI/modules/hw_stage_front.webp
+        UI/modules/hw_stage_scene.webp
+        UI/modules/hw_stage_enclosure.webp
+        UI/modules/hw_stage_boards.webp
+        UI/modules/hw_stage_signature.webp
+        UI/modules/hw_land_front.webp
+        UI/modules/hw_land_scene.webp
+        UI/modules/hw_land_enclosure.webp
+        UI/modules/hw_land_boards.webp
+        UI/modules/hw_land_signature.webp
+        UI/modules/hw_loft_front.webp
+        UI/modules/hw_loft_scene.webp
+        UI/modules/hw_loft_enclosure.webp
+        UI/modules/hw_loft_boards.webp
+        UI/modules/hw_loft_signature.webp
+        UI/modules/hw_orbit_front.webp
+        UI/modules/hw_orbit_scene.webp
+        UI/modules/hw_orbit_enclosure.webp
+        UI/modules/hw_orbit_boards.webp
+        UI/modules/hw_orbit_signature.webp
+        UI/modules/hw_bridge_front.webp
+        UI/modules/hw_bridge_scene.webp
+        UI/modules/hw_bridge_enclosure.webp
+        UI/modules/hw_bridge_boards.webp
+        UI/modules/hw_bridge_signature.webp
+        UI/modules/hw_void_front.webp
+        UI/modules/hw_void_scene.webp
+        UI/modules/hw_void_enclosure.webp
+        UI/modules/hw_void_boards.webp
+        UI/modules/hw_void_signature.webp
+        UI/modules/hw_anchor_front.webp
+        UI/modules/hw_anchor_scene.webp
+        UI/modules/hw_anchor_enclosure.webp
+        UI/modules/hw_anchor_boards.webp
+        UI/modules/hw_anchor_signature.webp
+        UI/modules/hw_aether_front.webp
+        UI/modules/hw_aether_scene.webp
+        UI/modules/hw_aether_enclosure.webp
+        UI/modules/hw_aether_boards.webp
+        UI/modules/hw_aether_signature.webp
+        UI/modules/hw_mosaic_front.webp
+        UI/modules/hw_mosaic_scene.webp
+        UI/modules/hw_mosaic_enclosure.webp
+        UI/modules/hw_mosaic_boards.webp
+        UI/modules/hw_mosaic_signature.webp
+        UI/modules/hw_innerspace_front.webp
+        UI/modules/hw_innerspace_scene.webp
+        UI/modules/hw_innerspace_enclosure.webp
+        UI/modules/hw_innerspace_boards.webp
+        UI/modules/hw_innerspace_signature.webp
+        UI/modules/hw_scope_front.webp
+        UI/modules/hw_scope_scene.webp
+        UI/modules/hw_scope_enclosure.webp
+        UI/modules/hw_scope_boards.webp
+        UI/modules/hw_scope_signature.webp
+        UI/modules/hw_bridge_tbar.webp
+        UI/modules/hw_aether_reel.webp
         UI/skins/lincoln69.jpg
         UI/skins/camaro71.jpg
         UI/skins/mach1.jpg
@@ -160,6 +217,63 @@ else()
         UI/modules/crate_slipmat.webp
         UI/modules/crate_record.webp
         UI/modules/crate_tonearm.webp
+        UI/modules/hw_stage_front.webp
+        UI/modules/hw_stage_scene.webp
+        UI/modules/hw_stage_enclosure.webp
+        UI/modules/hw_stage_boards.webp
+        UI/modules/hw_stage_signature.webp
+        UI/modules/hw_land_front.webp
+        UI/modules/hw_land_scene.webp
+        UI/modules/hw_land_enclosure.webp
+        UI/modules/hw_land_boards.webp
+        UI/modules/hw_land_signature.webp
+        UI/modules/hw_loft_front.webp
+        UI/modules/hw_loft_scene.webp
+        UI/modules/hw_loft_enclosure.webp
+        UI/modules/hw_loft_boards.webp
+        UI/modules/hw_loft_signature.webp
+        UI/modules/hw_orbit_front.webp
+        UI/modules/hw_orbit_scene.webp
+        UI/modules/hw_orbit_enclosure.webp
+        UI/modules/hw_orbit_boards.webp
+        UI/modules/hw_orbit_signature.webp
+        UI/modules/hw_bridge_front.webp
+        UI/modules/hw_bridge_scene.webp
+        UI/modules/hw_bridge_enclosure.webp
+        UI/modules/hw_bridge_boards.webp
+        UI/modules/hw_bridge_signature.webp
+        UI/modules/hw_void_front.webp
+        UI/modules/hw_void_scene.webp
+        UI/modules/hw_void_enclosure.webp
+        UI/modules/hw_void_boards.webp
+        UI/modules/hw_void_signature.webp
+        UI/modules/hw_anchor_front.webp
+        UI/modules/hw_anchor_scene.webp
+        UI/modules/hw_anchor_enclosure.webp
+        UI/modules/hw_anchor_boards.webp
+        UI/modules/hw_anchor_signature.webp
+        UI/modules/hw_aether_front.webp
+        UI/modules/hw_aether_scene.webp
+        UI/modules/hw_aether_enclosure.webp
+        UI/modules/hw_aether_boards.webp
+        UI/modules/hw_aether_signature.webp
+        UI/modules/hw_mosaic_front.webp
+        UI/modules/hw_mosaic_scene.webp
+        UI/modules/hw_mosaic_enclosure.webp
+        UI/modules/hw_mosaic_boards.webp
+        UI/modules/hw_mosaic_signature.webp
+        UI/modules/hw_innerspace_front.webp
+        UI/modules/hw_innerspace_scene.webp
+        UI/modules/hw_innerspace_enclosure.webp
+        UI/modules/hw_innerspace_boards.webp
+        UI/modules/hw_innerspace_signature.webp
+        UI/modules/hw_scope_front.webp
+        UI/modules/hw_scope_scene.webp
+        UI/modules/hw_scope_enclosure.webp
+        UI/modules/hw_scope_boards.webp
+        UI/modules/hw_scope_signature.webp
+        UI/modules/hw_bridge_tbar.webp
+        UI/modules/hw_aether_reel.webp
     )
 endif()
 

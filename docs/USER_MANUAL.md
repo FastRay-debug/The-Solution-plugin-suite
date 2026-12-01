@@ -13,7 +13,7 @@ Fourteen plugins that share one engine, one look and one set of shortcuts. Learn
 1. [Getting started](#1-getting-started)
 2. [Learning it without a manual](#2-learning-it-without-a-manual)
 3. [The faceplate](#3-the-faceplate)
-4. [The 3D hardware face and exploded view](#4-the-3d-hardware-face-and-exploded-view-the-bunker)
+4. [The hardware faces and exploded view](#4-the-hardware-faces-and-exploded-view)
 5. [Basic view (2D knobs and sliders)](#5-basic-view-2d-knobs-and-sliders)
 6. [Looks: skins, paint, themes, FX](#6-looks-skins-paint-themes-fx)
 7. [The globe and the 3D stage](#7-the-globe-and-the-3d-stage)
@@ -87,7 +87,7 @@ At small window sizes, labels shrink so they never overlap. Button text that can
 
 ---
 
-## 4. The 3D hardware face and exploded view (The Bunker)
+## 4. The hardware faces and exploded view
 
 The Bunker's face is a **3D render of real hardware**, at the same angle as the product schematic. The painted knobs turn, the
 VU needle moves and the meter slot lights up.
@@ -105,8 +105,23 @@ VU needle moves and the meter slot lights up.
     double-clicking the ceiling badge.
 - **Esc** or **E** puts it back together.
 
-The other 12 modules show their photo faceplate. Their 3D faces are next (see `docs/REDESIGN_PROMPTS.md`). Pressing E there says
-so instead of doing nothing.
+### Every other module has its own Billet hardware unit
+
+The Stage, The Land, The Loft, The Orbit, The Bridge, The Void, The Anchor, The Aether, The Mosaic, Innerspace and The Scope each
+open on **their own photoreal hardware unit** (the looks from the 13-module breakdown book). The Matrix has its own 'Cuda unit
+(below) and The Crate its turntable rig.
+
+- **The photo's own knobs turn.** Drag, wheel or double-click them like any knob. Hover a knob to read its value.
+- **The six flip switches really flip** (A/B, Δ, MOTION, FLY, BINAURAL, PANELS, left to right).
+- **The meter is a real needle meter:** the needle is drawn live from the meter's own pivot.
+- **The window** in the middle holds the globe / 3D stage. The slot across the bottom is the level meter.
+- **The Bridge:** the chrome **T-bar shifter** is the DRY / WET of the whole Bridge. Drag it (Shift = finer), use the wheel, or
+  double-click for 100%.
+- **The Aether:** the tape reel turns while sound plays and stops when it's quiet.
+- **E** (or the small stud bottom-right, or ⇲ EXPLODE): the faceplate lifts and the unit's real parts fan out with labels: its
+  circuit boards, its signature part and its enclosure. **E** or **Esc** puts it back.
+- The older photo skins are still in the Skin menu. Your unit is under **/hardware (Billet Audio Works units)**. A saved session
+  keeps whichever look it had.
 
 ---
 
@@ -459,7 +474,7 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 
 | Key | Action |
 |---|---|
-| E | Exploded view (The Bunker) |
+| E | Exploded view: look inside the hardware (every module with a hardware face) |
 | Ctrl+Alt+← / → | Turn the 3D face |
 | Ctrl+Alt+0 | Basic view |
 | O | Next look: Custom / Classic / Vanilla |

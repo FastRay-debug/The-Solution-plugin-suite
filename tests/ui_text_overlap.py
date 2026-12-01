@@ -16,13 +16,14 @@ UI = os.path.join(ROOT, 'UI'); OUT = os.path.join(ROOT, 'tests', 'out')
 MODULES = ["The Bunker", "The Stage", "The Land", "The Loft", "The Orbit", "The Bridge", "The Void", "The Anchor", "The Aether",
            "The Mosaic", "Innerspace", "The Matrix", "The Scope", "The Crate"]
 SIZES = [(1242, 736), (1080, 640), (900, 540)]
+if len(sys.argv) > 1: MODULES = [m for m in MODULES if m in sys.argv[1:]]   # e.g. python tests/ui_text_overlap.py "The Bunker"
 MOCK = """window.__ls={};window.__JUCE__={backend:{addEventListener(n,f){(window.__ls[n]=window.__ls[n]||[]).push(f)},emitEvent(){},removeEventListener(){}},initialisationData:{}};
 window.__push=(n,d)=>(window.__ls[n]||[]).forEach(f=>{try{f(d)}catch(e){}});"""
 PROBE = r"""() => {
   const vis = (e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity !== 0 && e.offsetParent !== null; };
   const root = document.querySelector('.main');
   const labels = [...root.querySelectorAll('.knob-lbl, .knob-val, .ptog:not(.notext) b, .ph-lbl, .ph-val')].filter(e => vis(e) && e.textContent.trim());
-  const obs = [...root.querySelectorAll('.knob-wrap, .ph-knob, .ph-jack, .ph-tog, .ph-hole, canvas.ph-scope, canvas.ph-vu, #plate .ptog, #plate [data-win], #plate [data-strip], #plate .pvu')].filter(vis);
+  const obs = [...root.querySelectorAll('.knob-wrap, .ph-knob, .ph-jack, .ph-tog, .ph-hole, canvas.ph-scope, canvas.ph-vu, #plate .ptog, #plate [data-win], #plate [data-strip], #plate .pvu, #plate .pbadge, #plate .pfader, #plate .preel')].filter(vis);
   const R = (e) => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
   const shape = (el) => { const r = R(el), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;   // round parts are circles, at their real size
     if (el.matches('.knob-wrap, .ph-knob, .ph-jack, .ph-hole, canvas.ph-vu, #plate [data-win].float')) return { cx, cy, rad: Math.min(el.offsetWidth || r.width, el.offsetHeight || r.height) / 2 }; return r; };
@@ -39,9 +40,9 @@ PROBE = r"""() => {
 }"""
 
 XPROBE = r"""() => {   // explode labels: not on another label, not under another part's picture
-  const ls = [...document.querySelectorAll('#mtxXp .xp span')], imgs = [...document.querySelectorAll('#mtxXp .xp img')];
+  const ls = [...document.querySelectorAll('#mtxXp .xp span, html.hwxp-on #hwXp .xp span')], imgs = [...document.querySelectorAll('#mtxXp .xp img, html.hwxp-on #hwXp .xp img')];
   const R = (e) => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
-  const bad = [], face = document.getElementById('mtxPh');
+  const bad = [], face = document.getElementById('mtxPh') || document.getElementById('plate');
   ls.forEach((l, i) => { const r = R(l);
     if (face && hit(r, R(face))) bad.push(`"${l.textContent}" is on the lifted faceplate`);
     ls.forEach((m, j) => { if (j > i && hit(r, R(m))) bad.push(`"${l.textContent}" overlaps "${m.textContent}"`); });
@@ -68,12 +69,15 @@ async def main():
                     if bad:
                         fails += 1; await pg.screenshot(path=os.path.join(OUT, f"{mod.replace(' ', '_')}_{w}.png"))
                         print(f"FAIL {mod} {w}x{h}:"); [print("   ", x) for x in bad[:12]]
-                    if mod == "The Matrix":      # the explode has labels too
+                    hw = await pg.evaluate("!!(typeof plateFor === 'function' && plateFor() && plateFor().hw)")
+                    if (w, h) == SIZES[0]: await pg.screenshot(path=os.path.join(OUT, f"face_{mod.replace(' ', '_')}.png"))
+                    if mod == "The Matrix" or hw:      # the explode has labels too
                         await pg.keyboard.press('e'); await pg.wait_for_timeout(1200)
+                        if (w, h) == SIZES[0]: await pg.screenshot(path=os.path.join(OUT, f"explode_{mod.replace(' ', '_')}.png"))
                         bad2 = sorted(set(await pg.evaluate(XPROBE)))
                         if bad2:
-                            fails += 1; await pg.screenshot(path=os.path.join(OUT, f"Matrix_explode_{w}.png"))
-                            print(f"FAIL The Matrix exploded {w}x{h}:"); [print("   ", x) for x in bad2[:12]]
+                            fails += 1; await pg.screenshot(path=os.path.join(OUT, f"{mod.replace(' ', '_')}_explode_{w}.png"))
+                            print(f"FAIL {mod} exploded {w}x{h}:"); [print("   ", x) for x in bad2[:12]]
                     await pg.close()
             await b.close()
     finally:

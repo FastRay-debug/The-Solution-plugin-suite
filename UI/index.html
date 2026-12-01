@@ -864,18 +864,18 @@
       background: rgba(20,16,4,0.97); border: 1px solid #facc15; border-radius: 8px; padding: 6px 10px; color: #fde68a; font: 12px 'Segoe UI', system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,0.7); }
     #hintChip.open { display: flex; } #hintChip button { font-size: 11px; }
     /* ---- PDF-style hardware face ---- */
-    #plate.iso .knob-cap { border: none !important; box-shadow: 0 0 0 1px rgba(0,0,0,0.25) !important; background-color: #333; background-repeat: no-repeat; }
-    #plate.iso .knob-cap::after { display: none; }
+    #plate.iso .knob-cap, #plate.photo .knob-cap { border: none !important; box-shadow: 0 0 0 1px rgba(0,0,0,0.25) !important; background-color: #333; background-repeat: no-repeat; }
+    #plate.iso .knob-cap::after, #plate.photo .knob-cap::after { display: none; }
     #plate.iso.tiny .knob-lbl, #plate.iso.tiny .ptog b { opacity: 0; }
     #plate.iso.tiny .pslot:hover .knob-lbl, #plate.iso.tiny .ptog:hover b { opacity: 1; }
-    #plate.iso .ptog b { font-size: calc(var(--s) * 11px); }
-    #plate.iso .knob-lbl { font-size: calc(var(--s) * 10.5px); bottom: calc(50% + var(--rpx) * 1.12); letter-spacing: 0.12em; }
-    #plate.iso .knob-val { opacity: 0; transition: opacity 0.15s; top: auto; bottom: calc(50% + var(--rpx) * 1.12); z-index: 2; }
-    #plate.iso .pslot:hover .knob-val, #plate.iso .pslot.turning .knob-val { opacity: 1; }
-    #plate.iso .pslot:hover .knob-lbl, #plate.iso .pslot.turning .knob-lbl { opacity: 0; }
-    #plate.iso #meterStrip .meter-strip-hdr { display: none; }
-    #plate.iso #meterStrip { padding: 2px 6px; justify-content: space-around; background: rgba(5,5,6,0.7); }
-    #plate.iso .knob-svg { opacity: 0.85; }
+    #plate.iso .ptog b, #plate.photo .ptog b { font-size: calc(var(--s) * 11px); }
+    #plate.iso .knob-lbl, #plate.photo .knob-lbl { font-size: calc(var(--s) * 10.5px); bottom: calc(50% + var(--rpx) * 1.12); letter-spacing: 0.12em; }
+    #plate.iso .knob-val, #plate.photo .knob-val { opacity: 0; transition: opacity 0.15s; top: auto; bottom: calc(50% + var(--rpx) * 1.12); z-index: 2; }
+    #plate.iso .pslot:hover .knob-val, #plate.iso .pslot.turning .knob-val, #plate.photo .pslot:hover .knob-val, #plate.photo .pslot.turning .knob-val { opacity: 1; }
+    #plate.iso .pslot:hover .knob-lbl, #plate.iso .pslot.turning .knob-lbl, #plate.photo .pslot:hover .knob-lbl, #plate.photo .pslot.turning .knob-lbl { opacity: 0; }
+    #plate.iso #meterStrip .meter-strip-hdr, #plate.photo #meterStrip .meter-strip-hdr { display: none; }
+    #plate.iso #meterStrip, #plate.photo #meterStrip { padding: 2px 6px; justify-content: space-around; background: rgba(5,5,6,0.7); }
+    #plate.iso .knob-svg, #plate.photo .knob-svg { opacity: 0.85; }
     #plate.iso { transition: opacity 0.5s ease; }
     #plate.iso.xfaded { opacity: 0; pointer-events: none; }
     #xworld.isoworld { transform: none !important; transform-style: flat; pointer-events: none; }
@@ -952,6 +952,21 @@
     #plate .knob-svg { filter: drop-shadow(0 0 calc(var(--glow, 0) * 9px) var(--accent)); }
     #plate .ptog.on i { filter: brightness(calc(1 + var(--glow, 0) * 0.8)); }
     #plate .pvu { z-index: 3; pointer-events: none; }
+    /* Billet hardware: the Bridge's T-bar fader and the Aether's turning reel */
+    #plate .pfader { position: absolute; z-index: 4; background-size: 100% 100%; cursor: ns-resize; filter: drop-shadow(0 calc(4px * var(--s, 1)) calc(5px * var(--s, 1)) rgba(0,0,0,0.55)); touch-action: none; }
+    #plate .pfader.turning { filter: drop-shadow(0 calc(6px * var(--s, 1)) calc(7px * var(--s, 1)) rgba(0,0,0,0.6)) brightness(1.08); }
+    #plate .pbadge { position: absolute; pointer-events: none; }
+    #plate .preel { position: absolute; z-index: 2; background-size: 100% 100%; pointer-events: none; will-change: transform; }
+    /* Billet hardware explode (E): the faceplate lifts away and the unit's real parts fan out, each one labelled */
+    #hwXp { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+    #hwXp .xp { position: absolute; transform: translate(-50%, -50%) scale(.55) translateY(40px); opacity: 0; transition: transform .7s cubic-bezier(.2,.8,.2,1), opacity .5s; transition-delay: var(--d, 0s); pointer-events: none; text-align: center; }
+    #hwXp .xp img { width: 100%; max-height: 34vh; object-fit: contain; display: block; filter: drop-shadow(0 12px 16px rgba(0,0,0,.65)); }
+    #hwXp .xp span { display: inline-block; margin-top: 4px; font: 700 10px system-ui, sans-serif; letter-spacing: .12em; color: #fff; background: rgba(28,29,34,.85); border: 1px solid var(--accent); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+    #hwXp .xp.mid span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }
+    html.hwxp-on #hwXp .xp { opacity: 1; transform: translate(-50%, -50%); pointer-events: auto; }
+    html.hwxp-on #hwXp .xp:hover img { filter: drop-shadow(0 0 10px var(--accent)) drop-shadow(0 12px 16px rgba(0,0,0,.65)); }
+    #plate { transition: transform .7s cubic-bezier(.2,.8,.2,1); }
+    html.hwxp-on #plate { transform: translateY(-26%) scale(.52); }
     #plate { transform: perspective(1700px) rotateX(calc(var(--py, 0) * -1.8deg)) rotateY(calc(var(--px, 0) * 2.4deg)); transition: transform 0.25s ease-out; }
     #plate .pslot { transform: translate(calc(-50% + var(--px, 0) * 3px), calc(-50% + var(--py, 0) * 3px)); }
     #plate .pslot[data-win] { transform: translate(calc(-50% + var(--px, 0) * 8px), calc(-50% + var(--py, 0) * 8px)); }
@@ -1737,6 +1752,19 @@
         </optgroup>
         <optgroup label="/hometown">
           <option value="vidalia">Vidalia, Georgia</option>
+        </optgroup>
+        <optgroup label="/hardware (Billet Audio Works units)">
+          <option value="hw_stage">The Stage · Walnut Grand</option>
+          <option value="hw_land">The Land · Obsidian & Gold</option>
+          <option value="hw_loft">The Loft · Ebony Grand</option>
+          <option value="hw_orbit">The Orbit · Black & Crimson</option>
+          <option value="hw_bridge">The Bridge · Grabber Blue</option>
+          <option value="hw_void">The Void · Sandstone</option>
+          <option value="hw_anchor">The Anchor · Chrome & Teal</option>
+          <option value="hw_aether">The Aether · Sunset Copper</option>
+          <option value="hw_mosaic">The Mosaic · Travertine</option>
+          <option value="hw_innerspace">Innerspace · Marble</option>
+          <option value="hw_scope">The Scope · Diagnostic Console</option>
         </optgroup>
         <optgroup label="/consoles (Your Designs)">
           <option value="biolum">Bioluminescent Console</option><option value="abyssal">Abyssal Console</option>
@@ -2780,12 +2808,12 @@
       const r = document.documentElement.style;
       r.setProperty('--bg', s.bg); r.setProperty('--accent', s.accent);
       r.setProperty('--accent2', s.accent2); r.setProperty('--bezel', s.bezel);
-      r.setProperty('--skin-img', s.img ? "url('/skins/" + key + ".jpg')" : s.paint
+      r.setProperty('--skin-img', s.hw ? "linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.68)), url('/modules/hw_" + s.hw + "_scene.webp')" : s.img ? "url('/skins/" + key + ".jpg')" : s.paint
         ? `linear-gradient(180deg, rgba(255,255,255,0.10), rgba(0,0,0,0.35) 55%, rgba(0,0,0,0.6)), radial-gradient(ellipse at 50% 10%, ${s.paint}, ${s.bg} 80%)`      // painted body colour until the photo exists
         : "radial-gradient(circle at 30% 20%, " + s.accent + "22, " + s.bg + " 75%)");
       // racing stripes: twin stripes down the middle with fine pinstripe edges (on the photo too)
       r.setProperty('--skin-stripes', s.stripes ? `linear-gradient(90deg, transparent 0 40.6%, ${s.accent}55 40.6% 40.9%, ${s.stripes}ee 40.9% 47.2%, ${s.accent}55 47.2% 47.5%, transparent 47.5% 52.5%, ${s.accent}55 52.5% 52.8%, ${s.stripes}ee 52.8% 59.1%, ${s.accent}55 59.1% 59.4%, transparent 59.4%)` : 'linear-gradient(transparent, transparent)');
-      if (!s.img && !String(key).startsWith('custom_')) {          // photo installed later (Skins installer / dropped in the folder)? use it
+      if (!s.img && !s.hw && !String(key).startsWith('custom_')) {          // photo installed later (Skins installer / dropped in the folder)? use it
         const probe = new Image(); probe.onload = () => { s.img = true; r.setProperty('--skin-img', "url('/skins/" + key + ".jpg')"); applyPaint(); }; probe.src = '/skins/' + key + '.jpg';
       }
       currentSkin = key; applyPaint(); refreshPlate();
@@ -2912,6 +2940,36 @@
         knobs: [[140, 650, 34], [260, 650, 34], [380, 650, 34], [500, 650, 34], [620, 650, 34], [775, 460, 36], [1000, 440, 34], [800, 640, 34], [1020, 650, 34]],
         toggles: tg([[960, 215, 'btn', 100, 34], [1080, 215, 'btn', 100, 34], [1200, 215, 'btn', 100, 34], [420, 540, 'btn', 84, 26], [520, 540, 'btn', 84, 26], [620, 540, 'btn', 84, 26]]) },
     });
+    // Billet hardware: every module's own photoreal unit (its straight-on front; sockets measured in image pixels).
+    // Knobs in page order: left big, left 2×2, right big, right row of 3. Meters are needle-free photos: the needle is drawn live.
+    const HW = {
+      stage: { badges: [[993, 285, 1137, 315], [160, 585, 285, 642]], name: 'The Stage', globe: 0xffc46b, bg: '#0b0806', accent: '#D4A657', accent2: '#38BDF8', bezel: '#5b4a36', knobs: [[308, 234, 58], [230, 384, 42], [384, 384, 42], [232, 504, 42], [384, 506, 42], [1064, 390, 58], [948, 508, 42], [1066, 508, 42], [1180, 508, 42]], window: [688, 352, 152], strip: [512, 582, 866, 642],
+        vu: [1006, 153, 1120, 267], pivot: [1063, 224, 47], ty: 618, tx: [322, 384, 452, 950, 1066, 1180] },
+      land: { badges: [[1172, 135, 1268, 185], [102, 658, 335, 690]], name: 'The Land', globe: 0x34d399, bg: '#0a0a08', accent: '#C9A24A', accent2: '#34D399', bezel: '#3b3220', knobs: [[272, 186, 69], [200, 364, 37], [340, 364, 37], [196, 492, 37], [340, 494, 37], [1096, 330, 69], [982, 490, 37], [1100, 492, 37], [1216, 492, 37]], window: { rect: [478, 193, 898, 450] }, strip: [478, 575, 895, 655],
+        vu: [1035, 105, 1145, 195], pivot: [1088, 174, 41], ty: 622, tx: [165, 282, 394, 978, 1092, 1200] },
+      loft: { badges: [[1090, 302, 1236, 374], [146, 558, 384, 590]], name: 'The Loft', globe: 0xffe0a3, bg: '#070708', accent: '#F3E9D2', accent2: '#D4AF37', bezel: '#2a2620', knobs: [[248, 196, 44], [190, 352, 40], [322, 352, 40], [188, 486, 40], [322, 486, 40], [996, 336, 44], [976, 486, 40], [1086, 486, 40], [1196, 486, 40]], window: { rect: [440, 215, 878, 520] }, strip: [455, 588, 872, 655],
+        vu: [1099, 120, 1225, 246], pivot: [1162, 199, 53], ty: 628, tx: [180, 262, 348, 972, 1082, 1192] },
+      orbit: { badges: [[1098, 127, 1217, 153], [137, 636, 343, 662]], name: 'The Orbit', globe: 0xff2a3c, bg: '#080707', accent: '#FF2A3C', accent2: '#F87171', bezel: '#4a1218', knobs: [[318, 230, 69], [232, 374, 39], [396, 370, 39], [236, 490, 39], [396, 488, 39], [940, 234, 69], [918, 472, 39], [1060, 466, 39], [1188, 468, 39]], window: [688, 355, 108], strip: [525, 580, 850, 632],
+        vu: [1088, 170, 1228, 275], pivot: [1158, 257, 58], ty: 610, tx: [190, 320, 452, 920, 1053, 1183] },
+      bridge: { badges: [[1125, 362, 1240, 407], [122, 571, 245, 612]], name: 'The Bridge', globe: 0x38bdf8, bg: '#071018', accent: '#2F8FD8', accent2: '#F59E0B', bezel: '#1d3b55', knobs: [[296, 258, 56], [224, 374, 42], [360, 376, 42], [224, 480, 42], [362, 478, 42], [1022, 256, 56], [970, 478, 42], [1080, 480, 42], [1188, 480, 42]], window: { rect: [485, 307, 762, 465] }, strip: [503, 562, 872, 620],
+        vu: [1117, 205, 1243, 331], pivot: [1180, 286, 51], ty: 592, tx: [290, 362, 432, 970, 1078, 1188], fader: { x: 849, y0: 300, y1: 470, img: 'hw_bridge_tbar', w: 126, h: 42, param: 'global_mix' } },
+      void: { ink: 'dark', badges: [[1030, 66, 1120, 92], [150, 617, 257, 688]], name: 'The Void', globe: 0xa78bfa, bg: '#0d0a07', accent: '#C9A54C', accent2: '#A78BFA', bezel: '#4b3a22', knobs: [[296, 170, 70], [214, 356, 53], [378, 358, 53], [216, 502, 53], [382, 500, 53], [1080, 336, 70], [958, 504, 53], [1076, 500, 53], [1196, 500, 53]], window: { rect: [503, 133, 875, 530] }, strip: [488, 620, 890, 680],
+        vu: [1010, 105, 1140, 235], pivot: [1075, 184, 48], ty: 652, tx: [300, 365, 425, 960, 1078, 1190] },
+      anchor: { ink: 'dark', badges: [[1153, 170, 1257, 220], [112, 590, 252, 647]], name: 'The Anchor', globe: 0x2dd4bf, bg: '#071314', accent: '#2DD4BF', accent2: '#E2E8F0', bezel: '#5b6670', knobs: [[296, 214, 59], [232, 356, 43], [360, 354, 43], [232, 482, 43], [360, 482, 43], [1070, 360, 59], [958, 486, 43], [1072, 488, 43], [1184, 486, 43]], window: { rect: [488, 232, 888, 432] }, strip: [498, 585, 878, 645],
+        vu: [1012, 135, 1132, 255], pivot: [1071, 210, 47], ty: 620, tx: [290, 360, 432, 958, 1072, 1185] },
+      aether: { badges: [[1147, 131, 1248, 171], [150, 678, 380, 705]], name: 'The Aether', globe: 0xffb347, bg: '#140c06', accent: '#F59E0B', accent2: '#FDBA74', bezel: '#6b3a16', knobs: [[312, 190, 66], [226, 380, 48], [396, 380, 48], [224, 518, 48], [398, 520, 48], [1060, 338, 66], [936, 514, 48], [1062, 516, 48], [1186, 516, 48]], window: { rect: [555, 280, 820, 548] }, strip: [515, 605, 860, 678],
+        vu: [1005, 98, 1118, 210], pivot: [1061, 169, 38], ty: 645, tx: [192, 315, 435, 937, 1060, 1182], reel: [690, 150, 87, 'hw_aether_reel'] },
+      mosaic: { ink: 'dark', badges: [[1120, 280, 1237, 310], [137, 592, 262, 636]], name: 'The Mosaic', globe: 0xffc070, bg: '#110e09', accent: '#C8A26A', accent2: '#67E8F9', bezel: '#5a4630', knobs: [[306, 222, 66], [230, 382, 41], [380, 382, 41], [232, 496, 41], [382, 496, 41], [996, 222, 66], [946, 486, 41], [1066, 486, 41], [1184, 490, 41]], window: { rect: [525, 167, 853, 497] }, strip: [525, 572, 852, 636],
+        vu: [1122, 137, 1238, 253], pivot: [1180, 207, 54], ty: 615, tx: [305, 365, 425, 945, 1065, 1187] },
+      innerspace: { ink: 'dark', badges: [[1093, 104, 1218, 129], [146, 645, 258, 676]], name: 'Innerspace', globe: 0xbfe9ff, bg: '#101012', accent: '#E5E7EB', accent2: '#67E8F9', bezel: '#6b7280', knobs: [[354, 202, 64], [286, 356, 48], [424, 354, 48], [282, 472, 48], [426, 474, 48], [976, 200, 64], [894, 382, 48], [1026, 380, 48], [1160, 382, 48]], window: [688, 385, 98], strip: [505, 587, 872, 636],
+        vu: [1100, 145, 1210, 255], pivot: [1155, 212, 39], ty: 615, tx: [270, 353, 437, 932, 1017, 1102] },
+      scope: { ink: 'dark', badges: [[1050, 112, 1183, 140], [136, 600, 254, 650]], name: 'The Scope', globe: 0xa3e635, bg: '#0f0e0a', accent: '#A3E635', accent2: '#F59E0B', bezel: '#4a4434', knobs: [[262, 214, 67], [194, 374, 42], [324, 372, 42], [194, 494, 42], [326, 494, 42], [1114, 346, 67], [1028, 492, 42], [1114, 494, 42], [1202, 494, 42]], window: { rect: [470, 165, 935, 520] }, strip: [495, 588, 882, 662],
+        vu: [1063, 148, 1167, 252], pivot: [1115, 213, 28], ty: 630, tx: [277, 355, 432, 940, 1020, 1100] },
+    };
+    for (const id in HW) { const h = HW[id];
+      PLATES['hw_' + id] = { w: 1376, h: 768, src: '/modules/hw_' + id + '_front.webp', globe: h.globe, float: true, hw: id, knobs: h.knobs, window: h.window, strip: h.strip,
+        vu: { rect: h.vu, face: 'needle', pivot: h.pivot }, toggles: tg(h.tx.map(x => [x, h.ty, 'lever', 32, 58])), fader: h.fader, reel: h.reel, badges: h.badges, ink: h.ink };
+      SKINS['hw_' + id] = { img: false, hw: id, bg: h.bg, accent: h.accent, accent2: h.accent2, bezel: h.bezel, plate: 'hw_' + id }; }
     setTimeout(() => { if (!BUILTIN_PLATES) BUILTIN_PLATES = JSON.parse(JSON.stringify(PLATES)); }, 0);
     function plateFor() { if (isoFace && ISO_FACE[xKey] && PLATES[ISO_FACE[xKey]]) { const k = typeof isoKeyFor === 'function' ? isoKeyFor(isoView) : ISO_FACE[xKey]; return PLATES[k] || PLATES[ISO_FACE[xKey]]; } return PLATES[(SKINS[currentSkin] || {}).plate] || PLATES[currentSkin]; }
     let isoFace = true;
@@ -2927,7 +2985,7 @@
     function enterPlate(map) {
       const main = document.querySelector('.main'); let pl = document.getElementById('plate');
       if (!pl) { pl = document.createElement('div'); pl.id = 'plate'; main.appendChild(pl); }
-      pl.className = (map.ink ? 'ink-' + map.ink : '') + (map.iso ? ' iso' : '') + (plateFx.night ? ' night' : ''); pl.innerHTML = ''; const imgUrl = "url('" + (map.src || '/skins/' + currentSkin + '.jpg') + "')"; pl.style.backgroundImage = imgUrl;
+      pl.className = (map.ink ? 'ink-' + map.ink : '') + (map.iso ? ' iso' : '') + (map.hw ? ' photo' : '') + (plateFx.night ? ' night' : ''); pl.innerHTML = ''; const imgUrl = "url('" + (map.src || '/skins/' + currentSkin + '.jpg') + "')"; pl.style.backgroundImage = imgUrl;
       ['pbg', 'pglow'].forEach(c => { const d = document.createElement('div'); d.className = c; d.style.backgroundImage = imgUrl; pl.appendChild(d); });
       if (map.vu && plateFx.vu) { const c = document.createElement('canvas'); c.className = 'pslot pvu'; c.dataset.vu = 1; pl.appendChild(c); }
       plateHome = [];
@@ -2952,11 +3010,25 @@
       clearInterval(window._ptogSync); window._ptogSync = setInterval(syncPlateToggles, 300);   // keys, MIDI, the DAW: the switches follow
       if (map.tach) { const g = document.createElement('div'); g.className = 'pslot ptach'; g.dataset.tach = 1; pl.appendChild(g); const tr = document.querySelector('.tach.right'); if (tr) { park(tr); g.appendChild(tr); } }
       if (map.xbtn && XMOD[xKey]) { const xb = document.createElement('div'); xb.className = 'xstud'; xb.dataset.xbtn = 1; xb.setAttribute('data-tip', 'Look inside: explode the hardware (E)'); xb.onclick = (e) => { e.stopPropagation(); xExplode(); }; pl.appendChild(xb); }
+      if (map.fader) { const f = map.fader, d = document.createElement('div'); d.className = 'pfader'; d.dataset.fader = 1; d.style.backgroundImage = "url('/modules/" + f.img + ".webp')";
+        d.setAttribute('data-tip', 'T-bar: DRY / WET of the whole Bridge (drag it, wheel, double-click = 100%)'); pl.appendChild(d);
+        const reg = knobRegistry[f.param]; if (!reg || !reg._fader) { const prev = reg; knobRegistry[f.param] = { ...(prev || {}), _fader: true, set: (v) => { if (prev && prev.set) prev.set(v); hwFaderVal = v; placeFader(); } }; }
+        const put = (v) => { v = Math.max(0, Math.min(1, v)); hwFaderVal = v; placeFader(); bind(f.param, v, '%', 100); if (knobRegistry[f.param] && knobRegistry[f.param].set) knobRegistry[f.param].set(v); };
+        let drag = null;
+        d.addEventListener('pointerdown', e => { e.stopPropagation(); d.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: hwFaderVal }; d.classList.add('turning'); });
+        d.addEventListener('pointermove', e => { if (!drag) return; const k = parseFloat(pl.style.getPropertyValue('--s')) || 1; put(drag.v + (drag.y - e.clientY) / ((f.y1 - f.y0) * k) * (e.shiftKey ? 0.2 : 1)); });
+        d.addEventListener('pointerup', () => { drag = null; d.classList.remove('turning'); });
+        d.addEventListener('wheel', e => { e.preventDefault(); put(hwFaderVal + (e.deltaY < 0 ? 0.03 : -0.03)); });
+        d.addEventListener('dblclick', () => put(1)); }
+      (map.badges || []).forEach((b, i) => { const d = document.createElement('div'); d.className = 'pbadge'; d.dataset.badge = i; pl.appendChild(d); });   // printed name plates: labels keep off them
+      if (map.reel) { const [rx, ry, rr, img] = map.reel, d = document.createElement('div'); d.className = 'preel'; d.dataset.reel = 1; d.style.backgroundImage = "url('/modules/" + img + ".webp')"; pl.appendChild(d); }
+      if (map.hw && HW_XP[map.hw]) { const xb = document.createElement('div'); xb.className = 'xstud'; xb.dataset.hwx = 1; xb.setAttribute('data-tip', 'Look inside: explode the hardware (E)'); xb.onclick = (e) => { e.stopPropagation(); hwExplode(); }; pl.appendChild(xb); }
       if (map.styleLamp) { const t = document.createElement('div'); t.className = 'ptog plamp'; t.dataset.lamp = 1; t.title = 'Globe style: glass sphere / holographic wireframe (Ctrl+Alt+Y)'; t.onclick = () => cycleGlobeStyle(); pl.appendChild(t); }
       if (plateFx.power && !window._platePowered) { window._platePowered = true; if (map.iso && vizFx.cine && !gfxLowNow()) setTimeout(() => cinematic(pl), 0); else powerUp(pl); }
       document.documentElement.classList.add('plate-on'); plateOn = true; setTimeout(setupHardware, 0); if (window.gl3d && window.gl3d.setGlobe) { window.gl3d.setGlobe(true); applyGlobeLook(); } layoutPlate(); syncPlateToggles();
     }
     function exitPlate() {
+      if (window.hwExploded) hwExplode(false);
       teardownHardware();
       for (let i = plateHome.length - 1; i >= 0; i--) { const [el, parent, next] = plateHome[i]; parent.insertBefore(el, next && next.parentNode === parent ? next : null); }
       const vp = document.getElementById('vp'); if (vp) vp.style.width = vp.style.height = '';
@@ -2974,7 +3046,7 @@
         const [x, y, r] = map.knobs[+slot.dataset.k], cell = slot.firstChild, big = cell && cell.classList.contains('big');
         slot.style.left = x * k + 'px'; slot.style.top = y * k + 'px'; slot.style.width = slot.style.height = 2 * r * k + 'px';
         slot.style.setProperty('--ks', (2 * r * k * 1.04 / (big ? 72 : 58)).toFixed(3)); slot.style.setProperty('--rpx', r * k + 'px');
-        if (map.iso && cell) { const cap = cell.querySelector('.knob-cap'); if (cap) {
+        if ((map.iso || map.hw) && cell) { const cap = cell.querySelector('.knob-cap'); if (cap) {
           const capCss = big ? 52 : 40, wrapCss = big ? 72 : 58, capImg = capCss / wrapCss * 2 * r * 1.04, sc = capCss / capImg;
           cap.style.backgroundImage = "url('" + map.src + "')"; cap.style.backgroundSize = (map.w * sc) + 'px ' + (map.h * sc) + 'px';
           cap.style.backgroundPosition = (-(x - capImg / 2) * sc) + 'px ' + (-(y - capImg / 2) * sc) + 'px'; } }
@@ -3000,6 +3072,10 @@
         vuc.style.left = (r[0] + r[2]) / 2 * k + 'px'; vuc.style.top = (r[1] + r[3]) / 2 * k + 'px'; vuc.style.width = (r[2] - r[0]) * k + 'px'; vuc.style.height = (r[3] - r[1]) * k + 'px';
         const dpr = Math.min(2, window.devicePixelRatio || 1); vuc.width = Math.round((r[2] - r[0]) * k * dpr); vuc.height = Math.round((r[3] - r[1]) * k * dpr); }
       const xs = pl.querySelector('[data-xbtn]'); if (xs && map.xbtn) { xs.style.left = map.xbtn[0] * k + 'px'; xs.style.top = map.xbtn[1] * k + 'px'; xs.style.width = xs.style.height = Math.max(14, 30 * k) + 'px'; }
+      if (map.fader) placeFader();
+      pl.querySelectorAll('[data-badge]').forEach(d => { const [a, b, c, e] = map.badges[+d.dataset.badge]; Object.assign(d.style, { left: a * k + 'px', top: b * k + 'px', width: (c - a) * k + 'px', height: (e - b) * k + 'px' }); });
+      const reel = pl.querySelector('[data-reel]'); if (reel && map.reel) { const [rx, ry, rr] = map.reel; Object.assign(reel.style, { left: (rx - rr) * k + 'px', top: (ry - rr) * k + 'px', width: 2 * rr * k + 'px', height: 2 * rr * k + 'px' }); }
+      const hx = pl.querySelector('[data-hwx]'); if (hx) { hx.style.left = 1290 * k + 'px'; hx.style.top = 704 * k + 'px'; hx.style.width = hx.style.height = Math.max(14, 26 * k) + 'px'; }
       const lamp = pl.querySelector('[data-lamp]'); if (lamp) { lamp.style.left = map.styleLamp[0] * k + 'px'; lamp.style.top = map.styleLamp[1] * k + 'px'; lamp.style.width = lamp.style.height = 40 * k + 'px'; }
       pl.querySelectorAll('.ptog:not([data-lamp])').forEach(t => { const [x, y, , , , w, h] = map.toggles[+t.dataset.t]; t.style.left = x * k + 'px'; t.style.top = y * k + 'px'; t.style.width = (w || 46) * k + 'px'; t.style.height = (h || 80) * k + 'px';
         const li = t.querySelector('.lv-img'); if (li) { const ww = w || 46, hh = h || 80; li.style.backgroundImage = "url('" + (map.src || '/skins/' + currentSkin + '.jpg') + "')";
@@ -3072,7 +3148,7 @@
         const over = () => el.offsetWidth - (parseFloat(getComputedStyle(el).paddingLeft) || 0) > box;
         if (over()) el.style.letterSpacing = '0';
         el.parentElement.classList.toggle('notext', over()); });
-      textGuard({ labels: [...pl.querySelectorAll('.knob-lbl, .knob-val, .ptog:not(.notext) b')], obstacles: [...pl.querySelectorAll('.knob-wrap, .ptog, [data-win], [data-strip], .pvu, .ptach, .xstud')] });
+      textGuard({ labels: [...pl.querySelectorAll('.knob-lbl, .knob-val, .ptog:not(.notext) b')], obstacles: [...pl.querySelectorAll('.knob-wrap, .ptog, [data-win], [data-strip], .pvu, .ptach, .xstud, .pbadge, .pfader, .preel')] });
     }
     function syncPlateToggles() {
       if (!plateOn) return; const map = plateFor(); if (!map) return;
@@ -3144,6 +3220,36 @@
       w.appendChild(pl); pl.classList.add('inworld');
       document.documentElement.classList.add('hw-on'); xOn = true; xLayout(); xApply();
     }
+    // ----- Billet hardware extras: the Bridge's T-bar fader, the Aether's tape reel, and the explode view (E) with each unit's real parts
+    let hwFaderVal = 1;
+    function placeFader() { const map = plateFor(), pl = document.getElementById('plate'), d = pl && pl.querySelector('[data-fader]'); if (!map || !map.fader || !d) return;
+      const f = map.fader, k = parseFloat(pl.style.getPropertyValue('--s')) || 1, y = f.y1 - hwFaderVal * (f.y1 - f.y0);
+      Object.assign(d.style, { left: (f.x - f.w / 2) * k + 'px', top: (y - f.h / 2) * k + 'px', width: f.w * k + 'px', height: f.h * k + 'px' }); }
+    const HW_XP = {
+      stage: ['THE STAGE', [['Spatial positioning board, Haas delay board, mid/side board and room-matcher board', 'SOUND-STAGE BOARDS'], ['Gunmetal rear patch bay: the jacks on the back of the unit', 'REAR PATCH BAY'], ['Walnut-and-gunmetal rack enclosure', 'WALNUT ENCLOSURE']]],
+      land: ['THE LAND', [['Ground-reflection, air-absorption, wind and ambisonic encoder boards', 'OUTDOOR BOARDS'], ['The obsidian ground-surface selector: 7 surfaces', 'SURFACE SELECTOR'], ['Obsidian and antique-gold enclosure', 'OBSIDIAN ENCLOSURE']]],
+      loft: ['THE LOFT', [['Elevation board, air-band tube board and ceiling-reflection board', 'CEILING BOARDS'], ['The twin warm-gold air-band tubes in their brass holder', 'AIR-BAND TUBES'], ['Ebony lacquer enclosure', 'EBONY ENCLOSURE']]],
+      orbit: ['THE ORBIT', [['Triode tube board, bucket-brigade delay board and motion-panner board', 'ORBIT BOARDS'], ['The glass triode tube that drives the tone', 'TRIODE TUBE'], ['Jet-black anodised enclosure', 'BLACK ENCLOSURE']]],
+      bridge: ['THE BRIDGE', [['Four plugin daughterboards and the CV board', 'HOST & CV BOARDS'], ['The chrome T-bar shifter: DRY / WET of the whole chain', 'T-BAR SHIFTER'], ['Grabber-blue enclosure with the shaker scoop', 'BLUE ENCLOSURE']]],
+      void: ['THE VOID', [['Reflection board, 8-line tail board, warp board and phase-scrambler board', 'ROOM BOARDS'], ['The obsidian pyramid crystal module', 'OBSIDIAN PYRAMID'], ['Sandstone and obsidian enclosure', 'STONE ENCLOSURE']]],
+      anchor: ['THE ANCHOR', [['Four clipper band boards and the limiter board', 'CLIPPER BOARDS'], ['The chrome tail-fin side panel', 'TAIL FIN'], ['Chrome and turquoise enclosure', 'CHROME ENCLOSURE']]],
+      aether: ['THE AETHER', [['Granular cloud, delay, tape-saturation and ducking boards', 'CLOUD & TAPE BOARDS'], ['The tape reel assembly (it turns while sound plays)', 'TAPE REEL'], ['Copper and bronze enclosure', 'COPPER ENCLOSURE']]],
+      mosaic: ['THE MOSAIC', [['Two spectral analysis boards, the morph board and the resynthesis board', 'SPECTRAL BOARDS'], ['The 4-corner XY morph pad', 'XY MORPH PAD'], ['Travertine and bronze enclosure', 'TRAVERTINE ENCLOSURE']]],
+      innerspace: ['INNERSPACE', [['Binaural board, head-tracking board and room impulse board', 'BINAURAL BOARDS'], ['The titanium head-tracker sensor', 'HEAD TRACKER'], ['Marble and titanium enclosure', 'MARBLE ENCLOSURE']]],
+      scope: ['THE SCOPE', [['Loudness, spectrum and thermal boards, plus the old CPU board', 'DIAGNOSTIC BOARDS'], ['The CRT screen your readings draw on', 'CRT SCREEN'], ['Beige and black console enclosure', 'CONSOLE ENCLOSURE']]] };
+    window.hwExploded = false;
+    function hwExplode(on) {
+      const map = plateFor(), main = document.querySelector('.main'); if (!map || !map.hw || !HW_XP[map.hw] || !plateOn) return false;
+      const id = map.hw, [title, parts] = HW_XP[id]; let box = document.getElementById('hwXp');
+      if (!box || box.dataset.id !== id) { if (box) box.remove(); box = document.createElement('div'); box.id = 'hwXp'; box.dataset.id = id; main.appendChild(box);
+        const pos = [['boards', 17, 73, 31], ['signature', 84, 72, 24], ['enclosure', 51, 81, 30, 'mid']];
+        pos.forEach(([f, x, y, w, cls], i) => { const [tip, name] = parts[i], d = document.createElement('div'); d.className = 'xp' + (cls ? ' ' + cls : '');
+          Object.assign(d.style, { left: x + '%', top: y + '%', width: w + '%' }); d.style.setProperty('--d', (0.07 * i) + 's'); d.dataset.tip = name + ': ' + tip;
+          d.innerHTML = `<img src="/modules/hw_${id}_${f}.webp" alt="" draggable="false"><span>${name}</span>`; box.appendChild(d); }); }
+      window.hwExploded = on === undefined ? !window.hwExploded : !!on;
+      document.documentElement.classList.toggle('hwxp-on', window.hwExploded); fxClunk();
+      flashHint(window.hwExploded ? 'Inside ' + title + ' (E or Esc puts it back)' : title); return true;
+    }
     function teardownHardware() {
       if (!xOn) return; const pl = document.getElementById('plate'), main = document.querySelector('.main');
       if (xExploded) xExplode(false, true);
@@ -3175,7 +3281,7 @@
       document.getElementById('xlabels').style.display = document.getElementById('xlines').style.display = xExploded ? '' : 'none';
     }
     function xExplode(on, silent) {
-      if (!xMap()) { flashHint('Exploded view is coming to this module (The Bunker has it first)'); return; }
+      if (!xMap()) { if (hwExplode(on)) return; flashHint(plateOn ? 'Pick this module\'s own hardware face (Skin menu → /hardware) to look inside it' : 'Exploded view works on the faceplate (pick a faceplate skin, ▣ FIT on)'); return; }
       if (!plateOn) { flashHint('Exploded view works on the faceplate (pick a faceplate skin, ▣ FIT on)'); return; }
       if (!xOn) setupHardware();
       xExploded = on === undefined ? !xExploded : on;
@@ -3552,6 +3658,16 @@
         x.strokeStyle = 'rgba(255,255,255,0.10)'; x.lineWidth = Math.max(1, R * 0.01); x.beginPath(); x.arc(cx, cy, R - 1, 0, Math.PI * 2); x.stroke();
       }
     }
+    // A real meter photo with no printed needle: only the needle is drawn, from the meter's own pivot (image px), with a soft shadow.
+    function drawNeedleVu(c, vu, db) {
+      const x = c.getContext('2d'), W = c.width, H = c.height, [r0, q0, r1, q1] = vu.rect, sx = W / (r1 - r0), sy = H / (q1 - q0);
+      const [px, py, len] = vu.pivot, cx = (px - r0) * sx, cy = (py - q0) * sy, L = len * sx;
+      const t = Math.max(0, Math.min(1, (db + 20) / 23)), a = -Math.PI / 2 + (t - 0.5) * Math.PI * 0.5;
+      x.clearRect(0, 0, W, H); x.lineCap = 'round';
+      x.strokeStyle = 'rgba(0,0,0,0.28)'; x.lineWidth = Math.max(1.2, L * 0.03); x.beginPath(); x.moveTo(cx + L * 0.04, cy + L * 0.06); x.lineTo(cx + Math.cos(a) * L + L * 0.04, cy + Math.sin(a) * L + L * 0.06); x.stroke();
+      x.strokeStyle = '#1a1410'; x.lineWidth = Math.max(1, L * 0.024); x.beginPath(); x.moveTo(cx - Math.cos(a) * L * 0.12, cy - Math.sin(a) * L * 0.12); x.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); x.stroke();
+      x.strokeStyle = '#c62828'; x.lineWidth = Math.max(1, L * 0.02); x.beginPath(); x.moveTo(cx + Math.cos(a) * L * 0.78, cy + Math.sin(a) * L * 0.78); x.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); x.stroke();
+    }
     function drawPlateVu(c, face, vals) {
       const x = c.getContext('2d'), W = c.width, H = c.height; x.clearRect(0, 0, W, H);
       const n = vals.length, round = face === 'dark' || face === 'creamRound', cream = face === 'creamRound';
@@ -3575,6 +3691,7 @@
         x.fillStyle = round ? '#222' : '#1a1410'; x.beginPath(); x.arc(cx, cy, Math.max(3, R * 0.07), 0, Math.PI * 2); x.fill();
       }
     }
+    let reelAng = 0, reelSpeed = 0;
     function fxFrame() {
       requestAnimationFrame(fxFrame); if (window._basicOn) return;
       const now = performance.now(), dt = Math.min(0.05, (now - lastFxT) / 1000); lastFxT = now;
@@ -3586,13 +3703,15 @@
       if (map.flicker && plateFx.glow && lv.peak > -4 && Math.random() < 0.35) g = Math.random() < 0.5 ? g * 0.15 : Math.min(1, g + 0.4);   // Evil Twin neon stutters on peaks
       pl.style.setProperty('--glow', g.toFixed(3));
       if (pl.classList.contains('xray')) { const st = window._stages || []; pl.querySelectorAll('#xrayIn i').forEach((el, i) => el.style.setProperty('--a', Math.min(1, 0.15 + [st[0] * 4, st[1] * 6, st[2] / 6, st[3] * 2, st[4] / 3][i] || 0).toFixed(2))); }
+      const reel = pl.querySelector('[data-reel]');
+      if (reel) { const lvl = Math.max(0, Math.min(1, (Math.max(lv.l, lv.r) + 60) / 54)); reelSpeed += ((lvl > 0.05 ? 40 + 140 * lvl : 0) - reelSpeed) * Math.min(1, dt * 2.5); reelAng = (reelAng + reelSpeed * dt) % 360; reel.style.transform = 'rotate(' + reelAng.toFixed(1) + 'deg)'; }
       const vuc = pl.querySelector('[data-vu]');
       if (vuc && map.vu) {
         const sweep = now - vuSweepT < 1400 ? Math.sin(Math.min(1, (now - vuSweepT) / 1400) * Math.PI) * 26 - 20 : null;
         [lv.l, lv.r].forEach((db, i) => { const tgt = sweep !== null ? sweep : Math.max(-22, Math.min(4, db + 18)), s = vuState[i];
           const k = 190, c = 2 * Math.sqrt(k) * 0.66; s.v += ((tgt - s.p) * k - s.v * c) * dt; s.p += s.v * dt; });
         const wide = map.vu.rect && (map.vu.rect[2] - map.vu.rect[0]) / (map.vu.rect[3] - map.vu.rect[1]) > 1.6;
-        if (map.vu.face !== 'classic') drawHaloVu(vuc, wide ? [vuState[0].p, vuState[1].p] : [(vuState[0].p + vuState[1].p) / 2]); else drawPlateVu(vuc, map.vu.face, wide ? [vuState[0].p, vuState[1].p] : [(vuState[0].p + vuState[1].p) / 2]);
+        if (map.vu.face === 'needle') drawNeedleVu(vuc, map.vu, (vuState[0].p + vuState[1].p) / 2); else if (map.vu.face !== 'classic') drawHaloVu(vuc, wide ? [vuState[0].p, vuState[1].p] : [(vuState[0].p + vuState[1].p) / 2]); else drawPlateVu(vuc, map.vu.face, wide ? [vuState[0].p, vuState[1].p] : [(vuState[0].p + vuState[1].p) / 2]);
       }
     }
     requestAnimationFrame(fxFrame);
@@ -3955,6 +4074,7 @@
       if (e.code === 'Escape') {
         if (xExploded) { xExplode(false); return; }
         if (window.mtxExploded) { window.mtxExplode(false); return; }
+        if (window.hwExploded) { hwExplode(false); return; }
         if (e.shiftKey) { e.preventDefault(); monitorOff(false); flashHint('Monitoring tools off'); return; }
         if (grabMode) { grabMode = false; const o = selectedStageObject(); if (o && o.self) emit('stageGesture', { phase: 'end' }); return; }
         if (window.gl3d && window.gl3d.flying) { toggleFly(); return; }
@@ -3988,7 +4108,7 @@
       if (mod && !e.altKey && !e.shiftKey && k === 'p') { e.preventDefault(); openPalette(); return; }
       if (!mod && !e.altKey && e.key === '/' && !e.target.closest('input,select,textarea')) { e.preventDefault(); openPalette(); return; }
       if (mod && e.altKey && k === 'z') { e.preventDefault(); openHistory(); return; }
-      if (!mod && !e.altKey && !e.shiftKey && k === 'e' && !typing) { e.preventDefault(); if (typeof crRigExplodeKey === 'function' && crRigExplodeKey()) return; if (typeof window.mtxExplodeKey === 'function' && window.mtxExplodeKey()) return; xExplode(); return; }
+      if (!mod && !e.altKey && !e.shiftKey && k === 'e' && !typing) { e.preventDefault(); if (typeof crRigExplodeKey === 'function' && crRigExplodeKey()) return; if (typeof window.mtxExplodeKey === 'function' && window.mtxExplodeKey()) return; if (!xMap() && hwExplode()) return; xExplode(); return; }
       if (mod && e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && hasHardware() && isoFace) { e.preventDefault(); const i = ISO_VIEWS.indexOf(isoView), n = ISO_VIEWS[i + (e.key === 'ArrowLeft' ? 1 : -1)]; if (n) setIsoView(n); return; }
       if (mod && e.altKey && (e.code === 'Equal' || e.code === 'Minus' || e.code === 'NumpadAdd' || e.code === 'NumpadSubtract')) { e.preventDefault(); setUiSize(uiSizePct + ((e.code === 'Minus' || e.code === 'NumpadSubtract') ? -10 : 10)); return; }
       if (mod && e.altKey && k === 'n') { e.preventDefault(); setFx('night', !plateFx.night); flashHint(plateFx.night ? 'Night mode' : 'Day mode'); return; }
@@ -4595,8 +4715,9 @@
         } else if (m.ui && !m.ui.skin && !window._defaultSkinDone) {
           // A fresh instance opens on its own module's hardware (from the breakdown book); saved sessions keep theirs.
           window._defaultSkinDone = true;
-          const MODULE_SKIN = { stage: 'lincoln69', bunker: 'camaro71', land: 'aztec', loft: 'piano', orbit: 'eviltwin', bridge: 'mach1', void: 'giza',
-                                anchor: 'eldorado59', aether: 'serengeti', mosaic: 'rome', innerspace: 'museum', matrix: 'cuda70', scope: 'velocityod', crate: 'gto67' };
+          // (the 11 Billet hardware units are their modules' own faces; the older photo skins are still in the menu)
+          const MODULE_SKIN = { stage: 'hw_stage', bunker: 'camaro71', land: 'hw_land', loft: 'hw_loft', orbit: 'hw_orbit', bridge: 'hw_bridge', void: 'hw_void',
+                                anchor: 'hw_anchor', aether: 'hw_aether', mosaic: 'hw_mosaic', innerspace: 'hw_innerspace', matrix: 'cuda70', scope: 'hw_scope', crate: 'gto67' };
           const k = MODULE_SKIN[xKey];
           if (k && SKINS[k] && skinsEnabled) { const sel = document.getElementById('skinSelect'); if (sel) sel.value = k; applySkin(k); if (hasHardware() && isoFace && sel) sel.value = '__hw'; }
         }
@@ -5626,7 +5747,7 @@
       ['redo', 'Ctrl+Y', 'Redo', () => doRedo()],
       ['help', 'Shift+F1', 'Shortcuts & manual', () => openShortcuts()],
       ['helpMode', 'F1', 'Help mode: label every control', () => toggleHelpMode()],
-      ['explode', 'E', 'Exploded view (circuit cards: click = solo, double-click = bypass)', () => xExplode()],
+      ['explode', 'E', 'Exploded view: look inside the hardware (The Bunker: click a card = solo, double-click = bypass)', () => xExplode()],
       ['basic', 'Ctrl+Alt+0', 'Basic view (2D knobs & sliders, no graphics)', () => setLookMode(lookMode === 'vanilla' ? 'custom' : 'vanilla')],
       ['night', 'Ctrl+Alt+N', 'Night / day faceplate', () => { setFx('night', !plateFx.night); }],
       ['snapshot', 'Ctrl+Alt+J', 'Snapshot card (save a picture of the plugin)', () => snapshotCard()],
@@ -8039,7 +8160,7 @@
     // ---- Back: one way out of anything opened over the face (button in every overlay, the ◀ BACK pill, Esc)
     function backTargets() {
       const open = Array.from(document.querySelectorAll('.modal.open'));
-      return { open, any: open.length > 0 || !!window.mtxExploded || (typeof xExploded !== 'undefined' && xExploded) || (typeof diagOpen !== 'undefined' && diagOpen && !IS_POPOUT && !IS_UTILITY) || !!document.querySelector('.panel-max') || (typeof tilesOn === 'function' && tilesOn()) || (typeof helpOn !== 'undefined' && helpOn) };
+      return { open, any: open.length > 0 || !!window.mtxExploded || !!window.hwExploded || (typeof xExploded !== 'undefined' && xExploded) || (typeof diagOpen !== 'undefined' && diagOpen && !IS_POPOUT && !IS_UTILITY) || !!document.querySelector('.panel-max') || (typeof tilesOn === 'function' && tilesOn()) || (typeof helpOn !== 'undefined' && helpOn) };
     }
     function goBack() {
       if (typeof helpOn !== 'undefined' && helpOn) { toggleHelpMode(false); return; }
@@ -8048,6 +8169,7 @@
       if (open.length) { const top = open[open.length - 1]; if (top.id === 'crateModal') closeCrate(); else top.classList.remove('open'); document.getElementById('meterMenu')?.classList.remove('open'); return; }
       if (typeof xExploded !== 'undefined' && xExploded) { xExplode(false); return; }
       if (window.mtxExploded) { window.mtxExplode(false); return; }
+      if (window.hwExploded) { hwExplode(false); return; }
       if (typeof diagOpen !== 'undefined' && diagOpen && !IS_POPOUT && !IS_UTILITY) { closeDiagnostics(); return; }
       if (document.querySelector('.panel-max')) { toggleMaxPanel(); return; }
       if (typeof tilesOn === 'function' && tilesOn()) { setTiles(null); return; }
