@@ -9,8 +9,8 @@
 // Neural "Character" stage: runs an RTNeural model (e.g. a capture of a tape machine, tube preamp
 // or console channel) on the module's processed signal. Models are RTNeural / Keras-style JSON
 // files in a shared Models folder:
-//   Windows: %APPDATA%\Billet Audio\The Solution\Models
-//   macOS:   ~/Library/Application Support/Billet Audio/The Solution/Models
+//   Windows: %APPDATA%\Billet Audio Works\The Solution\Models
+//   macOS:   ~/Library/Application Support/Billet Audio Works/The Solution/Models
 // Loading happens off the audio thread; the audio thread swaps models without blocking or freeing.
 namespace SolutionDSP
 {

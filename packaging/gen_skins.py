@@ -112,8 +112,8 @@ def main():
 AppId={{8C1F3B52-6A2E-4D7B-9E1C-3F4A5B6C7D80}
 AppName=The Solution - Skins & Skin Editor
 AppVersion={#AppVersion}
-AppPublisher=Billet Audio
-DefaultDirName={commonpf64}\\Billet Audio\\The Solution
+AppPublisher=Billet Audio Works
+DefaultDirName={commonpf64}\\Billet Audio Works\\The Solution
 UninstallDisplayName=The Solution - Skins & Skin Editor
 OutputDir=OutputInstaller
 OutputBaseFilename=The_Solution_Skins_Setup
@@ -136,14 +136,14 @@ Name: "custom"; Description: "Choose skins"; Flags: iscustom
 Name: "editor"; Description: "Skin Editor (make skins from your own photos)"; Types: full custom
 ''']
     files = ['\n[Files]\nSource: "{#Src}\\SkinEditor\\Skin Editor.exe"; DestDir: "{app}\\Skin Editor"; Components: editor; Flags: ignoreversion skipifsourcedoesntexist\n'
-             'Source: "{#Src}\\Skins\\skins.json"; DestDir: "{commonappdata}\\Billet Audio\\The Solution\\Skins"; Flags: ignoreversion skipifsourcedoesntexist\n']
+             'Source: "{#Src}\\Skins\\skins.json"; DestDir: "{commonappdata}\\Billet Audio Works\\The Solution\\Skins"; Flags: ignoreversion skipifsourcedoesntexist\n']
     for gk, g, items in GROUPS:
         present = [(k, n) for k, n, _ in items if k in have]
         if not present: continue
         iss.append(f'Name: "{gk}"; Description: "{g}"; Types: full custom\n')
         for k, n in present:
             iss.append(f'Name: "{gk}\\{k}"; Description: "{n.replace(chr(34), "")}"; Types: full custom\n')
-            files.append(f'Source: "{{#Src}}\\Skins\\{k}.jpg"; DestDir: "{{commonappdata}}\\Billet Audio\\The Solution\\Skins"; Components: {gk}\\{k}; Flags: ignoreversion\n')
+            files.append(f'Source: "{{#Src}}\\Skins\\{k}.jpg"; DestDir: "{{commonappdata}}\\Billet Audio Works\\The Solution\\Skins"; Components: {gk}\\{k}; Flags: ignoreversion\n')
     tail = '''
 [Tasks]
 Name: "desktop"; Description: "Skin Editor shortcut on the desktop"; Components: editor

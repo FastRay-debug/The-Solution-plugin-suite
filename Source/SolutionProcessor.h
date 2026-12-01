@@ -161,7 +161,7 @@ public:
         skippedState.reset(); vanillaLoaded = false;
         return true;
     }  // run queued message-thread work now (tests, offline hosts)
-    // Billet Audio hub - Emergency Panic Reset: flush every tail/delay/filter/limiter, then fade back in.
+    // Billet Audio Works hub - Emergency Panic Reset: flush every tail/delay/filter/limiter, then fade back in.
     void panicReset();                                           // message thread
     void panicResetEverywhere();                                 // every Solution instance in the session
     std::atomic<int> panicCount { 0 };

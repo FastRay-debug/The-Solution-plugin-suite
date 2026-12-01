@@ -1,6 +1,6 @@
 # The Solution — Complete Modular Audio Suite
 
-14 plugins by Billet Audio that share one engine, one look and one set of shortcuts.
+14 plugins by Billet Audio Works that share one engine, one look and one set of shortcuts.
 **Full instructions: [docs/USER_MANUAL.md](docs/USER_MANUAL.md)**. Inside any plugin: **F1** labels every control, **Shift+F1**
 shows every shortcut, **Ctrl+P** searches everything.
 
@@ -59,7 +59,7 @@ The macOS installer (`.pkg`, AU/VST3/CLAP/Standalone, universal) is built on dem
 `Install.bat` handles everything from a single interactive menu:
 - **Pre-flight dependency check & auto-install** (CMake, Git, Visual Studio C++ Build Tools, Microsoft WebView2 SDK)
 - **Build & Install** all 14 modules (`[0]`), specific module numbers (`1,2,4`), or missing-only (`[M]`)
-- **Skins toggle (`[T]`)** — `OFF` (default) installs the skin images once to `%ProgramData%\Billet Audio\The Solution\Skins`, shared by every plugin; `ON` embeds a copy in each plugin
+- **Skins toggle (`[T]`)** — `OFF` (default) installs the skin images once to `%ProgramData%\Billet Audio Works\The Solution\Skins`, shared by every plugin; `ON` embeds a copy in each plugin
 - **Gather & Install** already-built VST3/CLAP/Standalone plugins (`[I]`)
 - **Clean** the build folder (`[C]`, preserving `deps_cache/` and `webview2/`) or collected plugins (`[X]`)
 

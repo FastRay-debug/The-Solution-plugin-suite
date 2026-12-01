@@ -1,6 +1,6 @@
 # The Solution — User Manual
 
-**Billet Audio · The Solution Suite · version 0.2.0**
+**Billet Audio Works · The Solution Suite · version 0.2.0**
 
 Fourteen plugins that share one engine, one look and one set of shortcuts. Learn one and you know them all.
 
@@ -319,7 +319,7 @@ controls every plugin shares (azimuth, elevation, Haas, M/S, depth, width…) ar
 
 **Your look is remembered.** Each plugin keeps its look in your session (view, faceplate or hardware face, skin, window size,
 SPACE flip, Crate layout and the rest). And the last look you chose becomes the starting look of every **new** copy of that
-plugin, in any session (saved in *Billet Audio/The Solution/Settings/look_defaults.json*).
+plugin, in any session (saved in *Billet Audio Works/The Solution/Settings/look_defaults.json*).
 
 **Faceplate switches move.** Flip switches on the photo faceplates really flip: the lever snaps up when it's on and down when it's
 off, and follows the setting when it changes from a shortcut, MIDI or the DAW. Lamp switches light up, buttons press in.
@@ -366,7 +366,7 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
     ⇩ LOAD (loads the beat selected in the list).
   - **Mixer:** HI / MID / LOW per deck (all the way down = kill), one-knob FILTER (left = low-pass, right = high-pass), channel
     volumes, crossfader (Smooth or Cut curve), FX unit (echo / reverb / flanger in 1/4 to 2 beats; FX on a deck sends it there),
-    VOCAL channel fader, ● REC (records the whole mix to *Documents/Billet Audio/Crate Mixes*).
+    VOCAL channel fader, ● REC (records the whole mix to *Documents/Billet Audio Works/Crate Mixes*).
   - **Sampler:** 8 pads - Shift+click loads the selected sound, click plays it (on the next beat with Quantise on).
   - **Follow DAW:** while your DAW plays, the decks follow its tempo and bars; off = a free DJ clock.
   - **Automix:** near the end of a track the next best fit loads on the other deck, syncs, and blends in over 8 bars.
@@ -416,7 +416,7 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
     groove). On-beats never move.
 - **● CAPTURE + ⇩ VERSIONS PACK:** arm CAPTURE and play your song through once; The Crate keeps the vocal take. Then VERSIONS
   PACK renders your vocals over every beat in your shortlist (exactly as The Crate plays them: tempo, key match, arrangement,
-  levels) as WAVs in *Documents/Billet Audio/Crate Versions/<song>*, with a contact sheet (BPM, key, shift, producer, licence,
+  levels) as WAVs in *Documents/Billet Audio Works/Crate Versions/<song>*, with a contact sheet (BPM, key, shift, producer, licence,
   notes). 📂 opens the folder.
 - **🕘 HISTORY:** every beat you tried in this session, newest first; click one to play it again. Play counts are kept per beat.
 - **Beat notes (right-click a beat):** producer, licence (MP3 / WAV / trackout / unlimited lease, exclusive, not cleared yet…) and
@@ -530,7 +530,7 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 | L | Rack Link |
 | M | Matrix |
 | J | Diagnostics |
-| Q | Billet Audio command hub |
+| Q | Billet Audio Works command hub |
 | Shift+R | Rear patch bay |
 | Shift+A | Demo player |
 | Ctrl+Alt+M | MIDI controllers |
@@ -597,10 +597,14 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 
 ## 16. Files and folders
 
+**Billet Audio Works:** the company name changed from Billet Audio. Your presets, crate, looks and models move to the new
+folders by themselves the first time a plugin opens, and saved sessions load as before. Rescan plugins in your DAW to see the
+new company name.
+
 | What | Windows | macOS |
 |---|---|---|
-| Skins | `%ProgramData%\Billet Audio\The Solution\Skins` (yours: `%APPDATA%\…`) | `/Library/Application Support/Billet Audio/The Solution/Skins` (yours: `~/Library/…`) |
-| Snapshots and clips | `Documents\Billet Audio\Snapshots` | `~/Documents/Billet Audio/Snapshots` |
-| Presets, learning, MIDI maps | `%APPDATA%\Billet Audio\The Solution` | `~/Library/Application Support/Billet Audio/The Solution` |
+| Skins | `%ProgramData%\Billet Audio Works\The Solution\Skins` (yours: `%APPDATA%\…`) | `/Library/Application Support/Billet Audio Works/The Solution/Skins` (yours: `~/Library/…`) |
+| Snapshots and clips | `Documents\Billet Audio Works\Snapshots` | `~/Documents/Billet Audio Works/Snapshots` |
+| Presets, learning, MIDI maps | `%APPDATA%\Billet Audio Works\The Solution` | `~/Library/Application Support/Billet Audio Works/The Solution` |
 
 Everything stays on your computer. Nothing is sent anywhere.

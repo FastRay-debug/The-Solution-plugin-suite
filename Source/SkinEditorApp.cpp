@@ -1,4 +1,4 @@
-// Billet Audio Skin Editor - its own program (installed with the Skins pack, launchable from every plugin).
+// Billet Audio Works Skin Editor - its own program (installed with the Skins pack, launchable from every plugin).
 // Make a skin from any photo: frame it, adjust it, pick (or auto-pick) the accent colours, preview the
 // plugin's controls on top, save. Saved skins land in the shared Skins folder, so every open Solution
 // plugin offers them immediately. Manage your skins and share them as .solutionskin packs.
@@ -17,7 +17,7 @@ namespace
     }
     juce::File sharedSkinsDir()
     {
-        for (auto vendor : { SolutionVendor::name, SolutionVendor::legacyName })
+        for (auto vendor : SolutionVendor::allNames)
             for (auto location : { juce::File::userApplicationDataDirectory, juce::File::commonApplicationDataDirectory })
             {
                 const auto dir = juce::File::getSpecialLocation (location).getChildFile (SolutionVendor::prefix() + vendor + "/The Solution/Skins");
@@ -134,7 +134,7 @@ public:
 private:
     struct MainWindow final : public juce::DocumentWindow
     {
-        MainWindow() : DocumentWindow ("Skin Editor - Billet Audio · The Solution", juce::Colour (0xff080a0e), DocumentWindow::allButtons)
+        MainWindow() : DocumentWindow ("Skin Editor - Billet Audio Works · The Solution", juce::Colour (0xff080a0e), DocumentWindow::allButtons)
         {
             setUsingNativeTitleBar (true); setContentOwned (new SkinEditorComponent(), false);
             setResizable (true, true); setResizeLimits (1000, 640, 10000, 10000); centreWithSize (1400, 860); setVisible (true);

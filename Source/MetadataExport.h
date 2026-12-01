@@ -23,7 +23,7 @@ namespace SolutionMeta
         auto esc = [] (const juce::String& s) { return s.replace ("&", "&amp;").replace ("<", "&lt;").replace (">", "&gt;").replace ("\"", "&quot;"); };
         juce::String x;
         x << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ebuCoreMain xmlns=\"urn:ebu:metadata-schema:ebuCore_2015\"><coreMetadata><format><audioFormatExtended version=\"ITU-R_BS.2076-2\">\n";
-        x << "<audioProgramme audioProgrammeID=\"APR_1001\" audioProgrammeName=\"Billet Audio session\" start=\"00:00:00.00000\" end=\"" << admTime (durationSec) << "\">"
+        x << "<audioProgramme audioProgrammeID=\"APR_1001\" audioProgrammeName=\"Billet Audio Works session\" start=\"00:00:00.00000\" end=\"" << admTime (durationSec) << "\">"
           << "<audioContentIDRef>ACO_1001</audioContentIDRef></audioProgramme>\n";
         x << "<audioContent audioContentID=\"ACO_1001\" audioContentName=\"Objects\">";
         for (size_t i = 0; i < tracks.size(); ++i) x << "<audioObjectIDRef>AO_" << juce::String::toHexString (0x1001 + (int) i).toUpperCase().paddedLeft ('0', 4) << "</audioObjectIDRef>";
@@ -71,7 +71,7 @@ namespace SolutionMeta
     {
         juce::String x;
         x << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<BWFXML><IXML_VERSION>1.61</IXML_VERSION><PROJECT>" << project.replace ("&", "&amp;").replace ("<", "&lt;")
-          << "</PROJECT><NOTE>Billet Audio - The Solution spatial metadata (" << (int) tracks.size() << " objects, ADM in axml)</NOTE><USER>";
+          << "</PROJECT><NOTE>Billet Audio Works - The Solution spatial metadata (" << (int) tracks.size() << " objects, ADM in axml)</NOTE><USER>";
         for (auto& t : tracks)
         {
             if (t.points.empty()) continue;

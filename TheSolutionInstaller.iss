@@ -18,8 +18,10 @@ AppId={{33435123-E4D3-4049-893B-DA50E43A3F7E}
 AppName=The Solution Suite
 AppVersion={#AppVersion}
 AppVerName=The Solution Suite {#AppVersion}
-AppPublisher=Billet Audio
-DefaultDirName={commonpf64}\Billet Audio\The Solution
+AppPublisher=Billet Audio Works
+DefaultDirName={commonpf64}\Billet Audio Works\The Solution
+; the company is now Billet Audio Works: install there even if an older build used "Billet Audio"
+UsePreviousAppDir=no
 DefaultGroupName=The Solution
 UninstallDisplayName=The Solution Suite
 OutputDir=OutputInstaller
@@ -70,6 +72,11 @@ Name: "modules\scope"; Description: "The Scope"; Types: full custom
 Name: "modules\crate"; Description: "The Crate (beat swapper)"; Types: full custom
 
 [InstallDelete]
+; Programs from before the Billet Audio Works rename (the plugins themselves live in VST3\The Solution and CLAP\The Solution, unchanged).
+Type: filesandordirs; Name: "{commonpf64}\Billet Audio\The Solution\Standalone"
+Type: filesandordirs; Name: "{commonpf64}\Billet Audio\The Solution\Utility"
+Type: dirifempty; Name: "{commonpf64}\Billet Audio\The Solution"
+Type: dirifempty; Name: "{commonpf64}\Billet Audio"
 ; Old copies from the "Fast Ray Media" days: same plugin IDs as the new ones, so a DAW can list the old one
 ; (under the old company name) and hide the new one. Only our own plugin files are removed; the folder only if it's then empty.
 Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Bunker.vst3"
@@ -204,8 +211,8 @@ Source: "{#Src}\AAX\The Crate.aaxplugin\*"; DestDir: "{commoncf64}\Avid\Audio\Pl
 #endif
 Source: "{#Src}\Standalone\The Crate.exe"; DestDir: "{app}\Standalone"; Components: formats\standalone and modules\crate; Flags: ignoreversion skipifsourcedoesntexist
 ; Shared skins
-Source: "{#Src}\Skins\lincoln69.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: skins; Flags: ignoreversion skipifsourcedoesntexist
-Source: "{#Src}\FaceTracking\*"; DestDir: "{commonappdata}\Billet Audio\The Solution\FaceTracking"; Components: facetrack; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#Src}\Skins\lincoln69.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: skins; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#Src}\FaceTracking\*"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\FaceTracking"; Components: facetrack; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
 Name: "{group}\Solution Utility"; Filename: "{app}\Utility\Solution Utility.exe"; Components: utility
@@ -233,5 +240,5 @@ end;
 
 [Messages]
 SelectComponentsLabel2=Tick what you want installed, then click Install.
-FinishedLabelNoIcons=The Solution Suite is installed.%n%nOpen your DAW and rescan plugins - you'll find the modules under Billet Audio / The Solution.
-FinishedLabel=The Solution Suite is installed.%n%nOpen your DAW and rescan plugins - you'll find the modules under Billet Audio / The Solution.
+FinishedLabelNoIcons=The Solution Suite is installed.%n%nOpen your DAW and rescan plugins - you'll find the modules under Billet Audio Works / The Solution.
+FinishedLabel=The Solution Suite is installed.%n%nOpen your DAW and rescan plugins - you'll find the modules under Billet Audio Works / The Solution.

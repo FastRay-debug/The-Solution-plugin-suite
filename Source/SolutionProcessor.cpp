@@ -3121,7 +3121,7 @@ juce::String SolutionAudioProcessor::crateVersionsPack (const juce::StringArray&
     const bool moveVocals = cp.keyMode == SolutionDSP::Crate::CrateCore::keyMoveVocals;
     auto name = songName.trim().isNotEmpty() ? songName.trim() : take.file.getFileNameWithoutExtension();
     name = juce::File::createLegalFileName (name);
-    auto folder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Billet Audio").getChildFile ("Crate Versions").getChildFile (name);
+    auto folder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Crate Versions").getChildFile (name);
     folder = folder.getNonexistentSibling (false);
     crateLastVersions = folder;
     crateVerDone.store (0); crateVerTotal.store (paths.size()); crateVerProgress.store (0.0f); crateVerCancel.store (false);
@@ -3239,7 +3239,7 @@ void SolutionAudioProcessor::crateDjCommand (const juce::var& d)
         const bool on = (bool) d.getProperty ("on", false);
         if (! on) { const juce::SpinLock::ScopedLockType sl (crateDjWriterLock); crateDjWriter.reset(); return; }
         if (preparedSampleRate <= 0) return;
-        auto dir = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Billet Audio").getChildFile ("Crate Mixes"); dir.createDirectory();
+        auto dir = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Crate Mixes"); dir.createDirectory();
         crateDjRecFile = dir.getChildFile ("Mix " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S") + ".wav");
         std::unique_ptr<juce::OutputStream> os (crateDjRecFile.createOutputStream()); if (os == nullptr) return;
         juce::WavAudioFormat wav; std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), preparedSampleRate, 2, 24, {}, 0)); if (w == nullptr) return; os.release();

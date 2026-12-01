@@ -13,8 +13,9 @@
 AppId={{8C1F3B52-6A2E-4D7B-9E1C-3F4A5B6C7D80}
 AppName=The Solution - Skins & Skin Editor
 AppVersion={#AppVersion}
-AppPublisher=Billet Audio
-DefaultDirName={commonpf64}\Billet Audio\The Solution
+AppPublisher=Billet Audio Works
+DefaultDirName={commonpf64}\Billet Audio Works\The Solution
+UsePreviousAppDir=no
 UninstallDisplayName=The Solution - Skins & Skin Editor
 OutputDir=OutputInstaller
 OutputBaseFilename=The_Solution_Skins_Setup
@@ -58,24 +59,24 @@ Name: "consoles\hypercar"; Description: "Hypercar Edition"; Types: full custom
 
 [Files]
 Source: "{#Src}\SkinEditor\Skin Editor.exe"; DestDir: "{app}\Skin Editor"; Components: editor; Flags: ignoreversion skipifsourcedoesntexist
-Source: "{#Src}\Skins\skins.json"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Flags: ignoreversion skipifsourcedoesntexist
-Source: "{#Src}\Skins\lincoln69.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: cars\lincoln69; Flags: ignoreversion
-Source: "{#Src}\Skins\camaro71.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: cars\camaro71; Flags: ignoreversion
-Source: "{#Src}\Skins\mach1.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: cars\mach1; Flags: ignoreversion
-Source: "{#Src}\Skins\eviltwin.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: cars\eviltwin; Flags: ignoreversion
-Source: "{#Src}\Skins\eldorado59.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: cars\eldorado59; Flags: ignoreversion
-Source: "{#Src}\Skins\cuda70.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: cars\cuda70; Flags: ignoreversion
-Source: "{#Src}\Skins\gto67.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: cars\gto67; Flags: ignoreversion
-Source: "{#Src}\Skins\rome.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: places\rome; Flags: ignoreversion
-Source: "{#Src}\Skins\giza.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: places\giza; Flags: ignoreversion
-Source: "{#Src}\Skins\aztec.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: places\aztec; Flags: ignoreversion
-Source: "{#Src}\Skins\serengeti.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: places\serengeti; Flags: ignoreversion
-Source: "{#Src}\Skins\museum.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: places\museum; Flags: ignoreversion
-Source: "{#Src}\Skins\piano.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: places\piano; Flags: ignoreversion
-Source: "{#Src}\Skins\biolum.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: consoles\biolum; Flags: ignoreversion
-Source: "{#Src}\Skins\abyssal.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: consoles\abyssal; Flags: ignoreversion
-Source: "{#Src}\Skins\velocityod.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: consoles\velocityod; Flags: ignoreversion
-Source: "{#Src}\Skins\hypercar.jpg"; DestDir: "{commonappdata}\Billet Audio\The Solution\Skins"; Components: consoles\hypercar; Flags: ignoreversion
+Source: "{#Src}\Skins\skins.json"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#Src}\Skins\lincoln69.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: cars\lincoln69; Flags: ignoreversion
+Source: "{#Src}\Skins\camaro71.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: cars\camaro71; Flags: ignoreversion
+Source: "{#Src}\Skins\mach1.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: cars\mach1; Flags: ignoreversion
+Source: "{#Src}\Skins\eviltwin.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: cars\eviltwin; Flags: ignoreversion
+Source: "{#Src}\Skins\eldorado59.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: cars\eldorado59; Flags: ignoreversion
+Source: "{#Src}\Skins\cuda70.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: cars\cuda70; Flags: ignoreversion
+Source: "{#Src}\Skins\gto67.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: cars\gto67; Flags: ignoreversion
+Source: "{#Src}\Skins\rome.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: places\rome; Flags: ignoreversion
+Source: "{#Src}\Skins\giza.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: places\giza; Flags: ignoreversion
+Source: "{#Src}\Skins\aztec.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: places\aztec; Flags: ignoreversion
+Source: "{#Src}\Skins\serengeti.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: places\serengeti; Flags: ignoreversion
+Source: "{#Src}\Skins\museum.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: places\museum; Flags: ignoreversion
+Source: "{#Src}\Skins\piano.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: places\piano; Flags: ignoreversion
+Source: "{#Src}\Skins\biolum.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: consoles\biolum; Flags: ignoreversion
+Source: "{#Src}\Skins\abyssal.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: consoles\abyssal; Flags: ignoreversion
+Source: "{#Src}\Skins\velocityod.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: consoles\velocityod; Flags: ignoreversion
+Source: "{#Src}\Skins\hypercar.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: consoles\hypercar; Flags: ignoreversion
 
 [Tasks]
 Name: "desktop"; Description: "Skin Editor shortcut on the desktop"; Components: editor

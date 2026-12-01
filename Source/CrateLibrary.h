@@ -1,7 +1,7 @@
 #pragma once
 
 // The Crate: the beat library. Shared by every Crate instance through one index file:
-//   <user data>/Billet Audio/The Solution/Crate/index.json
+//   <user data>/Billet Audio Works/The Solution/Crate/index.json
 // A background thread scans the chosen folders, analyses every new or changed file once (tempo, key, tuning,
 // loudness, timbre) and keeps the results. Decoding a beat for playback also happens off the audio thread.
 

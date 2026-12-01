@@ -64,7 +64,7 @@ namespace
         {
             const auto name = cleanUrl.fromLastOccurrenceOf ("/", false, false);
             if (name.isEmpty() || ! name.containsOnly ("abcdefghijklmnopqrstuvwxyz0123456789_-.") || name.contains ("..")) return std::nullopt;
-            for (auto vendor : { SolutionVendor::name, SolutionVendor::legacyName })
+            for (auto vendor : SolutionVendor::allNames)
                 for (auto location : { juce::File::userApplicationDataDirectory, juce::File::commonApplicationDataDirectory })
                 {
                     const auto f = juce::File::getSpecialLocation (location).getChildFile (SolutionVendor::prefix() + vendor + "/The Solution/FaceTracking").getChildFile (name);
@@ -123,8 +123,8 @@ namespace
 juce::File SolutionAudioProcessorEditor::findSharedSkinsFolder()
 {
     // Per-user install first, then the machine-wide one (Windows: %APPDATA% then %ProgramData%;
-    // macOS: ~/Library then /Library). Folders from builds before the Billet Audio rename still work.
-    for (auto vendor : { SolutionVendor::name, SolutionVendor::legacyName })
+    // macOS: ~/Library then /Library). Folders from builds before each rename (Billet Audio Works, Fast Ray Media) still work.
+    for (auto vendor : SolutionVendor::allNames)
         for (auto location : { juce::File::userApplicationDataDirectory, juce::File::commonApplicationDataDirectory })
         {
             const auto dir = juce::File::getSpecialLocation (location).getChildFile (SolutionVendor::prefix() + vendor + "/The Solution/Skins");
@@ -252,19 +252,19 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
                auto* obj = d.getDynamicObject(); if (obj == nullptr) return;
                auto b64 = obj->getProperty ("webm").toString().fromFirstOccurrenceOf (",", false, false);
                juce::MemoryOutputStream vid; if (! juce::Base64::convertFromBase64 (vid, b64) || vid.getDataSize() < 100) return;
-               const auto dir = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Billet Audio").getChildFile ("Snapshots");
+               const auto dir = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Snapshots");
                dir.createDirectory();
                const auto f = dir.getNonexistentChildFile ("Show it off " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M.%S"), ".webm");
                if (f.replaceWithData (vid.getData(), vid.getDataSize())) { emitToViews ("roomNotice", juce::var ("Clip saved: " + f.getFullPathName())); f.revealToUser(); }
            })
            .withEventListener ("saveSnapshot", [this] (const juce::var& data)
            {
-               // Session snapshot card: a PNG of the globe with every track, saved to Documents/Billet Audio/Snapshots.
+               // Session snapshot card: a PNG of the globe with every track, saved to Documents/Billet Audio Works/Snapshots.
                const juce::var d (data);
                auto* obj = d.getDynamicObject(); if (obj == nullptr) return;
                auto b64 = obj->getProperty ("png").toString().fromFirstOccurrenceOf (",", false, false);
                juce::MemoryOutputStream png; if (! juce::Base64::convertFromBase64 (png, b64) || png.getDataSize() < 100) return;
-               const auto dir = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Billet Audio").getChildFile ("Snapshots");
+               const auto dir = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Snapshots");
                dir.createDirectory();
                const auto f = dir.getNonexistentChildFile ("Snapshot " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M.%S"), ".png");
                if (f.replaceWithData (png.getData(), png.getDataSize())) { emitToViews ("roomNotice", juce::var ("Snapshot saved: " + f.getFullPathName())); f.revealToUser(); }
@@ -521,9 +521,9 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
            {
                // The Skin Editor is its own program (separate installer). Look where it installs.
                juce::Array<juce::File> candidates {
-                   juce::File::getSpecialLocation (juce::File::globalApplicationsDirectory).getChildFile ("Billet Audio/The Solution/Skin Editor/Skin Editor.exe"),
+                   juce::File::getSpecialLocation (juce::File::globalApplicationsDirectory).getChildFile ("Billet Audio Works/The Solution/Skin Editor/Skin Editor.exe"),
                    juce::File::getSpecialLocation (juce::File::globalApplicationsDirectory).getChildFile ("The Solution/Skin Editor/Skin Editor.exe"),
-                   juce::File::getSpecialLocation (juce::File::globalApplicationsDirectory).getChildFile ("Billet Audio Skin Editor.app") };
+                   juce::File::getSpecialLocation (juce::File::globalApplicationsDirectory).getChildFile ("Billet Audio Works Skin Editor.app") };
                for (auto& f : candidates) if (f.exists()) { f.startAsProcess(); return; }
                emitToViews ("roomNotice", juce::var ("The Skin Editor isn't installed yet - it comes with the separate Skins & Skin Editor installer."));
            })

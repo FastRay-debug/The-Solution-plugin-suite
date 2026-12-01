@@ -295,8 +295,8 @@ endforeach()
 function(add_solution_module TARGET_NAME PLUGIN_CODE PRODUCT_NAME CLAP_ID)
     string(TOLOWER "${TARGET_NAME}" _lower_target)
     juce_add_plugin(${TARGET_NAME}
-        COMPANY_NAME                "Billet Audio"
-        COMPANY_COPYRIGHT           "Billet Audio"
+        COMPANY_NAME                "Billet Audio Works"
+        COMPANY_COPYRIGHT           "Billet Audio Works"
         BUNDLE_ID                   "com.fastraymedia.thesolution.${_lower_target}"   # fixed: hosts key presets/sessions on it
         IS_SYNTH                    FALSE
         NEEDS_MIDI_INPUT            TRUE
@@ -402,7 +402,7 @@ add_solution_module(TheCrate   Crt1 "The Crate"   "com.fastraymedia.thesolution.
 # 3b. The Solution Utility - standalone Diagnostic Utility (system + every Solution plugin in every DAW)
 juce_add_gui_app(SolutionUtility
     PRODUCT_NAME      "Solution Utility"
-    COMPANY_NAME      "Billet Audio"
+    COMPANY_NAME      "Billet Audio Works"
     BUNDLE_ID         "com.fastraymedia.thesolution.utility"
     NEEDS_WEB_BROWSER TRUE
     ICON_BIG          "${CMAKE_CURRENT_SOURCE_DIR}/UI/icon.png"
@@ -442,7 +442,7 @@ target_link_libraries(SolutionUtility PRIVATE
 juce_add_binary_data(SkinEditorUI HEADER_NAME "SkinEditorData.h" NAMESPACE SkinEditorData SOURCES SkinEditor/editor.html)
 juce_add_gui_app(SkinEditor
     PRODUCT_NAME      "Skin Editor"
-    COMPANY_NAME      "Billet Audio"
+    COMPANY_NAME      "Billet Audio Works"
     BUNDLE_ID         "com.fastraymedia.thesolution.skineditor"
     NEEDS_WEB_BROWSER TRUE
     ICON_BIG          "${CMAKE_CURRENT_SOURCE_DIR}/UI/icon.png"

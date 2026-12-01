@@ -293,3 +293,15 @@ switch between all the looks at any time:
 - Aether reels: each reel flattened to a round picture and spun under the view's own squash and tilt.
 - The old flat units and their explode parts are gone (they showed different hardware); E waits for new part pictures.
 - tests/ui_hardware_live.py checks all 11 units in all 3 views (photo knobs, every needle, T-bar, reels); --shots saves pictures.
+
+## Rename to Billet Audio Works (1 Dec 2026)
+- Company / vendor everywhere: plugins (COMPANY_NAME), Utility, Skin Editor, installers (publisher, Program Files folder),
+  user-data and Documents folders, the UI (command hub, snapshot and clip watermarks, crate record label), manual, README.
+- The top-left badge picture repainted: BILLET AUDIO over WORKS, same metal style and B mark.
+- Unchanged on purpose so nothing breaks: plugin IDs (manufacturer code Fstm, plugin codes), bundle IDs, CLAP IDs, plugin file
+  names and install folders (VST3\The Solution, CLAP\The Solution). Saved sessions and presets keep loading.
+- Settings move over by themselves: the first run looks for "Billet Audio/The Solution" (then "Fast Ray Media/The Solution") and
+  moves it to "Billet Audio Works/The Solution" (presets, crate, looks, models, skins). Shared skins are found under any of the
+  three names. The installer installs to Program Files\Billet Audio Works and removes the old Standalone / Utility copies.
+- DAWs list the plugins under the new company after a plugin rescan.
+- Left as art: the spray-paint "BILLET AUDIO" graffiti on The Crate's turntable photo and the code-drawn turntable.

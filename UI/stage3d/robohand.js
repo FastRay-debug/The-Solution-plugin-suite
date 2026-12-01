@@ -1,4 +1,4 @@
-// The Solution - Billet Audio's robotic hand for the Diagnostic Utility (three.js).
+// The Solution - Billet Audio Works's robotic hand for the Diagnostic Utility (three.js).
 // window.roboHand.grab(fromX, fromY, toX, toY) reaches to a screen point, grips, and carries to another.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
