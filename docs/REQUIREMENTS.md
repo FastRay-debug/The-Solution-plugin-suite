@@ -279,3 +279,17 @@ switch between all the looks at any time:
   reference picture. Fast Ray: "Not now". Note for later: its heatsink / fan / RAM-heat numbers are calculated from CPU load, not read
   from sensors, so as written they'd break the "every feature real" rule; the reference look and the chip/tube saturation (heat 0-10)
   are the usable parts.
+
+## The 11 units, PDF-matched, in three views (1 Dec 2026)
+- Source: Gemini rounds GEMINI_PDF_MATCH → ROTATE → FIX → SHAPE (Fast Ray approved the counts and shapes: 9 knobs, 6 switches, the
+  breakdown book's sloped desk shape; Land, Mosaic, Scope, Anchor from the FIX round, the other 7 from the SHAPE round).
+- Built in as iso plates like The Bunker: hw_<id> (left 3/4), hw_<id>_f (front), hw_<id>_r (right, a real photo, not mirrored);
+  ISO_FACE[id] = 'hw_' + id. Sockets measured per view (knobs Hough-snapped, windows fitted to the dark glass).
+- Printed resting needles painted out of the Stage, Loft, Orbit, Bridge, Innerspace and Scope meters; every meter gets a live
+  needle (wide meters pivot below their window, round ones inside).
+- Bridge T-bar: handle cut from the front and right views and slides along its gate (front: straight down, right: down-left);
+  in the left view the chrome reflects the paint too much to cut cleanly, so the handle stays in the photo and the drag still
+  sets DRY / WET with a readout.
+- Aether reels: each reel flattened to a round picture and spun under the view's own squash and tilt.
+- The old flat units and their explode parts are gone (they showed different hardware); E waits for new part pictures.
+- tests/ui_hardware_live.py checks all 11 units in all 3 views (photo knobs, every needle, T-bar, reels); --shots saves pictures.

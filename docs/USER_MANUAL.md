@@ -108,20 +108,23 @@ VU needle moves and the meter slot lights up.
 ### Every other module has its own Billet hardware unit
 
 The Stage, The Land, The Loft, The Orbit, The Bridge, The Void, The Anchor, The Aether, The Mosaic, Innerspace and The Scope each
-open on **their own photoreal hardware unit** (the looks from the 13-module breakdown book). The Matrix has its own 'Cuda unit
-(below) and The Crate its turntable rig.
+open on **their own photoreal desk unit**, built from its picture in the 13-module breakdown book. The Matrix has its own 'Cuda
+unit (below) and The Crate its turntable rig.
 
-- **The photo's own knobs turn.** Drag, wheel or double-click them like any knob. Hover a knob to read its value.
+- **Turn it:** like The Bunker, every unit has three views: left 3/4 (the book's angle), straight-on and right 3/4.
+  **Ctrl+Alt+←** / **Ctrl+Alt+→**, ✨ FX → View, or drag the unit's body sideways. The controls work in every view.
+- **The photo's own 9 knobs turn.** Drag, wheel or double-click them like any knob. Hover a knob to read its value.
 - **The six flip switches really flip** (A/B, Δ, MOTION, FLY, BINAURAL, PANELS, left to right).
-- **The meter is a real needle meter:** the needle is drawn live from the meter's own pivot.
-- **The window** in the middle holds the globe / 3D stage. The slot across the bottom is the level meter.
+- **The meters are real needle meters:** each needle moves live (left meter = left channel, right = right; The Scope's middle
+  meter shows both).
+- **The round window** (The Mosaic's XY pad, The Scope's screen) holds the globe / 3D stage.
 - **The Bridge:** the chrome **T-bar shifter** is the DRY / WET of the whole Bridge. Drag it (Shift = finer), use the wheel, or
-  double-click for 100%.
-- **The Aether:** the tape reel turns while sound plays and stops when it's quiet.
-- **E** (or the small stud bottom-right, or ⇲ EXPLODE): the faceplate lifts and the unit's real parts fan out with labels: its
-  circuit boards, its signature part and its enclosure. **E** or **Esc** puts it back.
-- The older photo skins are still in the Skin menu. Your unit is under **/hardware (Billet Audio Works units)**. A saved session
-  keeps whichever look it had.
+  double-click for 100%. It slides in the straight-on and right views; in the left view it stays put while you drag and shows
+  the value.
+- **The Aether:** both tape reels turn while sound plays and stop when it's quiet.
+- **E** (look inside) is on The Bunker and The Matrix now; these units get it when their part pictures are made.
+- The older photo skins are still in the Skin menu (pick one to swap the hardware for a flat faceplate; **Hardware (3D)** brings
+  it back). A saved session keeps whichever look it had.
 
 ---
 

@@ -953,10 +953,13 @@
     #plate .ptog.on i { filter: brightness(calc(1 + var(--glow, 0) * 0.8)); }
     #plate .pvu { z-index: 3; pointer-events: none; }
     /* Billet hardware: the Bridge's T-bar fader and the Aether's turning reel */
+    #plate .ptbar { position: absolute; z-index: 4; background-size: 100% 100%; cursor: grab; touch-action: none; filter: drop-shadow(0 calc(3px * var(--s, 1)) calc(4px * var(--s, 1)) rgba(0,0,0,0.5)); }
+    #plate .ptbar.static { filter: none; }
+    #plate .ptbar.turning { cursor: grabbing; filter: drop-shadow(0 calc(5px * var(--s, 1)) calc(6px * var(--s, 1)) rgba(0,0,0,0.55)) brightness(1.08); }
     #plate .pfader { position: absolute; z-index: 4; background-size: 100% 100%; cursor: ns-resize; filter: drop-shadow(0 calc(4px * var(--s, 1)) calc(5px * var(--s, 1)) rgba(0,0,0,0.55)); touch-action: none; }
     #plate .pfader.turning { filter: drop-shadow(0 calc(6px * var(--s, 1)) calc(7px * var(--s, 1)) rgba(0,0,0,0.6)) brightness(1.08); }
     #plate .pbadge { position: absolute; pointer-events: none; }
-    #plate .preel { position: absolute; z-index: 2; background-size: 100% 100%; pointer-events: none; will-change: transform; }
+    #plate .preel { position: absolute; z-index: 2; background-size: 100% 100%; pointer-events: none; will-change: transform; border-radius: 50%; transform-origin: 50% 50%; }
     /* Billet hardware explode (E): the faceplate lifts away and the unit's real parts fan out, each one labelled */
     #hwXp { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
     #hwXp .xp { position: absolute; transform: translate(-50%, -50%) scale(.55) translateY(40px); opacity: 0; transition: transform .7s cubic-bezier(.2,.8,.2,1), opacity .5s; transition-delay: var(--d, 0s); pointer-events: none; text-align: center; }
@@ -2944,36 +2947,43 @@
         knobs: [[140, 650, 34], [260, 650, 34], [380, 650, 34], [500, 650, 34], [620, 650, 34], [775, 460, 36], [1000, 440, 34], [800, 640, 34], [1020, 650, 34]],
         toggles: tg([[960, 215, 'btn', 100, 34], [1080, 215, 'btn', 100, 34], [1200, 215, 'btn', 100, 34], [420, 540, 'btn', 84, 26], [520, 540, 'btn', 84, 26], [620, 540, 'btn', 84, 26]]) },
     });
-    // Billet hardware: every module's own photoreal unit (its straight-on front; sockets measured in image pixels).
-    // Knobs in page order: left big, left 2×2, right big, right row of 3. Meters are needle-free photos: the needle is drawn live.
+    // Billet hardware: every module's own photoreal unit, in three views (left 3/4 like the breakdown book, straight-on, right 3/4).
+    // Sockets measured in image pixels for each view; knobs in page order. Turn the unit: Ctrl+Alt+← / →, or drag its body.
     const HW = {
-      stage: { badges: [[993, 285, 1137, 315], [160, 585, 285, 642]], name: 'The Stage', globe: 0xffc46b, bg: '#0b0806', accent: '#D4A657', accent2: '#38BDF8', bezel: '#5b4a36', knobs: [[308, 234, 58], [230, 384, 42], [384, 384, 42], [232, 504, 42], [384, 506, 42], [1064, 390, 58], [948, 508, 42], [1066, 508, 42], [1180, 508, 42]], window: [688, 352, 152], strip: [512, 582, 866, 642],
-        vu: [1006, 153, 1120, 267], pivot: [1063, 224, 47], ty: 618, tx: [322, 384, 452, 950, 1066, 1180] },
-      land: { badges: [[1172, 135, 1268, 185], [102, 658, 335, 690]], name: 'The Land', globe: 0x34d399, bg: '#0a0a08', accent: '#C9A24A', accent2: '#34D399', bezel: '#3b3220', knobs: [[272, 186, 69], [200, 364, 37], [340, 364, 37], [196, 492, 37], [340, 494, 37], [1096, 330, 69], [982, 490, 37], [1100, 492, 37], [1216, 492, 37]], window: { rect: [478, 193, 898, 450] }, strip: [478, 575, 895, 655],
-        vu: [1035, 105, 1145, 195], pivot: [1088, 174, 41], ty: 622, tx: [165, 282, 394, 978, 1092, 1200] },
-      loft: { badges: [[1090, 302, 1236, 374], [146, 558, 384, 590]], name: 'The Loft', globe: 0xffe0a3, bg: '#070708', accent: '#F3E9D2', accent2: '#D4AF37', bezel: '#2a2620', knobs: [[248, 196, 44], [190, 352, 40], [322, 352, 40], [188, 486, 40], [322, 486, 40], [996, 336, 44], [976, 486, 40], [1086, 486, 40], [1196, 486, 40]], window: { rect: [440, 215, 878, 520] }, strip: [455, 588, 872, 655],
-        vu: [1099, 120, 1225, 246], pivot: [1162, 199, 53], ty: 628, tx: [180, 262, 348, 972, 1082, 1192] },
-      orbit: { badges: [[1098, 127, 1217, 153], [137, 636, 343, 662]], name: 'The Orbit', globe: 0xff2a3c, bg: '#080707', accent: '#FF2A3C', accent2: '#F87171', bezel: '#4a1218', knobs: [[318, 230, 69], [232, 374, 39], [396, 370, 39], [236, 490, 39], [396, 488, 39], [940, 234, 69], [918, 472, 39], [1060, 466, 39], [1188, 468, 39]], window: [688, 355, 108], strip: [525, 580, 850, 632],
-        vu: [1088, 170, 1228, 275], pivot: [1158, 257, 58], ty: 610, tx: [190, 320, 452, 920, 1053, 1183] },
-      bridge: { badges: [[1125, 362, 1240, 407], [122, 571, 245, 612]], name: 'The Bridge', globe: 0x38bdf8, bg: '#071018', accent: '#2F8FD8', accent2: '#F59E0B', bezel: '#1d3b55', knobs: [[296, 258, 56], [224, 374, 42], [360, 376, 42], [224, 480, 42], [362, 478, 42], [1022, 256, 56], [970, 478, 42], [1080, 480, 42], [1188, 480, 42]], window: { rect: [485, 307, 762, 465] }, strip: [503, 562, 872, 620],
-        vu: [1117, 205, 1243, 331], pivot: [1180, 286, 51], ty: 592, tx: [290, 362, 432, 970, 1078, 1188], fader: { x: 849, y0: 300, y1: 470, img: 'hw_bridge_tbar', w: 126, h: 42, param: 'global_mix' } },
-      void: { ink: 'dark', badges: [[1030, 66, 1120, 92], [150, 617, 257, 688]], name: 'The Void', globe: 0xa78bfa, bg: '#0d0a07', accent: '#C9A54C', accent2: '#A78BFA', bezel: '#4b3a22', knobs: [[296, 170, 70], [214, 356, 53], [378, 358, 53], [216, 502, 53], [382, 500, 53], [1080, 336, 70], [958, 504, 53], [1076, 500, 53], [1196, 500, 53]], window: { rect: [503, 133, 875, 530] }, strip: [488, 620, 890, 680],
-        vu: [1010, 105, 1140, 235], pivot: [1075, 184, 48], ty: 652, tx: [300, 365, 425, 960, 1078, 1190] },
-      anchor: { ink: 'dark', badges: [[1153, 170, 1257, 220], [112, 590, 252, 647]], name: 'The Anchor', globe: 0x2dd4bf, bg: '#071314', accent: '#2DD4BF', accent2: '#E2E8F0', bezel: '#5b6670', knobs: [[296, 214, 59], [232, 356, 43], [360, 354, 43], [232, 482, 43], [360, 482, 43], [1070, 360, 59], [958, 486, 43], [1072, 488, 43], [1184, 486, 43]], window: { rect: [488, 232, 888, 432] }, strip: [498, 585, 878, 645],
-        vu: [1012, 135, 1132, 255], pivot: [1071, 210, 47], ty: 620, tx: [290, 360, 432, 958, 1072, 1185] },
-      aether: { badges: [[1147, 131, 1248, 171], [150, 678, 380, 705]], name: 'The Aether', globe: 0xffb347, bg: '#140c06', accent: '#F59E0B', accent2: '#FDBA74', bezel: '#6b3a16', knobs: [[312, 190, 66], [226, 380, 48], [396, 380, 48], [224, 518, 48], [398, 520, 48], [1060, 338, 66], [936, 514, 48], [1062, 516, 48], [1186, 516, 48]], window: { rect: [555, 280, 820, 548] }, strip: [515, 605, 860, 678],
-        vu: [1005, 98, 1118, 210], pivot: [1061, 169, 38], ty: 645, tx: [192, 315, 435, 937, 1060, 1182], reel: [690, 150, 87, 'hw_aether_reel'] },
-      mosaic: { ink: 'dark', badges: [[1120, 280, 1237, 310], [137, 592, 262, 636]], name: 'The Mosaic', globe: 0xffc070, bg: '#110e09', accent: '#C8A26A', accent2: '#67E8F9', bezel: '#5a4630', knobs: [[306, 222, 66], [230, 382, 41], [380, 382, 41], [232, 496, 41], [382, 496, 41], [996, 222, 66], [946, 486, 41], [1066, 486, 41], [1184, 490, 41]], window: { rect: [525, 167, 853, 497] }, strip: [525, 572, 852, 636],
-        vu: [1122, 137, 1238, 253], pivot: [1180, 207, 54], ty: 615, tx: [305, 365, 425, 945, 1065, 1187] },
-      innerspace: { ink: 'dark', badges: [[1093, 104, 1218, 129], [146, 645, 258, 676]], name: 'Innerspace', globe: 0xbfe9ff, bg: '#101012', accent: '#E5E7EB', accent2: '#67E8F9', bezel: '#6b7280', knobs: [[354, 202, 64], [286, 356, 48], [424, 354, 48], [282, 472, 48], [426, 474, 48], [976, 200, 64], [894, 382, 48], [1026, 380, 48], [1160, 382, 48]], window: [688, 385, 98], strip: [505, 587, 872, 636],
-        vu: [1100, 145, 1210, 255], pivot: [1155, 212, 39], ty: 615, tx: [270, 353, 437, 932, 1017, 1102] },
-      scope: { ink: 'dark', badges: [[1050, 112, 1183, 140], [136, 600, 254, 650]], name: 'The Scope', globe: 0xa3e635, bg: '#0f0e0a', accent: '#A3E635', accent2: '#F59E0B', bezel: '#4a4434', knobs: [[262, 214, 67], [194, 374, 42], [324, 372, 42], [194, 494, 42], [326, 494, 42], [1114, 346, 67], [1028, 492, 42], [1114, 494, 42], [1202, 494, 42]], window: { rect: [470, 165, 935, 520] }, strip: [495, 588, 882, 662],
-        vu: [1063, 148, 1167, 252], pivot: [1115, 213, 28], ty: 630, tx: [277, 355, 432, 940, 1020, 1100] },
+      stage: { name: 'The Stage', globe: 0xffc46b, bg: '#0b0806', accent: '#D4A657', accent2: '#38BDF8', bezel: '#5b4a36',
+        views: {"left":{"k":[[474,318,29],[568,298,27],[656,278,25],[530,376,26],[622,356,25],[710,340,28],[986,368,26],[1062,350,25],[1130,332,25]],"t":[[600,471],[660,456],[718,439],[781,424],[839,408],[892,387]],"win":[955,272,62],"vu":[[665,556,761,621],[797,519,892,592]],"b":[[358,258,477,287],[879,174,979,200]]},"front":{"k":[[320,278,30],[442,280,33],[564,282,35],[308,354,37],[434,352,33],[558,350,32],[886,460,43],[1008,458,42],[1136,458,39]],"t":[[287,453],[379,453],[468,453],[560,453],[652,453],[742,453]],"win":[984,338,83],"vu":[[253,587,416,660],[460,587,619,660]],"b":[[266,208,398,232],[990,205,1137,232]]},"right":{"k":[[404,226,35],[488,240,29],[584,250,28],[340,286,30],[432,298,28],[534,316,29],[722,448,34],[820,464,32],[930,484,33]],"t":[[263,373],[324,381],[390,392],[463,405],[532,419],[606,435]],"win":[904,362,76],"vu":[[173,477,285,548],[315,510,435,581]],"b":[[411,166,500,187],[1000,247,1142,274]]}} },
+      land: { name: 'The Land', globe: 0x34d399, bg: '#0a0a08', accent: '#C9A24A', accent2: '#34D399', bezel: '#3b3220',
+        views: {"left":{"k":[[410,294,30],[548,286,27],[444,434,29],[584,424,27],[988,242,30],[1108,238,27],[1058,454,36],[1176,440,29],[1261,358,24]],"t":[[666,600],[744,594],[819,584],[890,582],[963,576],[1026,573]],"win":[786,359,94],"vu":[[958,334,1055,382],[1076,334,1169,376]],"b":[[445,602,569,632],[584,589,702,621]]},"front":{"k":[[264,270,29],[414,268,46],[246,404,29],[398,406,29],[970,240,42],[1112,242,33],[998,456,36],[1144,458,38],[1300,374,20]],"t":[[521,584],[603,584],[685,584],[769,584],[847,584],[927,584]],"win":[684,358,140],"vu":[[911,339,1035,382],[1066,339,1187,382]],"b":[[177,566,332,605],[347,566,474,605]]},"right":{"k":[[220,284,40],[322,276,43],[172,414,44],[274,412,44],[792,234,42],[934,228,32],[742,466,44],[886,482,42],[1154,380,27]],"t":[[334,582],[389,585],[453,590],[516,597],[585,603],[658,610]],"win":[532,368,140],"vu":[[723,332,839,392],[866,332,984,392]],"b":[[110,553,210,590],[219,553,306,594]]}} },
+      loft: { name: 'The Loft', globe: 0xffe0a3, bg: '#070708', accent: '#F3E9D2', accent2: '#D4AF37', bezel: '#2a2620',
+        views: {"left":{"k":[[508,340,24],[602,324,26],[690,306,35],[554,418,27],[646,396,37],[738,376,24],[1022,248,29],[1068,308,32],[1118,374,32]],"t":[[590,516],[642,492],[690,481],[740,473],[789,471],[832,460]],"win":[933,340,65],"vu":[[629,565,745,637],[777,532,885,610]],"b":[[1076,492,1202,532]]},"front":{"k":[[336,312,36],[462,310,35],[574,302,28],[328,386,40],[446,386,33],[572,382,33],[1072,306,32],[1078,386,35],[1088,470,40]],"t":[[300,474],[369,474],[439,474],[503,474],[571,474],[640,474]],"win":[864,386,80],"vu":[[290,568,445,635],[492,568,647,635]],"b":[[945,600,1155,629]]},"right":{"k":[[348,248,24],[414,262,27],[490,278,26],[298,312,40],[366,330,24],[438,348,27],[846,346,28],[798,418,25],[744,502,32]],"t":[[239,389],[277,405],[316,416],[360,424],[395,432],[432,445]],"win":[639,393,70],"vu":[[194,465,277,534],[298,494,400,569]],"b":[[589,602,742,658]]}} },
+      orbit: { name: 'The Orbit', globe: 0xff2a3c, bg: '#080707', accent: '#FF2A3C', accent2: '#F87171', bezel: '#4a1218',
+        views: {"left":{"k":[[406,316,32],[456,384,37],[498,464,27],[510,302,35],[558,370,36],[608,440,25],[1020,442,27],[1106,424,35],[1184,406,34]],"t":[[658,368],[700,358],[744,347],[781,339],[821,331],[860,323]],"win":[1011,295,70],"vu":[[613,552,731,616],[750,532,860,600]],"b":[[492,537,629,556],[282,245,403,263]]},"front":{"k":[[264,262,39],[256,344,38],[250,426,35],[404,264,36],[402,346,41],[396,426,34],[914,514,36],[1048,508,35],[1176,502,36]],"t":[[519,350],[581,350],[635,350],[695,350],[752,350],[811,350]],"win":[1034,340,90],"vu":[[303,555,460,619],[495,555,652,619]],"b":[[177,500,358,523],[258,190,403,208]]},"right":{"k":[[362,226,22],[300,280,28],[242,344,38],[434,236,27],[374,298,34],[322,364,35],[624,502,29],[712,512,29],[810,540,34]],"t":[[456,327],[492,335],[532,339],[569,345],[610,348],[650,355]],"win":[820,369,81],"vu":[[197,465,298,526],[306,481,427,550]],"b":[[177,419,282,445],[416,161,524,177]]}} },
+      bridge: { name: 'The Bridge', globe: 0x38bdf8, bg: '#071018', accent: '#2F8FD8', accent2: '#F59E0B', bezel: '#1d3b55',
+        views: {"left":{"k":[[546,358,24],[626,334,26],[698,310,24],[592,426,22],[674,400,26],[748,376,25],[1018,434,32],[1104,398,32],[1168,376,27]],"t":[[645,497],[681,487],[715,477],[748,468],[781,458],[811,448]],"win":[1006,276,65],"vu":[[690,589,798,661],[806,540,911,605]],"b":[[916,516,981,556]],"tbar":{"box":[785,205,905,330],"d":[20,60],"static":1}},"front":{"k":[[274,292,40],[396,288,40],[514,282,29],[264,370,40],[390,366,30],[512,366,36],[858,528,44],[1010,526,45],[1170,524,44]],"t":[[253,474],[306,474],[361,474],[413,474],[466,474],[516,474]],"win":[990,345,95],"vu":[[239,574,416,663],[440,574,619,663]],"b":[[642,595,771,645]],"tbar":{"box":[629,212,802,335],"d":[0,90]}},"right":{"k":[[318,226,24],[418,240,39],[526,246,30],[278,296,32],[384,312,30],[492,322,32],[748,524,43],[886,544,43],[1028,558,38]],"t":[[242,389],[285,397],[332,406],[377,415],[423,421],[466,427]],"win":[937,368,91],"vu":[[190,494,339,582],[363,510,519,597]],"b":[[532,561,637,610]],"tbar":{"box":[598,204,760,330],"d":[-10,85]}}} },
+      void: { name: 'The Void', globe: 0xa78bfa, bg: '#0d0a07', accent: '#C9A54C', accent2: '#A78BFA', bezel: '#4b3a22', ink: 'dark',
+        views: {"left":{"k":[[338,318,30],[434,308,32],[522,292,33],[382,394,30],[478,382,30],[566,368,34],[1032,494,32],[1124,474,32],[1214,458,31]],"t":[[640,368],[694,350],[744,342],[795,334],[844,329],[897,323]],"win":[1039,297,74],"vu":[[465,556,626,653],[645,532,803,610]],"b":[[626,245,774,282],[761,452,894,479]]},"front":{"k":[[246,288,37],[356,282,36],[464,282,28],[238,368,36],[348,368,38],[456,366,39],[920,592,39],[1044,586,36],[1164,584,39]],"t":[[532,371],[602,371],[666,371],[734,371],[795,371],[860,371]],"win":[1044,367,90],"vu":[[223,568,403,655],[435,568,618,655]],"b":[[605,255,766,290],[626,490,779,515]]},"right":{"k":[[306,200,26],[370,210,27],[430,218,33],[258,264,29],[312,274,32],[366,288,34],[514,540,39],[604,558,36],[690,576,34]],"t":[[419,308],[456,316],[497,324],[537,332],[577,340],[619,347]],"win":[769,369,86],"vu":[[113,421,218,500],[226,445,334,529]],"b":[[532,223,658,261],[374,408,484,448]]}} },
+      anchor: { name: 'The Anchor', globe: 0x2dd4bf, bg: '#071314', accent: '#2DD4BF', accent2: '#E2E8F0', bezel: '#5b6670',
+        views: {"left":{"k":[[756,302,17],[698,352,25],[788,372,25],[810,438,22],[1018,274,23],[1090,304,20],[1024,342,22],[1066,348,22],[1054,398,24]],"t":[[784,536],[829,517],[871,511],[1027,480],[1061,469],[1099,461]],"win":[924,381,62],"vu":[[660,426,746,512],[1094,374,1152,432]],"b":[[820,231,960,260],[907,523,1020,557]]},"front":{"k":[[506,310,28],[410,354,26],[506,384,28],[504,450,28],[864,310,25],[972,352,26],[856,384,29],[914,398,25],[868,448,25]],"t":[[453,540],[515,540],[568,540],[803,540],[859,540],[920,540]],"win":[687,408,77],"vu":[[330,433,416,519],[960,433,1046,519]],"b":[[587,240,787,280],[600,560,776,587]]},"right":{"k":[[384,276,28],[314,316,28],[364,342,32],[352,408,23],[656,290,25],[736,338,30],[635,348,29],[676,382,25],[620,440,25]],"t":[[312,493],[347,503],[381,511],[557,524],[595,531],[635,540]],"win":[487,383,67],"vu":[[244,400,310,466],[690,426,784,520]],"b":[[460,216,600,253],[387,544,509,573]]}} },
+      aether: { name: 'The Aether', globe: 0xffb347, bg: '#140c06', accent: '#F59E0B', accent2: '#FDBA74', bezel: '#6b3a16', ink: 'dark',
+        views: {"left":{"k":[[456,326,35],[564,298,27],[672,282,26],[500,416,40],[612,392,32],[712,372,31],[942,494,42],[1040,478,33],[1134,460,32]],"t":[[526,516],[573,508],[621,495],[668,485],[718,477],[765,469]],"win":[942,330,81],"vu":[[556,569,705,661],[718,545,871,626]],"b":[[927,556,1069,594],[1134,516,1213,550]],"reels":[[532,189,88,28,-6],[722,161,97,23,-5]]},"front":{"k":[[332,282,35],[468,282,34],[600,282,34],[330,372,37],[464,374,37],[602,374,37],[820,546,35],[958,544,43],[1096,548,45]],"t":[[300,482],[366,482],[429,482],[492,482],[556,482],[618,482]],"win":[922,371,95],"vu":[[269,558,465,645],[487,558,679,645]],"b":[[755,605,945,647],[1048,603,1177,652]],"reels":[[575,174,102,20,0],[812,173,99,20,0]]},"right":{"k":[[350,246,42],[466,254,36],[574,264,30],[306,336,41],[426,346,43],[540,358,32],[682,542,28],[774,558,28],[880,570,27]],"t":[[266,440],[315,440],[368,448],[423,452],[477,456],[531,465]],"win":[825,376,86],"vu":[[166,500,344,582],[355,516,532,597]],"b":[[610,602,755,642],[802,626,915,658]],"reels":[[624,167,99,17,2],[827,180,99,18,3]]}} },
+      mosaic: { name: 'The Mosaic', globe: 0xffc070, bg: '#110e09', accent: '#C8A26A', accent2: '#67E8F9', bezel: '#5a4630', ink: 'dark',
+        views: {"left":{"k":[[850,316,55],[450,470,45],[574,462,43],[694,458,40],[806,456,45],[1038,312,53],[920,448,48],[1028,444,35],[1126,446,40]],"t":[[473,573],[602,568],[721,561],[944,548],[1052,537],[1148,529]],"win":["r",387,161,677,358],"vu":[[715,158,855,239],[897,158,1040,242]],"b":[[574,100,782,132],[768,589,932,618]]},"front":{"k":[[810,336,60],[298,466,40],[428,470,36],[560,468,37],[698,466,40],[1034,332,65],[824,468,37],[956,470,36],[1090,468,37]],"t":[[287,574],[423,574],[556,574],[823,574],[961,574],[1098,574]],"win":["r",339,163,600,361],"vu":[[713,160,897,244],[931,160,1113,244]],"b":[[574,102,789,132],[590,613,790,639]]},"right":{"k":[[624,278,45],[224,356,32],[284,366,37],[356,382,33],[430,390,37],[802,304,60],[512,410,41],[604,428,39],[704,432,36]],"t":[[171,434],[235,448],[295,465],[458,489],[545,502],[645,526]],"win":["r",363,158,600,311],"vu":[[648,158,839,231],[806,158,1032,239]],"b":[[658,105,798,129],[287,510,411,537]]}} },
+      innerspace: { name: 'Innerspace', globe: 0xbfe9ff, bg: '#101012', accent: '#E5E7EB', accent2: '#67E8F9', bezel: '#6b7280', ink: 'dark',
+        views: {"left":{"k":[[464,256,37],[580,236,35],[690,222,31],[532,350,34],[642,334,28],[760,308,34],[982,396,34],[1072,372,42],[1156,356,35]],"t":[[577,481],[640,468],[695,460],[750,445],[802,432],[855,419]],"win":[950,247,76],"vu":[[685,556,835,661],[1089,465,1213,556]],"b":[[913,540,1016,577],[89,423,242,465]]},"front":{"k":[[284,216,42],[450,214,41],[614,216,44],[260,326,38],[434,326,42],[610,326,40],[840,460,47],[992,458,46],[1146,458,45]],"t":[[215,461],[300,461],[385,461],[471,461],[555,461],[637,461]],"win":[975,291,102],"vu":[[250,587,479,692],[911,587,1137,692]],"b":[[605,623,785,663]]},"right":{"k":[[374,174,27],[464,188,36],[554,206,31],[304,256,34],[392,278,32],[484,294,34],[536,430,34],[634,456,38],[738,478,39]],"t":[[206,368],[252,377],[295,385],[337,394],[382,402],[424,411]],"win":[744,308,85],"vu":[[165,473,285,565],[524,553,673,642]],"b":[[352,548,455,581],[1165,421,1284,489]]}} },
+      scope: { name: 'The Scope', globe: 0xa3e635, bg: '#0f0e0a', accent: '#A3E635', accent2: '#F59E0B', bezel: '#4a4434', ink: 'dark',
+        views: {"left":{"k":[[432,558,50],[552,530,36],[636,518,35],[722,514,35],[802,504,31],[1156,488,41],[884,492,27],[966,484,27],[1038,484,27]],"t":[[634,585],[713,576],[802,568],[884,561],[969,556],[1048,553]],"win":["r",532,81,1097,339],"vu":[[648,363,798,435],[819,352,968,423],[977,339,1118,411]],"b":[[237,174,500,234],[1148,553,1274,581]]},"front":{"k":[[224,556,57],[376,534,34],[482,532,37],[584,532,32],[684,530,35],[1152,550,60],[790,534,27],[896,532,33],[998,528,36]],"t":[[416,603],[519,603],[626,603],[740,603],[848,603],[960,603]],"win":["r",597,90,1202,345],"vu":[[597,381,781,461],[806,381,990,461],[1016,381,1202,461]],"b":[[226,168,510,219],[1073,627,1234,652]]},"right":{"k":[[202,492,44],[314,486,30],[382,494,34],[456,500,26],[530,514,23],[878,554,54],[612,520,24],[692,518,28],[772,530,28]],"t":[[290,553],[361,566],[435,574],[519,582],[600,594],[685,606]],"win":["r",584,97,1210,360],"vu":[[532,376,702,448],[705,381,871,456],[876,387,1060,465]],"b":[[403,187,597,231],[758,618,935,645]]}} },
     };
+    function hwPlate(id, vn) {
+      const h = HW[id], v = h.views[vn], win = v.win[0] === 'r' ? { rect: v.win.slice(1) } : v.win;
+      return { w: 1376, h: 768, iso: true, hw: id, view: vn, src: '/modules/hw_' + id + '_' + vn + '.webp', globe: h.globe, float: true, ink: h.ink,
+        knobs: v.k, window: win, strip: [0, 0, 1, 1], noStrip: true, vus: v.vu, badges: v.b,
+        toggles: tg(v.t.map(([x, y]) => { const r = v.k[1][2]; return [x, y, 'lever', Math.round(r * 0.8), Math.round(r * 1.45)]; })),
+        tbar: v.tbar ? { ...v.tbar, img: v.tbar.static ? null : 'hw_bridge_tbar_' + vn, param: 'global_mix' } : null,
+        reels: (v.reels || []).map((r, i) => [...r, 'hw_aether_reel' + i + '_' + vn]) };
+    }
     for (const id in HW) { const h = HW[id];
-      PLATES['hw_' + id] = { w: 1376, h: 768, src: '/modules/hw_' + id + '_front.webp', globe: h.globe, float: true, hw: id, knobs: h.knobs, window: h.window, strip: h.strip,
-        vu: { rect: h.vu, face: 'needle', pivot: h.pivot }, toggles: tg(h.tx.map(x => [x, h.ty, 'lever', 32, 58])), fader: h.fader, reel: h.reel, badges: h.badges, ink: h.ink };
-      SKINS['hw_' + id] = { img: false, hw: id, bg: h.bg, accent: h.accent, accent2: h.accent2, bezel: h.bezel, plate: 'hw_' + id }; }
+      PLATES['hw_' + id] = hwPlate(id, 'left'); PLATES['hw_' + id + '_f'] = hwPlate(id, 'front'); PLATES['hw_' + id + '_r'] = hwPlate(id, 'right'); ISO_FACE[id] = 'hw_' + id;
+      SKINS['hw_' + id] = { img: false, hw: id, bg: h.bg, accent: h.accent, accent2: h.accent2, bezel: h.bezel }; }
     setTimeout(() => { if (!BUILTIN_PLATES) BUILTIN_PLATES = JSON.parse(JSON.stringify(PLATES)); }, 0);
     function plateFor() { if (isoFace && ISO_FACE[xKey] && PLATES[ISO_FACE[xKey]]) { const k = typeof isoKeyFor === 'function' ? isoKeyFor(isoView) : ISO_FACE[xKey]; return PLATES[k] || PLATES[ISO_FACE[xKey]]; } return PLATES[(SKINS[currentSkin] || {}).plate] || PLATES[currentSkin]; }
     let isoFace = true;
@@ -3014,19 +3024,20 @@
       clearInterval(window._ptogSync); window._ptogSync = setInterval(syncPlateToggles, 300);   // keys, MIDI, the DAW: the switches follow
       if (map.tach) { const g = document.createElement('div'); g.className = 'pslot ptach'; g.dataset.tach = 1; pl.appendChild(g); const tr = document.querySelector('.tach.right'); if (tr) { park(tr); g.appendChild(tr); } }
       if (map.xbtn && XMOD[xKey]) { const xb = document.createElement('div'); xb.className = 'xstud'; xb.dataset.xbtn = 1; xb.setAttribute('data-tip', 'Look inside: explode the hardware (E)'); xb.onclick = (e) => { e.stopPropagation(); xExplode(); }; pl.appendChild(xb); }
-      if (map.fader) { const f = map.fader, d = document.createElement('div'); d.className = 'pfader'; d.dataset.fader = 1; d.style.backgroundImage = "url('/modules/" + f.img + ".webp')";
-        d.setAttribute('data-tip', 'T-bar: DRY / WET of the whole Bridge (drag it, wheel, double-click = 100%)'); pl.appendChild(d);
-        const reg = knobRegistry[f.param]; if (!reg || !reg._fader) { const prev = reg; knobRegistry[f.param] = { ...(prev || {}), _fader: true, set: (v) => { if (prev && prev.set) prev.set(v); hwFaderVal = v; placeFader(); } }; }
-        const put = (v) => { v = Math.max(0, Math.min(1, v)); hwFaderVal = v; placeFader(); bind(f.param, v, '%', 100); if (knobRegistry[f.param] && knobRegistry[f.param].set) knobRegistry[f.param].set(v); };
-        let drag = null;
-        d.addEventListener('pointerdown', e => { e.stopPropagation(); d.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: hwFaderVal }; d.classList.add('turning'); });
-        d.addEventListener('pointermove', e => { if (!drag) return; const k = parseFloat(pl.style.getPropertyValue('--s')) || 1; put(drag.v + (drag.y - e.clientY) / ((f.y1 - f.y0) * k) * (e.shiftKey ? 0.2 : 1)); });
+      if (map.tbar) { const f = map.tbar, d = document.createElement('div'); d.className = 'ptbar' + (f.img ? '' : ' static'); d.dataset.tbar = 1; if (f.img) d.style.backgroundImage = "url('/modules/" + f.img + ".webp')";
+        d.setAttribute('data-tip', 'T-bar shifter: DRY / WET of the whole Bridge (drag it, wheel, double-click = 100%)'); pl.appendChild(d);
+        const reg = knobRegistry[f.param]; if (!reg || !reg._tbar) { const prev = reg; knobRegistry[f.param] = { ...(prev || {}), _tbar: true, set: (v) => { if (prev && prev.set) prev.set(v); hwTbarVal = v; placeTbar(); } }; }
+        const put = (v) => { v = Math.max(0, Math.min(1, v)); hwTbarVal = v; placeTbar(); bind(f.param, v, '%', 100); if (knobRegistry[f.param] && knobRegistry[f.param].set) knobRegistry[f.param].set(v); flashHint('DRY / WET ' + Math.round(v * 100) + '%'); };
+        let drag = null; const len = Math.hypot(f.d[0], f.d[1]) || 1, ux = f.d[0] / len, uy = f.d[1] / len;
+        d.addEventListener('pointerdown', e => { e.stopPropagation(); d.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, v: hwTbarVal }; d.classList.add('turning'); });
+        d.addEventListener('pointermove', e => { if (!drag) return; const k = parseFloat(pl.style.getPropertyValue('--s')) || 1, along = ((e.clientX - drag.x) * ux + (e.clientY - drag.y) * uy) / (len * k);
+          put(drag.v - along * (e.shiftKey ? 0.2 : 1)); });
         d.addEventListener('pointerup', () => { drag = null; d.classList.remove('turning'); });
-        d.addEventListener('wheel', e => { e.preventDefault(); put(hwFaderVal + (e.deltaY < 0 ? 0.03 : -0.03)); });
+        d.addEventListener('wheel', e => { e.preventDefault(); put(hwTbarVal + (e.deltaY < 0 ? 0.03 : -0.03)); });
         d.addEventListener('dblclick', () => put(1)); }
+      (map.vus || []).forEach((r, i) => { const c = document.createElement('canvas'); c.className = 'pslot pvu'; c.dataset.vun = i; pl.appendChild(c); });
       (map.badges || []).forEach((b, i) => { const d = document.createElement('div'); d.className = 'pbadge'; d.dataset.badge = i; pl.appendChild(d); });   // printed name plates: labels keep off them
-      if (map.reel) { const [rx, ry, rr, img] = map.reel, d = document.createElement('div'); d.className = 'preel'; d.dataset.reel = 1; d.style.backgroundImage = "url('/modules/" + img + ".webp')"; pl.appendChild(d); }
-      if (map.hw && HW_XP[map.hw]) { const xb = document.createElement('div'); xb.className = 'xstud'; xb.dataset.hwx = 1; xb.setAttribute('data-tip', 'Look inside: explode the hardware (E)'); xb.onclick = (e) => { e.stopPropagation(); hwExplode(); }; pl.appendChild(xb); }
+      (map.reels || []).forEach((r, i) => { const d = document.createElement('div'); d.className = 'preel'; d.dataset.reel = i; d.style.backgroundImage = "url('/modules/" + r[5] + ".webp')"; pl.appendChild(d); });
       if (map.styleLamp) { const t = document.createElement('div'); t.className = 'ptog plamp'; t.dataset.lamp = 1; t.title = 'Globe style: glass sphere / holographic wireframe (Ctrl+Alt+Y)'; t.onclick = () => cycleGlobeStyle(); pl.appendChild(t); }
       if (plateFx.power && !window._platePowered) { window._platePowered = true; if (map.iso && vizFx.cine && !gfxLowNow()) setTimeout(() => cinematic(pl), 0); else powerUp(pl); }
       document.documentElement.classList.add('plate-on'); plateOn = true; setTimeout(setupHardware, 0); if (window.gl3d && window.gl3d.setGlobe) { window.gl3d.setGlobe(true); applyGlobeLook(); } layoutPlate(); syncPlateToggles();
@@ -3076,10 +3087,12 @@
         vuc.style.left = (r[0] + r[2]) / 2 * k + 'px'; vuc.style.top = (r[1] + r[3]) / 2 * k + 'px'; vuc.style.width = (r[2] - r[0]) * k + 'px'; vuc.style.height = (r[3] - r[1]) * k + 'px';
         const dpr = Math.min(2, window.devicePixelRatio || 1); vuc.width = Math.round((r[2] - r[0]) * k * dpr); vuc.height = Math.round((r[3] - r[1]) * k * dpr); }
       const xs = pl.querySelector('[data-xbtn]'); if (xs && map.xbtn) { xs.style.left = map.xbtn[0] * k + 'px'; xs.style.top = map.xbtn[1] * k + 'px'; xs.style.width = xs.style.height = Math.max(14, 30 * k) + 'px'; }
-      if (map.fader) placeFader();
+      if (map.tbar) placeTbar();
+      st.style.display = map.noStrip ? 'none' : '';
+      pl.querySelectorAll('[data-vun]').forEach(c => { const r = map.vus[+c.dataset.vun]; if (!r) return; Object.assign(c.style, { left: (r[0] + r[2]) / 2 * k + 'px', top: (r[1] + r[3]) / 2 * k + 'px', width: (r[2] - r[0]) * k + 'px', height: (r[3] - r[1]) * k + 'px' });
+        const dpr = Math.min(2, window.devicePixelRatio || 1); c.width = Math.round((r[2] - r[0]) * k * dpr); c.height = Math.round((r[3] - r[1]) * k * dpr); });
       pl.querySelectorAll('[data-badge]').forEach(d => { const [a, b, c, e] = map.badges[+d.dataset.badge]; Object.assign(d.style, { left: a * k + 'px', top: b * k + 'px', width: (c - a) * k + 'px', height: (e - b) * k + 'px' }); });
-      const reel = pl.querySelector('[data-reel]'); if (reel && map.reel) { const [rx, ry, rr] = map.reel; Object.assign(reel.style, { left: (rx - rr) * k + 'px', top: (ry - rr) * k + 'px', width: 2 * rr * k + 'px', height: 2 * rr * k + 'px' }); }
-      const hx = pl.querySelector('[data-hwx]'); if (hx) { hx.style.left = 1290 * k + 'px'; hx.style.top = 704 * k + 'px'; hx.style.width = hx.style.height = Math.max(14, 26 * k) + 'px'; }
+      pl.querySelectorAll('[data-reel]').forEach(d => { const r = (map.reels || [])[+d.dataset.reel]; if (!r) return; Object.assign(d.style, { left: r[0] * k + 'px', top: r[1] * k + 'px', width: 2 * r[2] * k + 'px', height: 2 * r[2] * k + 'px' }); });
       const lamp = pl.querySelector('[data-lamp]'); if (lamp) { lamp.style.left = map.styleLamp[0] * k + 'px'; lamp.style.top = map.styleLamp[1] * k + 'px'; lamp.style.width = lamp.style.height = 40 * k + 'px'; }
       pl.querySelectorAll('.ptog:not([data-lamp])').forEach(t => { const [x, y, , , , w, h] = map.toggles[+t.dataset.t]; t.style.left = x * k + 'px'; t.style.top = y * k + 'px'; t.style.width = (w || 46) * k + 'px'; t.style.height = (h || 80) * k + 'px';
         const li = t.querySelector('.lv-img'); if (li) { const ww = w || 46, hh = h || 80; li.style.backgroundImage = "url('" + (map.src || '/skins/' + currentSkin + '.jpg') + "')";
@@ -3122,8 +3135,10 @@
         }
         if (!ok) {
           l.style.translate = '';
-          // a readout with no room shows while you point at / turn its control; a name with no room keeps its smallest size
+          // a readout with no room shows while you point at / turn its control; a name with no room keeps its smallest size (on the photo hardware units it shows on hover too)
           if (l.matches('.knob-val, .ph-val')) { l.classList.add('tg-hover'); delete l.dataset.crowded; return; }
+          // on the photo hardware units the knobs sit close together: a name with no clear spot shows while you point at its knob
+          if (l.closest('#plate.iso, #plate.photo')) { l.classList.add('tg-hover'); delete l.dataset.crowded; return; }
           l.dataset.crowded = '1';
         } else delete l.dataset.crowded;
         placed.push(l.getBoundingClientRect());
@@ -3152,7 +3167,7 @@
         const over = () => el.offsetWidth - (parseFloat(getComputedStyle(el).paddingLeft) || 0) > box;
         if (over()) el.style.letterSpacing = '0';
         el.parentElement.classList.toggle('notext', over()); });
-      textGuard({ labels: [...pl.querySelectorAll('.knob-lbl, .knob-val, .ptog:not(.notext) b')], obstacles: [...pl.querySelectorAll('.knob-wrap, .ptog, [data-win], [data-strip], .pvu, .ptach, .xstud, .pbadge, .pfader, .preel')] });
+      textGuard({ labels: [...pl.querySelectorAll('.knob-lbl, .knob-val, .ptog:not(.notext) b')], obstacles: [...pl.querySelectorAll('.knob-wrap, .ptog, [data-win], [data-strip], .pvu, .ptach, .xstud, .pbadge, .pfader, .ptbar, .preel')] });
     }
     function syncPlateToggles() {
       if (!plateOn) return; const map = plateFor(); if (!map) return;
@@ -3225,22 +3240,12 @@
       document.documentElement.classList.add('hw-on'); xOn = true; xLayout(); xApply();
     }
     // ----- Billet hardware extras: the Bridge's T-bar fader, the Aether's tape reel, and the explode view (E) with each unit's real parts
-    let hwFaderVal = 1;
-    function placeFader() { const map = plateFor(), pl = document.getElementById('plate'), d = pl && pl.querySelector('[data-fader]'); if (!map || !map.fader || !d) return;
-      const f = map.fader, k = parseFloat(pl.style.getPropertyValue('--s')) || 1, y = f.y1 - hwFaderVal * (f.y1 - f.y0);
-      Object.assign(d.style, { left: (f.x - f.w / 2) * k + 'px', top: (y - f.h / 2) * k + 'px', width: f.w * k + 'px', height: f.h * k + 'px' }); }
-    const HW_XP = {
-      stage: ['THE STAGE', [['Spatial positioning board, Haas delay board, mid/side board and room-matcher board', 'SOUND-STAGE BOARDS'], ['Gunmetal rear patch bay: the jacks on the back of the unit', 'REAR PATCH BAY'], ['Walnut-and-gunmetal rack enclosure', 'WALNUT ENCLOSURE']]],
-      land: ['THE LAND', [['Ground-reflection, air-absorption, wind and ambisonic encoder boards', 'OUTDOOR BOARDS'], ['The obsidian ground-surface selector: 7 surfaces', 'SURFACE SELECTOR'], ['Obsidian and antique-gold enclosure', 'OBSIDIAN ENCLOSURE']]],
-      loft: ['THE LOFT', [['Elevation board, air-band tube board and ceiling-reflection board', 'CEILING BOARDS'], ['The twin warm-gold air-band tubes in their brass holder', 'AIR-BAND TUBES'], ['Ebony lacquer enclosure', 'EBONY ENCLOSURE']]],
-      orbit: ['THE ORBIT', [['Triode tube board, bucket-brigade delay board and motion-panner board', 'ORBIT BOARDS'], ['The glass triode tube that drives the tone', 'TRIODE TUBE'], ['Jet-black anodised enclosure', 'BLACK ENCLOSURE']]],
-      bridge: ['THE BRIDGE', [['Four plugin daughterboards and the CV board', 'HOST & CV BOARDS'], ['The chrome T-bar shifter: DRY / WET of the whole chain', 'T-BAR SHIFTER'], ['Grabber-blue enclosure with the shaker scoop', 'BLUE ENCLOSURE']]],
-      void: ['THE VOID', [['Reflection board, 8-line tail board, warp board and phase-scrambler board', 'ROOM BOARDS'], ['The obsidian pyramid crystal module', 'OBSIDIAN PYRAMID'], ['Sandstone and obsidian enclosure', 'STONE ENCLOSURE']]],
-      anchor: ['THE ANCHOR', [['Four clipper band boards and the limiter board', 'CLIPPER BOARDS'], ['The chrome tail-fin side panel', 'TAIL FIN'], ['Chrome and turquoise enclosure', 'CHROME ENCLOSURE']]],
-      aether: ['THE AETHER', [['Granular cloud, delay, tape-saturation and ducking boards', 'CLOUD & TAPE BOARDS'], ['The tape reel assembly (it turns while sound plays)', 'TAPE REEL'], ['Copper and bronze enclosure', 'COPPER ENCLOSURE']]],
-      mosaic: ['THE MOSAIC', [['Two spectral analysis boards, the morph board and the resynthesis board', 'SPECTRAL BOARDS'], ['The 4-corner XY morph pad', 'XY MORPH PAD'], ['Travertine and bronze enclosure', 'TRAVERTINE ENCLOSURE']]],
-      innerspace: ['INNERSPACE', [['Binaural board, head-tracking board and room impulse board', 'BINAURAL BOARDS'], ['The titanium head-tracker sensor', 'HEAD TRACKER'], ['Marble and titanium enclosure', 'MARBLE ENCLOSURE']]],
-      scope: ['THE SCOPE', [['Loudness, spectrum and thermal boards, plus the old CPU board', 'DIAGNOSTIC BOARDS'], ['The CRT screen your readings draw on', 'CRT SCREEN'], ['Beige and black console enclosure', 'CONSOLE ENCLOSURE']]] };
+    let hwTbarVal = 1;
+    function placeTbar() { const map = plateFor(), pl = document.getElementById('plate'), d = pl && pl.querySelector('[data-tbar]'); if (!map || !map.tbar || !d) return;
+      const f = map.tbar, k = parseFloat(pl.style.getPropertyValue('--s')) || 1, [x0, y0, x1, y1] = f.box, off = f.img ? 1 - hwTbarVal : 0;
+      Object.assign(d.style, { left: (x0 + f.d[0] * off) * k + 'px', top: (y0 + f.d[1] * off) * k + 'px', width: (x1 - x0) * k + 'px', height: (y1 - y0) * k + 'px' }); }
+    // Look-inside (E) for these units waits for their own part pictures (the earlier parts belonged to the old units).
+    const HW_XP = {};
     window.hwExploded = false;
     function hwExplode(on) {
       const map = plateFor(), main = document.querySelector('.main'); if (!map || !map.hw || !HW_XP[map.hw] || !plateOn) return false;
@@ -3285,7 +3290,7 @@
       document.getElementById('xlabels').style.display = document.getElementById('xlines').style.display = xExploded ? '' : 'none';
     }
     function xExplode(on, silent) {
-      if (!xMap()) { if (hwExplode(on)) return; flashHint(plateOn ? 'Pick this module\'s own hardware face (Skin menu → /hardware) to look inside it' : 'Exploded view works on the faceplate (pick a faceplate skin, ▣ FIT on)'); return; }
+      if (!xMap()) { if (hwExplode(on)) return; flashHint('The look-inside view for this unit comes when its parts are made (The Bunker and The Matrix have it now)'); return; }
       if (!plateOn) { flashHint('Exploded view works on the faceplate (pick a faceplate skin, ▣ FIT on)'); return; }
       if (!xOn) setupHardware();
       xExploded = on === undefined ? !xExploded : on;
@@ -3663,6 +3668,15 @@
       }
     }
     // A real meter photo with no printed needle: only the needle is drawn, from the meter's own pivot (image px), with a soft shadow.
+    // A photo meter with no printed needle: draw only the needle. Wide meters pivot just below their window; round ones inside.
+    function drawMeterNeedle(c, db) {
+      const x = c.getContext('2d'), W = c.width, H = c.height, wide = W / H > 1.3, cx = W / 2, cy = wide ? H * 1.22 : H * 0.8, L = wide ? H * 1.12 : H * 0.62;
+      const t = Math.max(0, Math.min(1, (db + 20) / 23)), sweep = wide ? 0.72 : 1.0, a = -Math.PI / 2 + (t - 0.5) * sweep * 1.4;
+      x.clearRect(0, 0, W, H); x.lineCap = 'round';
+      x.strokeStyle = 'rgba(0,0,0,0.25)'; x.lineWidth = Math.max(1.2, H * 0.025); x.beginPath(); x.moveTo(cx + 2, cy + 3); x.lineTo(cx + Math.cos(a) * L + 2, cy + Math.sin(a) * L + 3); x.stroke();
+      x.strokeStyle = '#17110c'; x.lineWidth = Math.max(1, H * 0.02); x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); x.stroke();
+      x.strokeStyle = '#c62828'; x.lineWidth = Math.max(1, H * 0.018); x.beginPath(); x.moveTo(cx + Math.cos(a) * L * 0.86, cy + Math.sin(a) * L * 0.86); x.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); x.stroke();
+    }
     function drawNeedleVu(c, vu, db) {
       const x = c.getContext('2d'), W = c.width, H = c.height, [r0, q0, r1, q1] = vu.rect, sx = W / (r1 - r0), sy = H / (q1 - q0);
       const [px, py, len] = vu.pivot, cx = (px - r0) * sx, cy = (py - q0) * sy, L = len * sx;
@@ -3707,8 +3721,10 @@
       if (map.flicker && plateFx.glow && lv.peak > -4 && Math.random() < 0.35) g = Math.random() < 0.5 ? g * 0.15 : Math.min(1, g + 0.4);   // Evil Twin neon stutters on peaks
       pl.style.setProperty('--glow', g.toFixed(3));
       if (pl.classList.contains('xray')) { const st = window._stages || []; pl.querySelectorAll('#xrayIn i').forEach((el, i) => el.style.setProperty('--a', Math.min(1, 0.15 + [st[0] * 4, st[1] * 6, st[2] / 6, st[3] * 2, st[4] / 3][i] || 0).toFixed(2))); }
-      const reel = pl.querySelector('[data-reel]');
-      if (reel) { const lvl = Math.max(0, Math.min(1, (Math.max(lv.l, lv.r) + 60) / 54)); reelSpeed += ((lvl > 0.05 ? 40 + 140 * lvl : 0) - reelSpeed) * Math.min(1, dt * 2.5); reelAng = (reelAng + reelSpeed * dt) % 360; reel.style.transform = 'rotate(' + reelAng.toFixed(1) + 'deg)'; }
+      const reels = pl.querySelectorAll('[data-reel]');
+      if (reels.length) { const lvl = Math.max(0, Math.min(1, (Math.max(lv.l, lv.r) + 60) / 54)); reelSpeed += ((lvl > 0.05 ? 40 + 140 * lvl : 0) - reelSpeed) * Math.min(1, dt * 2.5); reelAng = (reelAng + reelSpeed * dt) % 360;
+        reels.forEach(d => { const r = (map.reels || [])[+d.dataset.reel]; if (r) d.style.transform = `translate(-50%, -50%) rotate(${r[4]}deg) scaleY(${(r[3] / r[2]).toFixed(3)}) rotate(${(reelAng * (d.dataset.reel === '1' ? 1.15 : 1)).toFixed(1)}deg)`; }); }
+      pl.querySelectorAll('[data-vun]').forEach(c => { const i = +c.dataset.vun, db = i === 0 ? vuState[0].p : i === 1 ? vuState[1].p : (vuState[0].p + vuState[1].p) / 2; drawMeterNeedle(c, db); });
       const vuc = pl.querySelector('[data-vu]');
       if (vuc && map.vu) {
         const sweep = now - vuSweepT < 1400 ? Math.sin(Math.min(1, (now - vuSweepT) / 1400) * Math.PI) * 26 - 20 : null;
