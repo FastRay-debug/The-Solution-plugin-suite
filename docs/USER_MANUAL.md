@@ -125,7 +125,13 @@ unit (below) and The Crate its turntable rig.
 - **E (look inside):** the unit comes apart into its own five parts, each labelled: the **top** (tubes, reels or trim), the
   **control face**, the **meter bridge**, the **circuit boards** (named for what that plugin really does, like OUTDOOR BOARDS on
   The Land or CLIPPER BOARDS on The Anchor) and the **enclosure**. Point at a part to read what it is. **E** or **Esc** puts it
-  back together.
+  back together. Every part does something when you click it:
+  - **Circuit boards:** take them out. You hear the original at the same loudness (A/B), and the label says OUT. Click again to
+    put them back.
+  - **Top:** hear only what this unit adds (Delta). Click again to hear it all.
+  - **Meter bridge:** the big meters.
+  - **Control face:** back to the controls.
+  - **Enclosure:** turn the unit to the next view.
 - The older photo skins are still in the Skin menu (pick one to swap the hardware for a flat faceplate; **Hardware (3D)** brings
   it back). A saved session keeps whichever look it had.
 
@@ -399,6 +405,20 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
   A WAV bounced from your DAW starts where it was bounced from (its time stamp); otherwise at bar 1, and **⇤** moves it to the
   playhead. **▶ PLAYING / ■ LEARN ONLY** switches it: if this track already has your vocal, The Crate only learns from the file.
   **✕** unloads it. It comes back with your session (file, start, on/off).
+- **SIMPLE / PRO (P):** Simple shows only what you need to pick a beat: the list, now playing, next up and three big buttons
+  (**◀ BACK · ♥ KEEP · NEXT ▶**, plus 🎤 for your vocal). Pro shows everything. Your choice is remembered.
+- **First time:** the GET SET UP card has three buttons: your beat folder, your tag sound, a vocal.
+- **A/B (Q):** flips right now between the beat playing and the one before, at the same spot in your song, so you compare the
+  same part every time.
+- **Tags (T, or right-click a beat):** your own words (dark, bouncy, gospel...). The most used ones show as **#chips** in Pro: click
+  one or more to show only those beats. Search finds tags too.
+- **Next up learns:** in best-fit order, beats that sound like the ones you kept (♥) move up and ones like those you skipped move
+  down.
+- **Undo everything (Ctrl+Z, redo Ctrl+Shift+Z or Ctrl+Y):** beat swaps, nudges, slides, stems, levels, key and tempo settings;
+  a fader drag or a held button counts as one step. (↶ LAST BEAT still goes back one beat from the next bar.)
+- **📦 PACK (MY SONG row):** one folder for the artist in *Documents/Billet Audio Works/Crate Packs*: the beat file, its four stems,
+  your vocal, a rough mix of the vocal over the beat as The Crate plays it (or 60 s of the beat if no vocal is loaded) and a
+  Read me with BPM, key, how it was played, producer, licence, tags and notes. 📂 opens it.
 - **🎬 VIDEO (Y):** load a music video, a film scene or your own footage (LOAD VIDEO…, or drop it on the Crate screen). It
   plays in time with your song while you swap beats under it: it starts at the bar you set (**STARTS AT BAR −1 / +1**, **⇤ HERE**
   = the playhead's bar), follows play / stop and parks on the right frame while you scrub. Its own sound is off unless you turn
@@ -635,6 +655,10 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 | Shift+G | Snap size for sliding (1 / 5 / 10 / 25 ms · ¼ / ½ / 1 beat · 1 bar) |
 | S · I | Stems on/off · instrumental (vocal stem off/on) |
 | Y · Shift+Y | Video panel · make a promo clip |
+| P | Simple view · Pro view |
+| Q | A/B: flip to the last beat now |
+| T | Tags and notes for this beat |
+| Ctrl+Z · Ctrl+Shift+Z | Undo · redo anything |
 | Space | Play / stop the DAW |
 | Esc | Back (DJ view → beat swapping; otherwise close) |
 

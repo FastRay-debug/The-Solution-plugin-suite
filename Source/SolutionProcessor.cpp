@@ -2746,6 +2746,84 @@ juce::String SolutionAudioProcessor::crateRenderClip (double startPpq, double se
     return {};
 }
 
+// ---- export pack: one folder to hand to the artist - the beat, its stems, the vocal, a rough mix and a sheet
+juce::String SolutionAudioProcessor::crateExportPack (std::function<void (juce::String, juce::File)> done)
+{
+    if (crateNow == nullptr) return "Play a beat first - the pack is made from the beat that's playing";
+    if (crateLib == nullptr) return "The Crate isn't ready yet";
+    if (crateClipBusy.exchange (true)) return "A clip or pack is already being made";
+    SolutionDSP::Crate::BeatPtr beat = crateNow;
+    std::shared_ptr<VocalTake> take = crateTake;
+    const double takePpq = crateTakePpq.load();
+    const double bpm = crateHostBpm.load() > 1.0 ? crateHostBpm.load() : (beat->a.bpm > 1.0 ? beat->a.bpm : 120.0);
+    const double bpb = juce::jmax (1.0, crateHostBar.load());
+    const auto cp = crateOfflineParams();
+    SolutionDSP::Crate::Entry info; crateLib->find (beat->path, info);
+    const juce::String songName = take != nullptr ? take->name : juce::String();
+    std::weak_ptr<bool> alive = crateAlive;
+    crateLib->runJob ([this, alive, beat, take, takePpq, bpm, bpb, cp, info, songName, done]
+    {
+        const auto base = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Crate Packs");
+        auto folder = base.getChildFile (juce::File::createLegalFileName ((songName.isNotEmpty() ? songName + " - " : juce::String()) + beat->name)).getNonexistentSibling (false);
+        folder.createDirectory();
+        juce::StringArray sheet, made, problems;
+        auto writeWav = [&] (const juce::File& f, const juce::AudioBuffer<float>& b, double sr, int bits)
+        {
+            std::unique_ptr<juce::OutputStream> os (f.createOutputStream()); juce::WavAudioFormat wav;
+            std::unique_ptr<juce::AudioFormatWriter> w (os != nullptr ? wav.createWriterFor (os.get(), sr, (unsigned) b.getNumChannels(), bits, {}, 0) : nullptr);
+            if (w == nullptr) { problems.add ("couldn't write " + f.getFileName()); return; }
+            os.release(); w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples()); made.add (f.getFileName());
+        };
+        // 1. the beat file itself
+        const juce::File src (beat->path);
+        if (src.existsAsFile() && src.copyFileTo (folder.getChildFile ("Beat - " + src.getFileName()))) made.add ("Beat - " + src.getFileName()); else problems.add ("couldn't copy the beat file");
+        // 2. its stems (the split that's ready, or one made now)
+        const SolutionDSP::Crate::StemSet* ss = beat->stems.load();
+        std::shared_ptr<SolutionDSP::Crate::StemSet> fresh;
+        if (ss == nullptr) { fresh = SolutionDSP::Crate::StemSeparator::split (beat->audio, beat->sampleRate, nullptr, [alive] { return alive.expired(); }); ss = fresh.get(); }
+        if (alive.expired()) return;
+        if (ss != nullptr)
+        {
+            const char* names[] = { "Drums", "Bass", "Vocal", "Music" };
+            for (int st = 0; st < 4; ++st)
+            {
+                juce::AudioBuffer<float> b (ss->channels, (int) ss->length);
+                for (int c = 0; c < ss->channels; ++c)
+                    for (int i = 0; i < (int) ss->length; ++i)
+                        b.setSample (c, i, st < 3 ? ss->get (st, c, i) : beat->audio.getSample (juce::jmin (c, beat->audio.getNumChannels() - 1), i) - ss->get (0, c, i) - ss->get (1, c, i) - ss->get (2, c, i));
+                writeWav (folder.getChildFile ("Stem - " + juce::String (names[st]) + ".wav"), b, beat->sampleRate, 24);
+            }
+        }
+        // 3. the vocal and 4. a rough mix of the vocal over the beat as The Crate plays it (or 60 s of the beat with no vocal)
+        double seconds = 60.0, startPpq = 0.0;
+        if (take != nullptr)
+        {
+            writeWav (folder.getChildFile ("Vocal - " + juce::File::createLegalFileName (take->name) + ".wav"), take->audio, take->sampleRate, 24);
+            startPpq = juce::jmax (0.0, takePpq); seconds = juce::jlimit (5.0, 600.0, take->audio.getNumSamples() / take->sampleRate + juce::jmax (0.0, takePpq) * 60.0 / bpm - startPpq * 60.0 / bpm + 2.0);
+        }
+        auto mix = SolutionDSP::Crate::renderClipAudio (*beat, take != nullptr ? &take->audio : nullptr, take != nullptr ? take->sampleRate : 0.0, takePpq,
+                                                        startPpq, seconds, bpm, bpb, cp, {}, 0.0f, 48000.0, [alive] { return alive.expired(); });
+        if (alive.expired()) return;
+        writeWav (folder.getChildFile (take != nullptr ? "Rough mix.wav" : "Beat as played.wav"), mix, 48000.0, 24);
+        // 5. the sheet
+        sheet.add ("THE CRATE - PACK: " + (songName.isNotEmpty() ? songName + " over " : juce::String()) + beat->name);
+        sheet.add ("Beat: " + beat->name + "  ·  " + juce::String (beat->a.bpm, 1) + " BPM  ·  key " + SolutionDSP::Crate::keyName (beat->a.key) + " (" + SolutionDSP::Crate::camelot (beat->a.key) + ")");
+        sheet.add ("Played at " + juce::String (bpm, 1) + " BPM" + (cp.keyMode == 1 ? "  ·  beat moved to the vocal's key" : cp.keyMode == 2 ? "  ·  vocal moved to the beat's key" : juce::String())
+                   + "  ·  nudge " + juce::String (cp.offsetBeats, 2) + " beats " + juce::String (-cp.offsetMs, 1) + " ms");
+        if (info.producer.isNotEmpty() || info.lease.isNotEmpty()) sheet.add ("Producer: " + info.producer + "   Licence: " + info.lease);
+        if (info.tags.isNotEmpty()) sheet.add ("Tags: " + info.tags);
+        if (info.notes.isNotEmpty()) sheet.add ("Notes: " + info.notes);
+        sheet.add (juce::String());
+        sheet.add ("In this folder:"); for (auto& m : made) sheet.add ("  " + m);
+        if (! problems.isEmpty()) { sheet.add ("Problems:"); for (auto& p : problems) sheet.add ("  " + p); }
+        folder.getChildFile ("Read me.txt").replaceWithText (sheet.joinIntoString ("\n"));
+        crateClipBusy.store (false);
+        const auto err = problems.isEmpty() ? juce::String() : problems.joinIntoString ("; ");
+        juce::MessageManager::callAsync ([alive, done, err, folder] { if (! alive.expired() && done) done (err, folder); });
+    });
+    return {};
+}
+
 // ---- stems (Crate stage 7)
 void SolutionAudioProcessor::crateStemParams (SolutionDSP::Crate::CrateCore::Params& cp)
 {

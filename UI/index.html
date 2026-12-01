@@ -968,6 +968,9 @@
     #hwXp .xp span { display: inline-block; margin-top: 4px; font: 700 10px system-ui, sans-serif; letter-spacing: .12em; color: #fff; background: rgba(28,29,34,.85); border: 1px solid var(--accent); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
     #hwXp .xp.mid span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }
     html.hwxp-on #hwXp .xp { opacity: 1; transform: translate(-50%, -50%); pointer-events: auto; }
+    html.hwxp-on #hwXp .xp { cursor: pointer; }
+    #hwXp .xp.on span { background: var(--accent); color: #000; }
+    #hwXp .xp.on img { filter: drop-shadow(0 0 14px var(--accent)) drop-shadow(0 12px 16px rgba(0,0,0,.65)); opacity: .75; }
     html.hwxp-on #hwXp .xp:hover img { filter: drop-shadow(0 0 10px var(--accent)) drop-shadow(0 12px 16px rgba(0,0,0,.65)); }
     #plate { transition: transform .7s cubic-bezier(.2,.8,.2,1); }
     html.hwxp-on #plate { opacity: 0 !important; transform: scale(.85) !important; pointer-events: none; transition: opacity .45s, transform .6s cubic-bezier(.2,.8,.2,1) !important; }
@@ -1058,6 +1061,13 @@
     #crateModal button:active, #crateModal button.hit { background: var(--gold) !important; color: #111 !important; transform: scale(0.93); }
     .cr-mix label { display: inline-flex; align-items: center; gap: 5px; font-size: 9px; letter-spacing: .08em; color: var(--mute); }
     .cr-mix input[type=range] { width: 120px; accent-color: var(--gold); }
+    #crateModal.cr-simple .cr-pro { display: none !important; }
+    .cr-simple-only { display: none !important; }
+    #crateModal.cr-simple .cr-simple-only { display: flex !important; }
+    .cr-big { gap: 12px; margin-top: 6px; }
+    .cr-big button { flex: 1; height: 64px; font-size: 18px; font-weight: 800; border-radius: 10px; }
+    .cr-big button.keep { color: var(--gold); border: 2px solid var(--gold); }
+    .cr-big button.small { flex: 0 0 64px; }
     .cr-vid { display: flex; gap: 10px; padding: 8px; border: 1px solid var(--bezel); border-radius: 8px; margin: 0 0 6px; background: rgba(5,7,10,.55); }
     .cr-vid-screen { position: relative; width: 320px; height: 180px; flex: none; background: #000; border-radius: 6px; overflow: hidden; }
     .cr-vid-screen video { width: 100%; height: 100%; object-fit: contain; display: block; }
@@ -2246,18 +2256,22 @@
     <div class="modal-box">
       <div class="cr-top">
         <span class="cr-title">▤ THE CRATE</span>
-        <span class="cr-seg" data-tip="Layout: Deck (now playing + next up), Galaxy (your whole crate as stars: similar beats cluster, colour = key, size = fit) or a plain List. Tab switches while the Crate is open."><button data-lay="deck" onclick="crSetLayout('deck')">DECK</button><button data-lay="galaxy" onclick="crSetLayout('galaxy')">GALAXY</button><button data-lay="dj" onclick="crSetLayout('dj')">DJ</button><button data-lay="list" onclick="crSetLayout('list')">LIST</button></span>
-        <span class="cr-seg" data-tip="Key match (Shift+K): Off · move the beat to your vocals' key · move your vocals to the beat's key"><button data-km="0" onclick="crKeyMode(0)">KEY OFF</button><button data-km="1" onclick="crKeyMode(1)">MOVE BEAT</button><button data-km="2" onclick="crKeyMode(2)">MOVE VOCALS</button></span>
-        <span class="cr-seg" data-tip="Autopilot: plays the next beat every 4, 8 or 16 bars while you listen - best fit first, or 🎲 random. K keeps one (shortlist), X skips."><button data-ap="0" onclick="crAutopilot(0)">AUTO OFF</button><button data-ap="4" onclick="crAutopilot(4)">4 BARS</button><button data-ap="8" onclick="crAutopilot(8)">8 BARS</button><button data-ap="16" onclick="crAutopilot(16)">16 BARS</button><button id="crApRand" onclick="crApRandomToggle()" data-tip="Autopilot order: best fit next (off) or a random beat each time (on)">🎲</button></span>
+        <span class="cr-seg cr-pro" data-tip="Layout: Deck (now playing + next up), Galaxy (your whole crate as stars: similar beats cluster, colour = key, size = fit) or a plain List. Tab switches while the Crate is open."><button data-lay="deck" onclick="crSetLayout('deck')">DECK</button><button data-lay="galaxy" onclick="crSetLayout('galaxy')">GALAXY</button><button data-lay="dj" onclick="crSetLayout('dj')">DJ</button><button data-lay="list" onclick="crSetLayout('list')">LIST</button></span>
+        <span class="cr-seg cr-pro" data-tip="Key match (Shift+K): Off · move the beat to your vocals' key · move your vocals to the beat's key"><button data-km="0" onclick="crKeyMode(0)">KEY OFF</button><button data-km="1" onclick="crKeyMode(1)">MOVE BEAT</button><button data-km="2" onclick="crKeyMode(2)">MOVE VOCALS</button></span>
+        <span class="cr-seg cr-pro" data-tip="Autopilot: plays the next beat every 4, 8 or 16 bars while you listen - best fit first, or 🎲 random. K keeps one (shortlist), X skips."><button data-ap="0" onclick="crAutopilot(0)">AUTO OFF</button><button data-ap="4" onclick="crAutopilot(4)">4 BARS</button><button data-ap="8" onclick="crAutopilot(8)">8 BARS</button><button data-ap="16" onclick="crAutopilot(16)">16 BARS</button><button id="crApRand" onclick="crApRandomToggle()" data-tip="Autopilot order: best fit next (off) or a random beat each time (on)">🎲</button></span>
+        <span class="cr-seg" data-tip="Simple view: just the beats, next up and the big buttons. Pro view: everything (P switches; remembered)"><button data-view="simple" onclick="crSetView('simple')">SIMPLE</button><button data-view="pro" onclick="crSetView('pro')">PRO</button></span>
+        <button class="cr-pro" onclick="crAB()" style="font-size:9px;" data-tip="A/B (Q): flip right now between this beat and the one before, at the same spot in your song">A/B</button>
         <button id="crPreviewBtn" onclick="crTogglePreview()" style="font-size:9px;" data-tip="Your DAW is stopped? Play the beats from The Crate's own clock to audition them">▶ PREVIEW</button>
-        <button id="crVidBtn" onclick="crVidToggle()" style="font-size:9px;" data-tip="Video (Y): load a music video, a scene or your own footage - it plays in time with your song while you swap beats under it">🎬 VIDEO</button>
-        <button onclick="crClipOpen()" style="font-size:9px;" data-tip="Promo clip (Shift+Y): export a short video of the beat that's playing - your footage or a visualizer, your tag, the beat's name, BPM and key - ready for Instagram, TikTok or YouTube">⇩ CLIP</button>
+        <button id="crVidBtn" class="cr-pro" onclick="crVidToggle()" style="font-size:9px;" data-tip="Video (Y): load a music video, a scene or your own footage - it plays in time with your song while you swap beats under it">🎬 VIDEO</button>
+        <button class="cr-pro" onclick="crClipOpen()" style="font-size:9px;" data-tip="Promo clip (Shift+Y): export a short video of the beat that's playing - your footage or a visualizer, your tag, the beat's name, BPM and key - ready for Instagram, TikTok or YouTube">⇩ CLIP</button>
         <span style="flex:1"></span>
         <span id="crVocalInfo" class="cr-chip" data-tip="Your vocals' key: detected from the last 30 s of singing, or set by hand in the side panel">VOCALS <b>?</b></span>
         <span id="crScan" style="color:var(--mute);font-size:9px;"></span>
         <button onclick="closeCrate()" style="font-size:10px;">✕</button>
       </div>
       <div id="crStartCard" class="cr-start" style="display:none">
+        <b>GET SET UP</b>
+        <span class="cr-steps"><button onclick="emit('crate', { cmd: 'addFolder' })" data-tip="Add the folder your beats are in (sub-folders too)">1 ＋ YOUR BEAT FOLDER</button><button onclick="emit('crate', { cmd: 'clipTagBrowse' })" data-tip="Your producer tag sound, for promo clips (remembered)">2 🔊 YOUR TAG SOUND</button><button onclick="crVocalBrowse()" data-tip="Your vocal: The Crate learns your song from it">3 🎤 A VOCAL</button></span>
         <b>TEACH THE CRATE YOUR SONG</b>
         <span>Load your vocal (<a href="#" onclick="crVocalBrowse();return false;">pick a file</a>, or drag it here) - The Crate learns your song from it, no play-through needed, and plays it under the beats if this track doesn't already have it. A WAV bounced from your DAW lands right where it was bounced from.</span>
         <label data-tip="Line every beat up with your vocals automatically (you can still nudge; your nudges are saved per beat)"><input type="checkbox" id="crStartAuto" checked> Auto-align beats to my vocals</label>
@@ -2274,8 +2288,14 @@
             <div style="display:flex;align-items:center;gap:5px;min-width:0;"><button onclick="crStep(-1)" style="font-size:11px;padding:1px 8px;flex:none;" data-tip="Play the previous track in the list (from the next bar) · Ctrl+Alt+[">◀</button><div class="cr-name" id="crNowName" style="flex:1;min-width:0;">Pick a beat below</div><button onclick="crStep(1)" style="font-size:11px;padding:1px 8px;flex:none;" data-tip="Play the next track in the list (from the next bar) · Ctrl+Alt+]">▶</button></div>
             <div class="cr-meta" id="crNowMeta"></div>
             <canvas id="crWave" width="600" height="46" style="width:100%;height:46px;border:1px solid var(--bezel);border-radius:4px;background:#05070a;cursor:ew-resize;" data-tip="The beat: drag left / right to slide it against your song - it snaps to the SNAP size (Ctrl+drag = finer). Alt+drag = jump to the spot you point at (the old scrub)."></canvas>
+            <div class="cr-big cr-simple-only">
+              <button onclick="crBack()" data-tip="The beat before (from the next bar)">◀ BACK</button>
+              <button class="keep" onclick="crKeep()" data-tip="Keep this one (K) - it goes on your shortlist">♥ KEEP</button>
+              <button onclick="crSkip()" data-tip="Next beat (X) - from the next bar">NEXT ▶</button>
+              <button class="small" onclick="crVocalBrowse()" data-tip="Load your vocal (V)">🎤</button>
+            </div>
             <canvas id="crTakeWave" width="600" height="30" style="display:none;width:100%;height:30px;border:1px solid var(--bezel);border-radius:4px;background:#05070a;cursor:ew-resize;" data-tip="Your loaded vocal: drag left / right to slide it against the song - it snaps to the SNAP size (Ctrl+drag = finer). Saved with the session."></canvas>
-            <div class="cr-btns">
+            <div class="cr-btns cr-pro">
               <span style="color:var(--mute);font-size:8px;letter-spacing:.1em;">CUES</span>
               <button class="cr-cue" data-cue="0" data-tip="Hot cue 1: click = jump the beat there (from the next bar) · Shift+click = set it at the current spot · keys 1-4 / Shift+1-4">1</button><button class="cr-cue" data-cue="1">2</button><button class="cr-cue" data-cue="2">3</button><button class="cr-cue" data-cue="3">4</button>
               <span style="width:8px"></span>
@@ -2287,7 +2307,7 @@
               <span style="width:8px"></span>
               <button onclick="crSimilar()" data-tip="Find more like this: sorts the list by how much each beat sounds like this one (M)">≈ MORE LIKE THIS</button>
               <button onclick="crKeep()" data-tip="Keep: add this beat to the shortlist (K)">♥ KEEP</button>
-              <button onclick="crBack()" data-tip="Back to the beat before (Ctrl+Z while the Crate is open)">↶ LAST BEAT</button>
+              <button onclick="crBack()" data-tip="Back to the beat before (from the next bar). Ctrl+Z undoes anything - swaps, nudges, stems, levels.">↶ LAST BEAT</button>
               <button onclick="crStop()" data-tip="Stop the beat: you hear only your vocals again">■ STOP</button>
             </div>
             <div class="cr-btns cr-mix" data-tip="The mix: beat and vocal level (double-click a fader = 0 dB). Ctrl+drag for fine moves.">
@@ -2296,7 +2316,7 @@
               <label>VOCAL <input type="range" data-sync="crate_vocal_level" min="-60" max="12" step="0.1" value="0" oninput="bind('crate_vocal_level', +this.value, '', 1); crShowMix()" ondblclick="crSetParam('crate_vocal_level', 0); crShowMix()"><b id="crMixVocal">0.0 dB</b></label>
               <canvas id="crMixMeter" width="60" height="10" style="width:60px;height:10px;border:1px solid var(--bezel);border-radius:2px;background:#05070a;" data-tip="Beat level right now"></canvas>
             </div>
-            <div class="cr-btns cr-mix" id="crStemRow" data-tip="Stems: The Crate splits the playing beat into drums, bass, vocal and music so you can turn each one up, down or off. It's done here on your computer (no download, no AI model): a few seconds per beat. At 0 dB on all four the beat is untouched.">
+            <div class="cr-btns cr-mix cr-pro" id="crStemRow" data-tip="Stems: The Crate splits the playing beat into drums, bass, vocal and music so you can turn each one up, down or off. It's done here on your computer (no download, no AI model): a few seconds per beat. At 0 dB on all four the beat is untouched.">
               <span style="color:var(--mute);font-size:8px;letter-spacing:.1em;">STEMS</span>
               <button id="crStemBtn" onclick="crStemsToggle()" data-tip="Stems on / off (S). On: each beat you play is split once, then these four levels apply. Off: the beat plays as it is.">◫ STEMS: OFF</button>
               <span id="crStemInfo" class="cr-chip" style="display:none"></span>
@@ -2309,7 +2329,7 @@
                 <button onclick="crStemsReset()" data-tip="All four stems back to 0 dB">⟲</button>
               </span>
             </div>
-            <div class="cr-btns" id="crSongRow">
+            <div class="cr-btns cr-pro" id="crSongRow">
               <span style="color:var(--mute);font-size:8px;letter-spacing:.1em;">MY SONG</span>
               <span id="crSongInfo" style="font-size:9px;color:var(--mute);"></span>
               <button id="crAutoBtn" onclick="crAutoAlign(!crSt.autoAlign)" data-tip="Auto-align (A): The Crate lines every beat up with where your vocals really sit - its grid on your syllables, its hook under your hook. Your own nudges always win and are saved per beat.">◎ AUTO-ALIGN</button>
@@ -2324,6 +2344,8 @@
               <button id="crCapBtn" onclick="emit('crate', { cmd: 'capture', on: !(crSt.capArmed || crSt.capturing) })" data-tip="Capture your song: arm it, then play the song through once. The vocal take is kept so the Versions Pack can render it over any beat.">● CAPTURE</button>
               <button onclick="crVersions()" data-tip="Versions Pack: renders your captured vocals over every beat in your shortlist as WAVs (with a contact sheet: BPM, key, producer, licence) - ready to send">⇩ VERSIONS PACK</button>
               <button id="crVerOpen" onclick="emit('crate', { cmd: 'openVersions' })" style="display:none" data-tip="Open the versions folder">📂</button>
+              <button onclick="emit('crate', { cmd: 'exportPack' })" data-tip="Export pack: one folder for the artist - the beat, its 4 stems, your vocal, a rough mix of the vocal over the beat as The Crate plays it, and a Read me with BPM, key, licence and notes (Documents / Crate Packs)">📦 PACK</button>
+              <button onclick="emit('crate', { cmd: 'openPack' })" data-tip="Open the last pack's folder">📂</button>
             </div>
           </div>
         </div>
@@ -2333,10 +2355,10 @@
           <div class="cr-meta" id="crNextMeta"></div>
           <canvas id="crNextWave" width="220" height="30" style="width:100%;height:30px;border:1px solid var(--bezel);border-radius:4px;background:#05070a;"></canvas>
           <button class="cr-drop" onclick="crDrop()" data-tip="Play the next-up beat from the next bar (Enter)">DROP ⇥</button>
-          <div class="cr-btns"><button onclick="crSkip()" data-tip="Skip to the next beat (X)">⏭ SKIP</button><button id="crRandNext" onclick="crApRandomToggle()" data-tip="Random order on / off: Next Up (and autopilot) pick beats at random instead of best fit. Nothing changes until you DROP, skip or step ◀ ▶.">🎲 RANDOM: OFF</button></div>
+          <div class="cr-btns cr-pro"><button onclick="crSkip()" data-tip="Skip to the next beat (X)">⏭ SKIP</button><button id="crRandNext" onclick="crApRandomToggle()" data-tip="Random order on / off: Next Up (and autopilot) pick beats at random instead of best fit. Nothing changes until you DROP, skip or step ◀ ▶.">🎲 RANDOM: OFF</button></div>
         </div>
       </div>
-      <div id="crVidPanel" class="cr-vid" style="display:none">
+      <div id="crVidPanel" class="cr-vid cr-pro" style="display:none">
         <div class="cr-vid-screen"><video id="crVid" muted playsinline preload="auto"></video><span id="crVidEmpty">No video yet: <b>LOAD VIDEO</b> or drop one here</span></div>
         <div class="cr-vid-ctl">
           <h5>VIDEO</h5>
@@ -2399,15 +2421,16 @@
         <div class="cr-tools">
           <span class="cr-seg" data-tip="What the list shows (B): your beats, or your vocal library (folders of vocal takes - click one to load it under the beats)"><button data-brw="beats" onclick="crSetBrowse('beats')">BEATS</button><button data-brw="vocals" onclick="crSetBrowse('vocals')">🎤 VOCALS</button></span>
           <input type="search" id="crSearch" placeholder="Search beats…  (/)" oninput="crRender()">
-          <label style="display:flex;gap:2px;align-items:center;" data-tip="Only beats you starred"><input type="checkbox" id="crOnlyStar" onchange="crRender()">★ only</label>
-          <label class="cr-beatonly" style="display:flex;gap:2px;align-items:center;" data-tip="Only beats whose key fits your vocals (same or next-door on the Camelot wheel)"><input type="checkbox" id="crOnlyKey" onchange="crRender()">Fits my key</label>
-          <span class="cr-beatonly" data-tip="Tempo range (BPM)">BPM <input type="number" id="crBpmLo" style="width:42px;font-size:9px;" placeholder="min" oninput="crRender()"> – <input type="number" id="crBpmHi" style="width:42px;font-size:9px;" placeholder="max" oninput="crRender()"></span>
+          <label class="cr-pro" style="display:flex;gap:2px;align-items:center;" data-tip="Only beats you starred"><input type="checkbox" id="crOnlyStar" onchange="crRender()">★ only</label>
+          <label class="cr-beatonly cr-pro" style="display:flex;gap:2px;align-items:center;" data-tip="Only beats whose key fits your vocals (same or next-door on the Camelot wheel)"><input type="checkbox" id="crOnlyKey" onchange="crRender()">Fits my key</label>
+          <span class="cr-beatonly cr-pro" data-tip="Tempo range (BPM)">BPM <input type="number" id="crBpmLo" style="width:42px;font-size:9px;" placeholder="min" oninput="crRender()"> – <input type="number" id="crBpmHi" style="width:42px;font-size:9px;" placeholder="max" oninput="crRender()"></span>
           <span style="flex:1"></span>
-          <span id="crFolders" style="display:flex;gap:4px;flex-wrap:wrap;"></span>
+          <span id="crTags" class="cr-pro" style="display:flex;gap:4px;flex-wrap:wrap;"></span>
+          <span id="crFolders" class="cr-pro" style="display:flex;gap:4px;flex-wrap:wrap;"></span>
           <button onclick="emit('crate', { cmd: crBrowse === 'vocals' ? 'vAddFolder' : 'addFolder' })" style="font-size:9px;" data-tip="Add a folder of beats - or, in 🎤 VOCALS, a folder of vocal takes (MP3, WAV, AIFF, FLAC, OGG). Sub-folders are included; new files show up by themselves.">＋ FOLDER</button>
           <button onclick="emit('crate', { cmd: crBrowse === 'vocals' ? 'vRescan' : 'rescan' })" style="font-size:9px;" data-tip="Look for new or changed files now">⟳</button>
-          <button class="cr-beatonly" onclick="emit('crate', { cmd: 'djImport' })" style="font-size:9px;" data-tip="Import your DJ library: rekordbox XML (File > Export Collection), iTunes / Music Library XML, or a Serato .crate - the folders your tracks live in join The Crate">⇪ IMPORT</button>
-          <button id="crHistBtn" onclick="if (crBrowse === 'vocals') crBrowse = 'beats'; crShowHist = !crShowHist; crRender()" style="font-size:9px;" data-tip="Dig history: every beat you tried in this session, newest first (click one to play it again)">🕘 HISTORY</button>
+          <button class="cr-beatonly cr-pro" onclick="emit('crate', { cmd: 'djImport' })" style="font-size:9px;" data-tip="Import your DJ library: rekordbox XML (File > Export Collection), iTunes / Music Library XML, or a Serato .crate - the folders your tracks live in join The Crate">⇪ IMPORT</button>
+          <button id="crHistBtn" class="cr-pro" onclick="if (crBrowse === 'vocals') crBrowse = 'beats'; crShowHist = !crShowHist; crRender()" style="font-size:9px;" data-tip="Dig history: every beat you tried in this session, newest first (click one to play it again)">🕘 HISTORY</button>
         </div>
         <div class="cr-list" id="crList" tabindex="0"></div>
         <div id="crGalaxy" style="display:none;position:relative;flex:1;min-height:0;background:#04060b;">
@@ -2462,6 +2485,8 @@
       <label>Producer <input id="crNoProd" style="width:100%" placeholder="who made it"></label>
       <label>Licence <input id="crNoLease" style="width:100%" placeholder="e.g. MP3 lease, WAV lease, exclusive, free for non-profit" list="crLeaseList"></label>
       <datalist id="crLeaseList"><option>MP3 lease</option><option>WAV lease</option><option>Trackout lease</option><option>Unlimited lease</option><option>Exclusive</option><option>Free (non-profit)</option><option>Not cleared yet</option></datalist>
+      <label>Tags <input id="crNoTags" style="width:100%" placeholder="words to find it by, with commas: dark, bouncy, gospel" list="crTagList"></label>
+      <datalist id="crTagList"></datalist>
       <label>Notes <textarea id="crNoText" style="width:100%;height:60px" placeholder="price, contact, what you like about it..."></textarea></label>
       <div style="display:flex;gap:6px;justify-content:flex-end;"><button onclick="document.getElementById('crNotesModal').classList.remove('open')">CANCEL</button><button onclick="crNotesSave()" style="background:var(--accent);color:#000;">SAVE</button></div>
     </div>
@@ -3373,12 +3398,27 @@
       if (!box || box.dataset.id !== id) { if (box) box.remove(); box = document.createElement('div'); box.id = 'hwXp'; box.dataset.id = id; main.appendChild(box);
         // laid out like an exploded drawing: top and face up high, the meters in the middle, boards and enclosure below
         const pos = [['top', 25, 22, 27], ['faceplate', 73, 23, 31], ['meters', 49, 47, 25], ['boards', 26, 75, 28], ['enclosure', 73, 75, 28]];
-        pos.forEach(([f, x, y, w], i) => { const [tip, name] = parts[i], d = document.createElement('div'); d.className = 'xp';
-          Object.assign(d.style, { left: x + '%', top: y + '%', width: w + '%' }); d.style.setProperty('--d', (0.07 * i) + 's'); d.dataset.tip = name + ': ' + tip;
-          d.innerHTML = `<img src="/modules/hw_${id}_xp_${f}.webp" alt="" draggable="false"><span>${name}</span>`; box.appendChild(d); }); }
+        // every part does something real when clicked
+        const acts = { top: ['click: hear only what this unit adds (Delta) - click again to hear it all', () => toggleParamBtn('delta_listen')],
+                       faceplate: ['click: back to the controls', () => hwExplode(false)],
+                       meters: ['click: the big meters', () => toggleMeterPop()],
+                       boards: ['click: take these boards out - hear the original at the same loudness (A/B) - click again to put them back', () => toggleParamBtn('ab_bypass')],
+                       enclosure: ['click: turn the unit to the next view', () => { const vs = ['left', 'front', 'right']; hwExplode(false); setIsoView(vs[(vs.indexOf(isoView) + 1) % 3]); }] };
+        pos.forEach(([f, x, y, w], i) => { const [tip, name] = parts[i], d = document.createElement('div'); d.className = 'xp'; d.dataset.part = f;
+          Object.assign(d.style, { left: x + '%', top: y + '%', width: w + '%' }); d.style.setProperty('--d', (0.07 * i) + 's'); d.dataset.tip = name + ': ' + tip + ' · ' + acts[f][0];
+          d.innerHTML = `<img src="/modules/hw_${id}_xp_${f}.webp" alt="" draggable="false"><span>${name}</span>`;
+          d.addEventListener('click', (ev) => { ev.stopPropagation(); if (!window.hwExploded) return; acts[f][1](); fxClunk(); hwXpState(); });
+          box.appendChild(d); }); }
+      hwXpState();
       window.hwExploded = on === undefined ? !window.hwExploded : !!on;
       document.documentElement.classList.toggle('hwxp-on', window.hwExploded); fxClunk();
       flashHint(window.hwExploded ? 'Inside ' + title + ' (E or Esc puts it back)' : title); return true;
+    }
+    // shows on the parts what is switched: the boards out (A/B) or only what the unit adds (Delta)
+    function hwXpState() {
+      const box = document.getElementById('hwXp'); if (!box) return;
+      const set = (f, on, label) => { const d = box.querySelector(`[data-part="${f}"]`); if (!d) return; d.classList.toggle('on', on); const sp = d.querySelector('span'); if (sp) { sp.dataset.name = sp.dataset.name || sp.textContent; sp.textContent = on ? sp.dataset.name + ' · ' + label : sp.dataset.name; } };
+      set('boards', state.ab_bypass > 0.5, 'OUT (A/B)'); set('top', state.delta_listen > 0.5, 'DELTA');
     }
     function teardownHardware() {
       if (!xOn) return; const pl = document.getElementById('plate'), main = document.querySelector('.main');
@@ -4604,6 +4644,7 @@
     }
     function toggleParamBtn(id) { const on = !(state[id] > 0.5); bind(id, on ? 1 : 0, '', 1); updateMonitorBadges(); }
     function updateMonitorBadges() {
+      if (typeof hwXpState === 'function') hwXpState();
       document.getElementById('abBtnTop').classList.toggle('active', state.ab_bypass > 0.5);
       document.getElementById('deltaBtnTop').classList.toggle('active', state.delta_listen > 0.5);
       const mon = state.ab_bypass > 0.5 || state.delta_listen > 0.5 || state.stream_preview > 0.5 || state.listen_room > 0.5;
@@ -4832,6 +4873,7 @@
         if (m.ui && m.ui.crateLook && typeof crSetLook === 'function') crSetLook(m.ui.crateLook, true);
         if (m.ui && m.ui.crateShortList) crShortlist = m.ui.crateShortList.split('\n').filter(Boolean);
         if (m.ui && typeof m.ui.crateSnap === 'string') crSetSnap(m.ui.crateSnap, true);
+        if (m.ui && typeof m.ui.crateView === 'string') crSetView(m.ui.crateView, true);
         if (m.ui && typeof m.ui.crateFolderFilter === 'string') crFolderOn = new Set(m.ui.crateFolderFilter.split('\n').filter(Boolean));
         if (m.ui && m.ui.crateAutopilot !== undefined) { const n = +m.ui.crateAutopilot; crAp = [4, 8, 16].includes(n) ? n : 0; }
         if (m.ui && m.ui.crateApRandom !== undefined) crApRandom = m.ui.crateApRandom === '1';
@@ -5924,6 +5966,10 @@
       ['crateAutoAlign', 'A', 'The Crate (open): auto-align on/off', () => crAutoAlign(!crSt.autoAlign)],
       ['crateAlignNow', 'Shift+A', 'The Crate (open): line this beat up with your vocals now', () => crAlignNow()],
       ['crateVocal', 'V', 'The Crate (open): load your vocal (plays it and learns your song from it)', () => crVocalBrowse()],
+      ['crateView', 'P', 'The Crate (open): Simple view / Pro view (remembered)', () => crSetView(crView === 'simple' ? 'pro' : 'simple')],
+      ['crateAB', 'Q', 'The Crate (open): A/B - flip right now between this beat and the last one', () => crAB()],
+      ['crateTags', 'T', 'The Crate (open): tags and notes for this beat', () => crNotes(crNowItem())],
+      ['crateUndo', 'Ctrl+Z / Ctrl+Shift+Z', 'The Crate (open): undo / redo anything - beat swaps, nudges, slides, stems, levels, key and tempo', () => crUndoStep(false)],
       ['crateVideo', 'Y', 'The Crate (open): video panel - a video plays in time with your song while you swap beats', () => crVidToggle()],
       ['crateClip', 'Shift+Y', 'The Crate (open): make a promo clip of the beat that\'s playing (your video or a visualizer, your tag)', () => crClipOpen()],
       ['crateSnap', 'Shift+G', 'The Crate (open): snap size for sliding the beat / your vocal (1, 5, 10, 25 ms · ¼, ½, 1 beat · 1 bar)', () => crSetSnap(CR_SNAPS[(CR_SNAPS.indexOf(crSnap) + 1) % CR_SNAPS.length])],
@@ -7580,7 +7626,8 @@
       const lo = +document.getElementById('crBpmLo')?.value || 0, hi = +document.getElementById('crBpmHi')?.value || 0, vk = crVocalKey();
       let v = crItems.filter(e => !e.bad);
       if (crFolderOn.size) v = v.filter(e => [...crFolderOn].some(f => crInFolder(e.p, f)));
-      if (q) v = v.filter(e => (e.n + ' ' + (e.pr || '') + ' ' + crKeyName(e.k) + ' ' + crCamelot(e.k)).toLowerCase().includes(q));
+      if (q) v = v.filter(e => (e.n + ' ' + (e.pr || '') + ' ' + (e.tg || '') + ' ' + crKeyName(e.k) + ' ' + crCamelot(e.k)).toLowerCase().includes(q));
+      if (crTagOn.size) v = v.filter(e => { const t = crTagList(e.tg); return [...crTagOn].every(x => t.includes(x)); });
       if (onlyStar) v = v.filter(e => e.st > 0);
       if (onlyKey && vk >= 0) v = v.filter(e => { const d = crKeyDist(e.k, vk); return d >= 0 && d <= 1; });
       if (lo) v = v.filter(e => e.bpm * crFold(e.bpm) >= lo); if (hi) v = v.filter(e => e.bpm * crFold(e.bpm) <= hi);
@@ -7606,6 +7653,9 @@
       document.querySelectorAll('#crateModal .cr-beatonly').forEach(x => x.style.display = crBrowse === 'vocals' ? 'none' : '');
       { const sb = document.getElementById('crSearch'); if (sb) sb.placeholder = crBrowse === 'vocals' ? 'Search vocal takes…  (/)' : 'Search beats…  (/)'; }
       if (crBrowse === 'vocals') { crRenderVocals(list); crRenderDecks(crVisible()); crRenderShort(); return; }
+      { const tags = crAllTags().slice(0, 12), el = document.getElementById('crTags');
+        if (el) { el.innerHTML = tags.map(t => `<span class="cr-chip cr-fchip${crTagOn.has(t) ? ' on' : ''}" data-tag="${escapeHtml(t)}" data-tip="Only beats tagged ${escapeHtml(t)} (click again to turn off). Tag a beat: right-click it, or T.">#${escapeHtml(t)}</span>`).join('');
+          el.querySelectorAll('[data-tag]').forEach(x => x.onclick = () => { const t = x.dataset.tag; if (crTagOn.has(t)) crTagOn.delete(t); else crTagOn.add(t); crSel = 0; crRender(); }); } }
       document.getElementById('crFolders').innerHTML = crFoldersList.map(f => { const on = crFolderOn.has(f), n = crItems.filter(e => crInFolder(e.p, f)).length;
         return `<span class="cr-chip cr-fchip${on ? ' on' : ''}" data-fold="${escapeHtml(f)}" data-tip="${escapeHtml(f)} · click: show only this folder (click more to add them, click again to turn off)"><b>${escapeHtml(f.split(/[\\/]/).filter(Boolean).pop() || f)}</b> <small>${n}</small><i data-rmf="${escapeHtml(f)}" title="Remove this folder from The Crate (the files stay where they are)">✕</i></span>`; }).join('')
         + (crFolderOn.size ? `<span class="cr-chip cr-fchip" data-fall="1" data-tip="Show every folder again">ALL</span>` : '');
@@ -7911,6 +7961,52 @@
       if (crAp) crApNextBar = null;
     }
     function crDrop() { crPlay(crNext(), false); }
+    // ---- Simple / Pro view (P): Simple keeps the beat list, next up and the big buttons; Pro shows everything
+    let crView = 'pro';
+    function crSetView(v, quiet) {
+      crView = v === 'simple' ? 'simple' : 'pro';
+      document.getElementById('crateModal').classList.toggle('cr-simple', crView === 'simple');
+      document.querySelectorAll('#crateModal [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === crView));
+      if (crView === 'simple' && (crLayout === 'galaxy' || crLayout === 'dj')) crSetLayout('deck');
+      if (!quiet) { emit('setUiProp', { key: 'crateView', value: crView }); flashHint(crView === 'simple' ? 'Simple view: beats, next up and the big buttons (P for Pro)' : 'Pro view: everything (P for Simple)'); }
+      if (crOpen) crRender();
+    }
+    // ---- tags: your own words on a beat (right-click it, or T), as chips that filter the list
+    let crTagOn = new Set();
+    const crTagList = (s) => String(s || '').split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
+    function crAllTags() { const n = new Map(); crItems.forEach(e => crTagList(e.tg).forEach(t => n.set(t, (n.get(t) || 0) + 1))); return [...n.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]); }
+    // ---- A/B (Q): flip right now between this beat and the last one, at the same spot in the song
+    let crAbOther = '';
+    function crAB() {
+      const other = crAbOther && crAbOther !== crSt.path ? crAbOther : crHist[crHist.length - 1];
+      const e = crItems.find(x => x.p === other); if (!e || !crSt.path) return flashHint('A/B: play two beats first');
+      crAbOther = crSt.path; emit('crate', { cmd: 'play', path: e.p, now: true }); flashHint('A/B → ' + e.n);
+    }
+    // ---- undo everything (Ctrl+Z / Ctrl+Shift+Z): beat swaps, nudges, slides, stems, levels, key and tempo settings
+    let crUndo = [], crRedo = [], crSnapLast = null, crUndoApplying = false, crUndoAt = 0;
+    const crSnapNow = () => { const o = { path: crSt.path || '' }; Object.keys(state).forEach(k => { if (/^crate_/.test(k)) o[k] = state[k]; }); return o; };
+    const crSnapSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    setInterval(() => {
+      if (!crOpen || crUndoApplying) return; const now = crSnapNow();
+      if (crSnapLast && !crSnapSame(now, crSnapLast)) {
+        // one undo step per gesture: changes less than 1.2 s apart (a fader drag, a held nudge) count as one
+        if (!(crUndo.length && performance.now() - crUndoAt < 1200)) { crUndo.push(crSnapLast); if (crUndo.length > 200) crUndo.shift(); }
+        crRedo = []; crUndoAt = performance.now();
+      }
+      crSnapLast = now;
+    }, 400);
+    function crApplySnap(snap) {
+      crUndoApplying = true;
+      Object.keys(snap).forEach(k => { if (k !== 'path' && state[k] !== snap[k]) crSetParam(k, snap[k]); });
+      if (snap.path && snap.path !== crSt.path) emit('crate', { cmd: 'play', path: snap.path, now: true });
+      crSnapLast = snap; setTimeout(() => { crUndoApplying = false; crSnapLast = crSnapNow(); crSnapLast.path = snap.path || crSnapLast.path; }, 450);
+      crShowNudge && crShowNudge(false); crShowStems(); crShowMix();
+    }
+    function crUndoStep(redo) {
+      const from = redo ? crRedo : crUndo, to = redo ? crUndo : crRedo; if (!from.length) return flashHint(redo ? 'Nothing to redo' : 'Nothing to undo');
+      to.push(crSnapNow()); const snap = from.pop(); crApplySnap(snap);
+      const e = crItems.find(x => x.p === snap.path); flashHint((redo ? '↷ Redo' : '↶ Undo') + (e && snap.path !== crSt.path ? ': back to ' + e.n : ''));
+    }
     function crSkip() { const n = crNext(); if (crSt.path) crSkipped.add(crSt.path); crPlay(n, false); }
     function crRandom() { const v = crVisible().filter(e => e.p !== crSt.path && e.ok); if (v.length) crPlay(v[Math.floor(Math.random() * v.length)], false); }
     function crBack() { const p = crHist.pop(); const e = crItems.find(x => x.p === p); if (!e) return flashHint('No earlier beat'); emit('crate', { cmd: 'play', path: e.p, now: false }); flashHint('↶ ' + e.n); }
@@ -8081,12 +8177,16 @@
     function crNotes(e) {
       if (!e) return; const m = document.getElementById('crNotesModal'); m.dataset.p = e.p;
       document.getElementById('crNoName').textContent = e.n; document.getElementById('crNoProd').value = e.pr || ''; document.getElementById('crNoLease').value = e.le || ''; document.getElementById('crNoText').value = e.no || '';
+      document.getElementById('crNoTags').value = e.tg || '';
+      document.getElementById('crTagList').innerHTML = crAllTags().map(t => `<option>${escapeHtml(t)}</option>`).join('');
       m.classList.add('open'); setTimeout(() => document.getElementById('crNoProd').focus(), 30);
     }
     function crNotesSave() {
       const m = document.getElementById('crNotesModal'), e = crItems.find(x => x.p === m.dataset.p); m.classList.remove('open'); if (!e) return;
       e.pr = document.getElementById('crNoProd').value.trim(); e.le = document.getElementById('crNoLease').value.trim(); e.no = document.getElementById('crNoText').value.trim();
-      emit('crate', { cmd: 'notes', path: e.p, producer: e.pr, lease: e.le, notes: e.no }); flashHint('Saved notes for ' + e.n); crRender();
+      emit('crate', { cmd: 'notes', path: e.p, producer: e.pr, lease: e.le, notes: e.no });
+      e.tg = crTagList(document.getElementById('crNoTags').value).join(', '); emit('crate', { cmd: 'tags', path: e.p, tags: e.tg });
+      flashHint('Saved notes for ' + e.n); crRender();
     }
     function crVersions() {
       const paths = crShortlist.slice(); if (!paths.length && crSt.path) paths.push(crSt.path);
@@ -8102,6 +8202,13 @@
     let crNextIdx = 0, crRandOrder = [];
     function crCandidates(v = crVisible()) {
       let c = v.filter(e => e.p !== crSt.path && !crSkipped.has(e.p) && e.ok); if (!c.length) c = v.filter(e => e.p !== crSt.path);
+      if (!crApRandom && crSort.key === 'fit' && !crSimRef) {   // it learns: beats like the ones you kept come first, like the ones you skipped last
+        const kept = crShortlist.map(p => crItems.find(e => e.p === p)).filter(e => e && e.tb), skipped = [...crSkipped].map(p => crItems.find(e => e.p === p)).filter(e => e && e.tb);
+        if (kept.length || skipped.length) {
+          const learn = (e) => 14 * ((kept.length ? Math.max(...kept.map(k => crSimilar2(k, e))) : 0.5) - (skipped.length ? Math.max(...skipped.map(k => crSimilar2(k, e))) : 0.5));
+          c = c.map(e => ({ e, s: (e._fit ? e._fit.score : crFit(e).score) + learn(e) })).sort((a, b) => b.s - a.s).map(x => x.e);
+        }
+      }
       if (crApRandom) { const key = c.map(e => e.p).join('|'); if (crRandOrder.key !== key) { const o = c.slice(); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } crRandOrder = o; crRandOrder.key = key; } return crRandOrder; }
       return c;
     }
@@ -8619,8 +8726,12 @@
       if (!inSearch && !e.ctrlKey && !e.metaKey && (e.code === 'BracketLeft' || e.code === 'BracketRight')) { e.preventDefault(); const n = e.altKey ? 8 : e.shiftKey ? 4 : 1; crBar1(e.code === 'BracketLeft' ? -n : n); return true; }
       if (!inSearch && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.code === 'KeyV' && crLayout !== 'dj') { e.preventDefault(); crVocalBrowse(); return true; }
       if (!inSearch && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyA' && crLayout !== 'dj') { e.preventDefault(); if (e.shiftKey) crAlignNow(); else crAutoAlign(!crSt.autoAlign); return true; }
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); crBack(); return true; }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); crUndoStep(e.shiftKey); return true; }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'y') { e.preventDefault(); crUndoStep(true); return true; }
       if (e.ctrlKey || e.metaKey || e.altKey) return false;
+      if (!inSearch && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyP' && crLayout !== 'dj') { e.preventDefault(); crSetView(crView === 'simple' ? 'pro' : 'simple'); return true; }
+      if (!inSearch && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyQ' && crLayout !== 'dj') { e.preventDefault(); crAB(); return true; }
+      if (!inSearch && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyT' && crLayout !== 'dj') { e.preventDefault(); crNotes(crNowItem() || crVisible()[crSel]); setTimeout(() => document.getElementById('crNoTags')?.focus(), 40); return true; }
       if (!inSearch && e.code === 'KeyY' && crLayout !== 'dj') { e.preventDefault(); if (e.shiftKey) crClipOpen(); else crVidToggle(); return true; }
       if (!inSearch && e.shiftKey && e.code === 'KeyG' && crLayout !== 'dj') { e.preventDefault(); crSetSnap(CR_SNAPS[(CR_SNAPS.indexOf(crSnap) + 1) % CR_SNAPS.length]); return true; }
       if (!inSearch && !e.shiftKey && e.code === 'KeyS' && crLayout !== 'dj') { e.preventDefault(); crStemsToggle(); return true; }

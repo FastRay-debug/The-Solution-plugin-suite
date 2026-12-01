@@ -11,7 +11,7 @@ namespace
     const juce::StringArray& lookKeys()
     {
         static const juce::StringArray k { "isoView", "face", "skin", "faceSpace", "crateLayout", "uiScaleUser", "env", "globeStyle",
-                                           "console3d", "plateFx", "engrave", "vizFx", "gfx", "lookMode", "theme", "accent", "bezel", "knob", "paint" };
+                                           "console3d", "plateFx", "engrave", "vizFx", "gfx", "lookMode", "theme", "accent", "bezel", "knob", "paint", "crateView" };
         return k;
     }
     juce::File lookDefaultsFile() { return SolutionVendor::userFolder ("Settings").getChildFile ("look_defaults.json"); }
@@ -1220,10 +1220,23 @@ void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
         juce::DynamicObject::Ptr r = new juce::DynamicObject(); r->setProperty ("ok", ok); r->setProperty ("file", f.getFileName()); r->setProperty ("folder", folder.getFullPathName());
         emitToViews ("crateClipSaved", juce::var (r.get()));
     }
+    else if (cmd == "exportPack")
+    {
+        juce::Component::SafePointer<SolutionAudioProcessorEditor> safe (this);
+        const auto err = audioProcessor.crateExportPack ([safe] (juce::String e, juce::File folder)
+        {
+            if (safe == nullptr) return;
+            safe->lastPackFolder = folder;
+            safe->emitToViews ("crateError", juce::var (e.isEmpty() ? "OK:Pack ready: " + folder.getFileName() + " (Documents / Crate Packs) - 📦 again opens it" : "Pack made with problems: " + e));
+        });
+        if (err.isNotEmpty()) emitToViews ("crateError", juce::var (err)); else emitToViews ("crateError", juce::var ("OK:Making the pack: beat, stems, vocal, rough mix..."));
+    }
+    else if (cmd == "openPack") { if (lastPackFolder.isDirectory()) lastPackFolder.revealToUser(); }
     else if (cmd == "openClips") { if (lastClipFile.existsAsFile()) lastClipFile.revealToUser(); else { auto d = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Crate Clips"); d.createDirectory(); d.revealToUser(); } }
     else if (cmd == "preview") audioProcessor.crateSetPreview ((bool) obj->getProperty ("on"));
     else if (cmd == "stars") lib->setStars (path, (int) obj->getProperty ("stars"));
     else if (cmd == "cue") lib->setCue (path, (int) obj->getProperty ("slot"), (float) (double) obj->getProperty ("sec"));
+    else if (cmd == "tags") { lib->setTags (path, obj->getProperty ("tags").toString()); }
     else if (cmd == "notes") lib->setNotes (path, obj->getProperty ("notes").toString(), obj->getProperty ("producer").toString(), obj->getProperty ("lease").toString());
 }
 
@@ -1240,7 +1253,7 @@ void SolutionAudioProcessorEditor::sendCrateList()
         o->setProperty ("p", e.path); o->setProperty ("n", e.name); o->setProperty ("ok", e.analysed); o->setProperty ("bad", e.failed);
         o->setProperty ("bpm", r1 (e.a.bpm, 10)); o->setProperty ("k", e.a.key); o->setProperty ("kc", r1 (e.a.keyConfidence, 100));
         o->setProperty ("c", (int) std::round (e.a.tuningCents)); o->setProperty ("lufs", r1 (e.a.lufs, 10)); o->setProperty ("len", r1 (e.a.lengthSec, 10));
-        o->setProperty ("st", e.stars); o->setProperty ("no", e.notes); o->setProperty ("pr", e.producer); o->setProperty ("le", e.lease);
+        o->setProperty ("st", e.stars); o->setProperty ("no", e.notes); o->setProperty ("pr", e.producer); o->setProperty ("le", e.lease); o->setProperty ("tg", e.tags);
         juce::Array<juce::var> ch, tb; for (auto v : e.a.chroma) ch.add (r1 (v, 1000)); for (auto v : e.a.timbre) tb.add (r1 (v, 1000));
         juce::Array<juce::var> th, cu; for (auto v : e.a.thumb) th.add (r1 (v, 100)); for (auto v : e.cues) cu.add (r1 (v, 100));
         o->setProperty ("ch", ch); o->setProperty ("tb", tb); o->setProperty ("th", th); o->setProperty ("cu", cu); o->setProperty ("db", r1 (e.a.downbeatSec, 1000));

@@ -56,6 +56,17 @@ async def main():
                         await pg.wait_for_timeout(500)
                         a2 = await pg.evaluate("document.querySelector('#plate [data-reel]').style.transform")
                         if a1 == a2: fails.append(f"The Aether {vn}: reels are not turning with signal")
+                # look inside (E): the parts are there and do real things when clicked
+                await pg.evaluate("setIsoView('left', true); document.querySelectorAll('.diag.open, .modal.open').forEach(m => m.classList.remove('open'))"); await pg.wait_for_timeout(500)
+                await pg.evaluate("hwExplode(true)"); await pg.wait_for_timeout(1000)
+                n = await pg.evaluate("document.querySelectorAll('#hwXp .xp').length")
+                if n != 5: fails.append(f"{mod}: look inside shows {n} parts (want 5)")
+                await pg.evaluate("window.__sent.length = 0")
+                await pg.click("#hwXp [data-part='boards'] img"); await pg.wait_for_timeout(150)
+                if not await pg.evaluate("__sent.some(x => JSON.stringify(x).includes('ab_bypass'))"): fails.append(f"{mod}: clicking the boards did not take them out (A/B)")
+                if 'OUT' not in await pg.evaluate("document.querySelector('#hwXp [data-part=boards] span').textContent"): fails.append(f"{mod}: the boards don't show they're out")
+                await pg.click("#hwXp [data-part='boards'] img"); await pg.click("#hwXp [data-part='faceplate'] img"); await pg.wait_for_timeout(300)
+                if await pg.evaluate("window.hwExploded"): fails.append(f"{mod}: clicking the control face did not go back to the controls")
                 await pg.close()
             await b.close()
     finally:

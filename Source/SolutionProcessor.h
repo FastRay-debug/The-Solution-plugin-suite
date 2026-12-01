@@ -246,6 +246,8 @@ public:
     SolutionDSP::Crate::CrateCore::Params crateOfflineParams();
     // Promo clips: renders the song window as The Crate plays it (+ your tag) to a temp WAV the page fetches as /crateclip/<name>.wav
     juce::String crateRenderClip (double startPpq, double seconds, bool withVocal, float tagGain, double bpmWanted, std::function<void (juce::String, juce::String)> done);   // bpmWanted 0 = the song's tempo
+    // Export pack: Documents/<vendor>/Crate Packs/<song - beat>: the beat, its 4 stems, the vocal, a rough mix and a Read me
+    juce::String crateExportPack (std::function<void (juce::String, juce::File)> done);
     static juce::File crateClipFolder();
     static juce::File crateClipSettingsFile();
     std::atomic<bool> crateClipBusy { false };

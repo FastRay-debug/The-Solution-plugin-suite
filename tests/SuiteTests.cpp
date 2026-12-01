@@ -2898,9 +2898,10 @@ static void testCrateStems()
         for (int i = 0; i < 400 && (vox.isScanning() || vox.entries().empty()); ++i) juce::Thread::sleep (50);
         EXPECT (vox.entries().size() == 1 && vox.entries()[0].name == "Verse take 3" && beats.getFolders().isEmpty() && beats.entries().empty(),
                 "vocal library: finds takes in sub-folders, keeps its own index (beat crate untouched)");
-        vox.setStars (vox.entries()[0].path, 5);
+        vox.setStars (vox.entries()[0].path, 5); vox.setTags (vox.entries()[0].path, "gospel, hard");
         Library vox2 (dir.getChildFile ("vocals_index.json"));
         EXPECT (vox2.entries().size() == 1 && vox2.entries()[0].stars == 5, "vocal library: stars kept in its own index");
+        EXPECT (vox2.entries().size() == 1 && vox2.entries()[0].tags == "gospel, hard", "tags are kept in the index");
         dir.deleteRecursively();
     }
 }

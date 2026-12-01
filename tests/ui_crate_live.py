@@ -165,6 +165,38 @@ async def main():
             if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, "crate_video.png"))
             await pg.evaluate("document.getElementById('crClipModal').classList.remove('open')")
 
+            # ---- Simple / Pro (P), A/B (Q), tags (T), undo everything (Ctrl+Z), export pack
+            await pg.evaluate("document.getElementById('crList').focus()")
+            await pg.keyboard.press("p"); await pg.wait_for_timeout(150)
+            simple = await pg.evaluate("[document.getElementById('crateModal').classList.contains('cr-simple'), getComputedStyle(document.getElementById('crStemRow')).display, getComputedStyle(document.querySelector('.cr-big')).display]")
+            if not (simple[0] and simple[1] == 'none' and simple[2] != 'none'): fails.append(f"P did not switch to the Simple view {simple}")
+            if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, "crate_simple.png"))
+            await pg.keyboard.press("p"); await pg.wait_for_timeout(150)
+            if await pg.evaluate("document.getElementById('crateModal').classList.contains('cr-simple')"): fails.append("P did not switch back to Pro")
+            if not await pg.evaluate("__sent.some(x => x[0] === 'setUiProp' && x[1].key === 'crateView')"): fails.append("view choice not remembered")
+            await pg.evaluate("__push('crateList', {folders: ['E:/Beats'], items: [{p: 'E:/Beats/b1.wav', n: 'b1', ok: true, bpm: 92, k: 0, len: 120, lufs: -9, st: 0, th: [], tb: [.4,.4,.4,.4,.4,.4,.5,.4], ch: Array(12).fill(.3)}, {p: 'E:/Beats/b2.wav', n: 'b2', ok: true, bpm: 92, k: 0, len: 120, lufs: -9, st: 0, th: [], tg: 'dark, bouncy', tb: [.4,.4,.4,.4,.4,.4,.5,.4], ch: Array(12).fill(.3)}]})")
+            await pg.evaluate("crHist = ['E:/Beats/b2.wav']; window.__sent.length = 0; document.getElementById('crList').focus()")
+            await pg.keyboard.press("q"); await pg.wait_for_timeout(100)
+            ab = await pg.evaluate("__sent.filter(x => x[1] && x[1].cmd === 'play').map(x => x[1])")
+            if not ab or ab[-1].get('path') != 'E:/Beats/b2.wav' or not ab[-1].get('now'): fails.append(f"Q (A/B) did not flip to the last beat now: {ab}")
+            await pg.evaluate("crRender()")
+            if await pg.evaluate("document.querySelectorAll('#crTags [data-tag]').length") < 2: fails.append("tag chips not shown")
+            await pg.click("#crTags [data-tag='dark']"); await pg.wait_for_timeout(100)
+            if await pg.evaluate("crVisible().length") != 1: fails.append("tag chip did not filter the list")
+            await pg.click("#crTags [data-tag='dark']")
+            await pg.evaluate("document.getElementById('crList').focus(); window.__sent.length = 0"); await pg.keyboard.press("t"); await pg.wait_for_timeout(150)
+            await pg.fill("#crNoTags", "Gospel, Hard"); await pg.evaluate("crNotesSave()")
+            tg = await pg.evaluate("__sent.filter(x => x[1] && x[1].cmd === 'tags').map(x => x[1].tags)")
+            if tg != ['gospel, hard']: fails.append(f"T + save did not store the tags: {tg}")
+            await pg.evaluate("crSetParam('crate_offset_beats', 0)"); await pg.wait_for_timeout(1500)
+            await pg.evaluate("crSetParam('crate_offset_beats', 4)"); await pg.wait_for_timeout(900)
+            await pg.evaluate("document.getElementById('crList').focus()"); await pg.keyboard.press("Control+z"); await pg.wait_for_timeout(200)
+            if await pg.evaluate("state.crate_offset_beats") != 0: fails.append("Ctrl+Z did not undo the nudge")
+            await pg.keyboard.press("Control+Shift+z"); await pg.wait_for_timeout(200)
+            if await pg.evaluate("state.crate_offset_beats") != 4: fails.append("Ctrl+Shift+Z did not redo the nudge")
+            await pg.evaluate("window.__sent.length = 0"); await pg.click("text=📦 PACK")
+            if not await pg.evaluate("__sent.some(x => x[1] && x[1].cmd === 'exportPack')"): fails.append("📦 PACK did not ask for a pack")
+
             # ---- nothing overlaps in the now-playing deck
             ov = await pg.evaluate("""(() => { const els = [...document.querySelectorAll('#crDecks .cr-btns > *, #crStemCtl > *')].filter(e => e.offsetParent && e.getBoundingClientRect().width > 0);
               const r = els.map(e => [e, e.getBoundingClientRect()]); const out = [];
@@ -177,6 +209,6 @@ async def main():
         srv.terminate()
     if fails:
         print("FAIL\n  " + "\n  ".join(fails)); sys.exit(1)
-    print("OK: vocal library, stems, sliding, video and promo clips work in the Crate UI")
+    print("OK: vocal library, stems, sliding, video, promo clips, Simple/Pro, A/B, tags, undo and packs work in the Crate UI")
 
 asyncio.run(main())

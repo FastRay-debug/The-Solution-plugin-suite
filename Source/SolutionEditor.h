@@ -43,7 +43,7 @@ private:
     void sendCrateList();
     void sendCrateVocalList();
     void sendClipSettings();
-    juce::String clipId; juce::MemoryBlock clipBytes; int clipParts = 0; juce::File lastClipFile;
+    juce::String clipId; juce::MemoryBlock clipBytes; int clipParts = 0; juce::File lastClipFile, lastPackFolder;
     int crateListSent = -1, crateVocalListSent = -1;
     void sendAssistantState();
     void sendCharacterState (const juce::String& message = {});

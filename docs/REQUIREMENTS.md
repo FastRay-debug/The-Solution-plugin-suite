@@ -329,3 +329,15 @@ switch between all the looks at any time:
 - [x] ⇩ CLIP promo clips (Shift+Y): the C++ side renders the sound (renderClipAudio: the beat as The Crate plays it, optional loaded vocal at the same song time, producer tag at 2.5 s and 8 s before the end, fades, -1 dBFS); the page draws the picture (video cut to 9:16 / 16:9 / 1:1, or a beat-reactive visualizer; beat name, BPM, key, tag text) and records it with MediaRecorder (MP4, else WebM); saved to Documents/Billet Audio Works/Crate Clips; settings remembered (Crate/clip_settings.json)
 - [x] Tests: clip sound (length, vocal timing, tag placement, fades, ceiling) in SuiteTests; video sync and a full recorded clip in tests/ui_crate_live.py
 - [ ] Next from the checklist: drops on the cuts, mood match, auto-edit footage to the beat, beat battle clips, hit points, stems drive the visuals, auto captions, sync pitch pack, type beat factory, dance lock, auto vertical, reaction split-screen, fan swap link + site, and the rest
+
+## Crate upgrades + clickable parts (1 Dec 2026)
+- [x] Simple / Pro view (P, remembered via lookKeys "crateView"); Simple = list, now playing, next up, big BACK / KEEP / NEXT + 🎤
+- [x] First-run GET SET UP card: beat folder, tag sound, vocal
+- [x] A/B (Q): instant flip to the last beat at the same song spot
+- [x] Tags (T / right-click): stored in the index ("tg"), #chips filter (Pro), search finds tags; test
+- [x] Next up learns from keeps (♥) and skips (similarity bonus in best-fit order)
+- [x] Undo / redo everything in The Crate (Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y): crate_* settings + beat; gestures grouped
+- [x] 📦 Export pack: beat, 4 stems (split now if needed), vocal, rough mix (renderClipAudio), Read me
+- [x] Look-inside parts are clickable on the 11 units: boards = A/B out, top = Delta, meters = big meters, face = back, enclosure = next view; labels show the state
+- [x] Tests: ui_crate_live.py (P, Q, tags, undo, pack), ui_hardware_live.py (5 parts, boards click, face click), suite 3634 checks
+- [ ] Still to do from the list: AI "Clean" stems (Demucs, optional installer part), faster-than-real-time clips, hook check / A/B lock on a spot, send to DAW, mobile preview link (needs the shared host), practice mode, the video ideas (drops on cuts, captions, type beat factory...)
