@@ -310,7 +310,8 @@ off, and follows the setting when it changes from a shortcut, MIDI or the DAW. L
 wave shape (the lever really flips), the knobs turn (drag up / down, Shift = fine, double-click = default, mouse wheel), the
 little screens show each LFO and the envelopes live, the three VU meters show the LFO bus, ENV 1 and CV out. Patching: click a
 source's jack, then click an empty hole in the patch bay; pick the track, the control and the depth. Click a used hole to change
-or unpatch it. **PANEL VIEW** (Alt+P) flips to the clean panel below.
+or unpatch it. **E** explodes it: the faceplate lifts and the real insides fan out (VU block, LFO boards, envelope follower, patch-bay bus,
+enclosure, cables), each labelled; E or Esc puts it back. **PANEL VIEW** (Alt+P) flips to the clean panel below.
 
 **The Matrix's face** (1970 'Cuda, Panther Pink and graphite): 4 LFO bays (live scope of the real LFO, 7 wave-shape switches,
 sync, rate), three VU monitors (LFO bus, ENV 1, CV out), 4 big macro knobs, the envelopes (live scope, attack, release) and the

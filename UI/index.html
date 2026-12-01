@@ -637,6 +637,17 @@
     #mtxPh .ph-hole { cursor: pointer; border-radius: 50%; }
     #mtxPh .ph-hole.used { box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
     #mtxPh canvas.ph-vu { position: absolute; pointer-events: none; }
+    /* The Matrix explode (E): the faceplate lifts away and the real parts fan out, each one labelled */
+    #mtxXp { position: absolute; inset: 0 0 28px 0; pointer-events: none; perspective: 1400px; }
+    #mtxXp .xp { position: absolute; transform: translate(-50%, -50%) scale(.55) translateY(40px); opacity: 0; transition: transform .7s cubic-bezier(.2,.8,.2,1), opacity .5s; transition-delay: var(--d, 0s); pointer-events: none; text-align: center; }
+    #mtxXp .xp img { width: 100%; display: block; filter: drop-shadow(0 12px 16px rgba(0,0,0,.65)); }
+    #mtxXp .xp span { display: inline-block; margin-top: 4px; font: 700 10px system-ui, sans-serif; letter-spacing: .12em; color: #fff; background: rgba(28,29,34,.85); border: 1px solid #e0218a; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+    #mtxPhoto.xp-on #mtxXp .xp { opacity: 1; transform: translate(-50%, -50%); pointer-events: auto; }
+    #mtxPhoto.xp-on #mtxXp .xp:hover img { filter: drop-shadow(0 0 10px #ff4fb3) drop-shadow(0 12px 16px rgba(0,0,0,.65)); }
+    #mtxPh { transition: transform .7s cubic-bezier(.2,.8,.2,1); }
+    #mtxPhoto.xp-on #mtxPh { transform: translateY(-30%) scale(.5) rotateX(14deg); }
+    #mtxPhoto.xp-on .mtx-ph-bar { opacity: 0; pointer-events: none; }
+    #mtxXp .xp.mid span { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); margin: 0; }
     #mtxPhCables { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
     #mtxPhCables path { fill: none; stroke-linecap: round; }
     .mtx-ph-bar { display: flex; gap: 6px; align-items: center; }
@@ -1622,7 +1633,7 @@
     <div id="mtxPhoto" aria-label="The Matrix (photo)"><div id="mtxPh"><img id="mtxPhImg" alt="" draggable="false"><svg id="mtxPhCables"></svg></div>
       <div class="mtx-ph-bar"><span id="mtxPhCount" class="mtx-chip">0 ROUTES</span><button onclick="openModMatrix()" data-tip="Every route as a table (Ctrl+Alt+X)">ROUTE TABLE</button>
         <button onclick="mtxLook('code')" data-tip="The Matrix as a clean panel (Alt+P flips)">PANEL VIEW</button><button onclick="mtxSpace(true)" data-tip="The spatial controls every plugin shares (Shift+Tab)">SPACE ▸</button></div>
-      <div id="mtxPop" class="mtx-pop"></div></div>
+      <div id="mtxPop" class="mtx-pop"></div><div id="mtxXp" aria-hidden="true"></div></div>
   </div>
 
   <div class="footer">
@@ -3943,6 +3954,7 @@
       if ((e.key === 'F1' && !e.shiftKey) || (e.key === '?' && !typing)) { e.preventDefault(); toggleHelpMode(); return; }
       if (e.code === 'Escape') {
         if (xExploded) { xExplode(false); return; }
+        if (window.mtxExploded) { window.mtxExplode(false); return; }
         if (e.shiftKey) { e.preventDefault(); monitorOff(false); flashHint('Monitoring tools off'); return; }
         if (grabMode) { grabMode = false; const o = selectedStageObject(); if (o && o.self) emit('stageGesture', { phase: 'end' }); return; }
         if (window.gl3d && window.gl3d.flying) { toggleFly(); return; }
@@ -3976,7 +3988,7 @@
       if (mod && !e.altKey && !e.shiftKey && k === 'p') { e.preventDefault(); openPalette(); return; }
       if (!mod && !e.altKey && e.key === '/' && !e.target.closest('input,select,textarea')) { e.preventDefault(); openPalette(); return; }
       if (mod && e.altKey && k === 'z') { e.preventDefault(); openHistory(); return; }
-      if (!mod && !e.altKey && !e.shiftKey && k === 'e' && !typing) { e.preventDefault(); if (typeof crRigExplodeKey === 'function' && crRigExplodeKey()) return; xExplode(); return; }
+      if (!mod && !e.altKey && !e.shiftKey && k === 'e' && !typing) { e.preventDefault(); if (typeof crRigExplodeKey === 'function' && crRigExplodeKey()) return; if (typeof window.mtxExplodeKey === 'function' && window.mtxExplodeKey()) return; xExplode(); return; }
       if (mod && e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && hasHardware() && isoFace) { e.preventDefault(); const i = ISO_VIEWS.indexOf(isoView), n = ISO_VIEWS[i + (e.key === 'ArrowLeft' ? 1 : -1)]; if (n) setIsoView(n); return; }
       if (mod && e.altKey && (e.code === 'Equal' || e.code === 'Minus' || e.code === 'NumpadAdd' || e.code === 'NumpadSubtract')) { e.preventDefault(); setUiSize(uiSizePct + ((e.code === 'Minus' || e.code === 'NumpadSubtract') ? -10 : 10)); return; }
       if (mod && e.altKey && k === 'n') { e.preventDefault(); setFx('night', !plateFx.night); flashHint(plateFx.night ? 'Night mode' : 'Day mode'); return; }
@@ -6354,8 +6366,11 @@
             if (cv.dataset.title) { c.font = `700 ${Math.round(ht * (i === 4 ? 0.15 : 0.16))}px system-ui, sans-serif`; c.fillStyle = 'rgba(255,255,255,.85)'; c.textBaseline = 'top'; c.fillText(cv.dataset.title, 6, 5); } });
           const tgt = [Math.max(...[0, 1, 2, 3].map(k => Math.abs(v[k] || 0))), Math.abs(v[4] || 0), Math.max(...[6, 7, 8, 9, 10].map(k => Math.abs(v[k] || 0)))];
           vus.forEach((cv, k) => { needle[k] += (tgt[k] - needle[k]) * 0.18; const c = cv.getContext('2d'), w = cv.width; c.clearRect(0, 0, w, w);
-            const px = w / 2, py = w * 0.74, a = Math.PI * (1.25 + 0.5 * Math.max(0, Math.min(1.04, needle[k])));
-            c.strokeStyle = '#141414'; c.lineWidth = 3; c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(a) * w * 0.42, py + Math.sin(a) * w * 0.42); c.stroke(); });
+            // the meter's own pivot and needle length (measured on the photo: pivot 23 px under the centre, 57 px long), 0 VU rest at 45°
+            const px = w / 2, py = w * (0.5 + 23 / 110), L = w * 57 / 110, a = Math.PI * (1.25 + 0.5 * Math.max(0, Math.min(1.04, needle[k])));
+            const tx = px + Math.cos(a) * L, ty = py + Math.sin(a) * L;
+            c.lineCap = 'round'; c.strokeStyle = 'rgba(60,40,20,.25)'; c.lineWidth = w * 0.028; c.beginPath(); c.moveTo(px + 2, py + 3); c.lineTo(tx + 2, ty + 3); c.stroke();   // its soft shadow on the face
+            c.strokeStyle = '#151311'; c.lineWidth = w * 0.016; c.beginPath(); c.moveTo(px, py); c.lineTo(tx, ty); c.stroke(); });
           const n = mmRoutes.length; holes.forEach((e, i) => e.classList.toggle('used', i < n));
           let svg = '';
           const bw = box.clientWidth / W, bh = box.clientHeight / H;
@@ -6371,6 +6386,20 @@
       };
       setTimeout(frame, 0);
       box.querySelector('.ph-jack')?.classList.add('sel');
+      // explode (E): the parts are the real renders of this unit's insides
+      const XP = [['mx_vu_assembly', 'SIGNAL MONITORS', 'Three VU meters: LFO bus, ENV 1, CV out', 20, 45, 27],
+        ['mx_patchbay_bus', 'CV PATCH-BAY BUS', 'The 32 routes: any source to any control on any track', 80, 45, 27],
+        ['mx_enclosure', 'GRAPHITE ENCLOSURE', 'Matte graphite steel box, aluminium corners', 50, 62, 38, 'mid'],
+        ['mx_lfo_boards', 'LFO GENERATOR BOARDS', 'Four LFOs: 7 shapes each, free or synced to the DAW', 20, 82, 30],
+        ['mx_env_board', 'ENVELOPE FOLLOWER', 'ENV 1 follows this track, ENV 2 the Rack Link key', 80, 82, 30],
+        ['mx_cables', 'PATCH CABLES', 'The cables you patch on the front', 50, 92, 22]];
+      const xpBox = document.getElementById('mtxXp');
+      XP.forEach(([f, name, tip, x, y, w, pos], i) => { const d = document.createElement('div'); d.className = 'xp' + (pos ? ' ' + pos : ''); d.style.left = x + '%'; d.style.top = y + '%'; d.style.width = w + '%'; d.style.setProperty('--d', (0.06 * i) + 's');
+        d.dataset.tip = name + ': ' + tip; d.innerHTML = `<img src="/modules/${f}.webp" alt="" draggable="false"><span>${name}</span>`; xpBox.appendChild(d); });
+      window.mtxExploded = false;
+      window.mtxExplode = (on) => { const ph = document.getElementById('mtxPhoto'); window.mtxExploded = on === undefined ? !window.mtxExploded : !!on; ph.classList.toggle('xp-on', window.mtxExploded);
+        document.getElementById('mtxPop').classList.remove('open'); flashHint(window.mtxExploded ? "Inside The Matrix (E or Esc puts it back)" : 'The Matrix'); };
+      window.mtxExplodeKey = () => { const R = document.documentElement; if (!R.classList.contains('mtx-photo') || R.classList.contains('face-space')) return false; window.mtxExplode(); return true; };
       window.addEventListener('keydown', (e) => { if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyP') { e.preventDefault(); mtxLook(document.documentElement.classList.contains('mtx-photo') ? 'code' : 'photo'); } });
     }
     window.addEventListener('keydown', (e) => {
@@ -8010,7 +8039,7 @@
     // ---- Back: one way out of anything opened over the face (button in every overlay, the ◀ BACK pill, Esc)
     function backTargets() {
       const open = Array.from(document.querySelectorAll('.modal.open'));
-      return { open, any: open.length > 0 || (typeof xExploded !== 'undefined' && xExploded) || (typeof diagOpen !== 'undefined' && diagOpen && !IS_POPOUT && !IS_UTILITY) || !!document.querySelector('.panel-max') || (typeof tilesOn === 'function' && tilesOn()) || (typeof helpOn !== 'undefined' && helpOn) };
+      return { open, any: open.length > 0 || !!window.mtxExploded || (typeof xExploded !== 'undefined' && xExploded) || (typeof diagOpen !== 'undefined' && diagOpen && !IS_POPOUT && !IS_UTILITY) || !!document.querySelector('.panel-max') || (typeof tilesOn === 'function' && tilesOn()) || (typeof helpOn !== 'undefined' && helpOn) };
     }
     function goBack() {
       if (typeof helpOn !== 'undefined' && helpOn) { toggleHelpMode(false); return; }
@@ -8018,6 +8047,7 @@
       if (crOpen && crLayout === 'dj' && open.length && open[open.length - 1].id === 'crateModal') { crSetLayout('deck'); return; }
       if (open.length) { const top = open[open.length - 1]; if (top.id === 'crateModal') closeCrate(); else top.classList.remove('open'); document.getElementById('meterMenu')?.classList.remove('open'); return; }
       if (typeof xExploded !== 'undefined' && xExploded) { xExplode(false); return; }
+      if (window.mtxExploded) { window.mtxExplode(false); return; }
       if (typeof diagOpen !== 'undefined' && diagOpen && !IS_POPOUT && !IS_UTILITY) { closeDiagnostics(); return; }
       if (document.querySelector('.panel-max')) { toggleMaxPanel(); return; }
       if (typeof tilesOn === 'function' && tilesOn()) { setTiles(null); return; }

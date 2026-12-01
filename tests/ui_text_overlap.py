@@ -38,6 +38,19 @@ PROBE = r"""() => {
   return bad;
 }"""
 
+XPROBE = r"""() => {   // explode labels: not on another label, not under another part's picture
+  const ls = [...document.querySelectorAll('#mtxXp .xp span')], imgs = [...document.querySelectorAll('#mtxXp .xp img')];
+  const R = (e) => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  const bad = [], face = document.getElementById('mtxPh');
+  ls.forEach((l, i) => { const r = R(l);
+    if (face && hit(r, R(face))) bad.push(`"${l.textContent}" is on the lifted faceplate`);
+    ls.forEach((m, j) => { if (j > i && hit(r, R(m))) bad.push(`"${l.textContent}" overlaps "${m.textContent}"`); });
+    imgs.forEach(im => { if (im.parentNode !== l.parentNode && +getComputedStyle(im.parentNode).zIndex >= 0 && hit(r, R(im))) {
+      // only a problem if the picture is drawn on top of the label
+      const later = l.parentNode.compareDocumentPosition(im.parentNode) & Node.DOCUMENT_POSITION_FOLLOWING; if (later) bad.push(`"${l.textContent}" is under the ${im.getAttribute('src').split('/').pop()} picture`); } }); });
+  return bad;
+}"""
+
 async def main():
     os.makedirs(OUT, exist_ok=True)
     srv = subprocess.Popen([sys.executable, "-m", "http.server", "8765"], cwd=UI, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
@@ -55,6 +68,12 @@ async def main():
                     if bad:
                         fails += 1; await pg.screenshot(path=os.path.join(OUT, f"{mod.replace(' ', '_')}_{w}.png"))
                         print(f"FAIL {mod} {w}x{h}:"); [print("   ", x) for x in bad[:12]]
+                    if mod == "The Matrix":      # the explode has labels too
+                        await pg.keyboard.press('e'); await pg.wait_for_timeout(1200)
+                        bad2 = sorted(set(await pg.evaluate(XPROBE)))
+                        if bad2:
+                            fails += 1; await pg.screenshot(path=os.path.join(OUT, f"Matrix_explode_{w}.png"))
+                            print(f"FAIL The Matrix exploded {w}x{h}:"); [print("   ", x) for x in bad2[:12]]
                     await pg.close()
             await b.close()
     finally:

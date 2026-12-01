@@ -75,6 +75,12 @@ if(BUNDLE_SKINS)
         UI/modules/bunker_iso_assembled.webp
         UI/modules/bunker_front_assembled.webp
         UI/modules/matrix_front.webp
+        UI/modules/mx_enclosure.webp
+        UI/modules/mx_lfo_boards.webp
+        UI/modules/mx_env_board.webp
+        UI/modules/mx_patchbay_bus.webp
+        UI/modules/mx_vu_assembly.webp
+        UI/modules/mx_cables.webp
         UI/modules/bunker_iso_faceplate.webp
         UI/modules/bunker_iso_lid.webp
         UI/modules/bunker_iso_board.webp
@@ -129,6 +135,12 @@ else()
         UI/modules/bunker_iso_assembled.webp
         UI/modules/bunker_front_assembled.webp
         UI/modules/matrix_front.webp
+        UI/modules/mx_enclosure.webp
+        UI/modules/mx_lfo_boards.webp
+        UI/modules/mx_env_board.webp
+        UI/modules/mx_patchbay_bus.webp
+        UI/modules/mx_vu_assembly.webp
+        UI/modules/mx_cables.webp
         UI/modules/bunker_iso_faceplate.webp
         UI/modules/bunker_iso_lid.webp
         UI/modules/bunker_iso_board.webp
