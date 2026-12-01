@@ -14,7 +14,7 @@ MODEL = "htdemucs"
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--in", dest="inp"); ap.add_argument("--out"); ap.add_argument("--progress")
-    ap.add_argument("--log", default=os.path.join(HERE, "AI stems log.txt"))
+    ap.add_argument("--log", default=os.path.join(os.path.dirname(HERE), "Logs", "AI stems log.txt"))   # outside the AI Stems folder, so removing it keeps the log
     ap.add_argument("--device", default="auto"); ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     os.makedirs(os.path.dirname(os.path.abspath(a.log)), exist_ok=True)

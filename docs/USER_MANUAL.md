@@ -461,7 +461,7 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
   about 3 GB): tick **"AI stems for The Crate (CLEAN)"** in the Solution installer, then click **⤓ SET UP AI STEMS** in The
   Crate (or Start menu > *Set up AI stems*). Until it's set up, or if a split ever fails, The Crate uses FAST and the chip
   says why. **Every split is saved**, so a beat you've split before is instant, FAST or CLEAN. **▣ SAVED** shows how much is
-  saved (up to 4 GB, the oldest go first); **Shift+click** clears it; **Alt+click** opens the AI stems log. The 📦 Pack and the
+  saved (up to 4 GB, the oldest go first); **Shift+click** clears it; **Alt+click** opens the AI stems logs (kept in *Billet Audio Works\Logs*; removing AI stems or clearing saved splits never deletes a log). The 📦 Pack and the
   Versions Pack use the same choice. To take it all off your computer: Start menu > *Remove AI stems* (sends it to the Recycle
   Bin).
 - **Drag a vocal file onto the Crate screen** to teach it your song only: a DAW-bounced WAV lands where it was bounced from; any

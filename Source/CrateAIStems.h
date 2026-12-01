@@ -34,7 +34,12 @@ namespace SolutionDSP { namespace Crate { namespace AIStems {
         const auto e = juce::SystemStats::getEnvironmentVariable ("BILLET_STEM_CACHE", {});
         return e.isNotEmpty() ? juce::File (e) : vendorDataFolder().getChildFile ("Crate").getChildFile ("Stem cache");
     }
-    inline juce::File logFile() { return cacheFolder().getChildFile ("AI stems log.txt"); }
+    // Logs live in their own folder that no cleanup ever removes (a test run keeps its log next to its own cache).
+    inline juce::File logFolder()
+    {
+        return juce::SystemStats::getEnvironmentVariable ("BILLET_STEM_CACHE", {}).isNotEmpty() ? cacheFolder() : vendorDataFolder().getChildFile ("Logs");
+    }
+    inline juce::File logFile() { return logFolder().getChildFile ("AI stems log.txt"); }
 
     struct Helper
     {
@@ -132,7 +137,11 @@ namespace SolutionDSP { namespace Crate { namespace AIStems {
     inline void log (const juce::String& line)
     {
         const auto f = logFile(); f.getParentDirectory().createDirectory();
-        if (f.getSize() > 1024 * 1024) { f.getSiblingFile ("AI stems log (old).txt").deleteFile(); f.moveFileTo (f.getSiblingFile ("AI stems log (old).txt")); }
+        if (f.getSize() > 1024 * 1024)       // full: keep it as "AI stems log 1.txt", 2, 3... (never deleted) and start a new one
+        {
+            int n = 1; while (f.getSiblingFile ("AI stems log " + juce::String (n) + ".txt").exists()) ++n;
+            f.moveFileTo (f.getSiblingFile ("AI stems log " + juce::String (n) + ".txt"));
+        }
         f.appendText (juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H:%M:%S") + "  [plugin] " + line + "\n");
     }
 
@@ -156,7 +165,7 @@ namespace SolutionDSP { namespace Crate { namespace AIStems {
             os.release();
             if (! w->writeFromAudioSampleBuffer (audio, 0, (int) len)) { err = "couldn't write the temp file for the AI split"; return nullptr; }
         }
-        logFile().getParentDirectory().createDirectory();
+        logFolder().createDirectory();
         juce::StringArray cmd { h.python.getFullPathName(), h.script.getFullPathName(), "--in", in.getFullPathName(), "--out", outDir.getFullPathName(),
                                 "--progress", prog.getFullPathName(), "--log", logFile().getFullPathName() };
         juce::ChildProcess p;

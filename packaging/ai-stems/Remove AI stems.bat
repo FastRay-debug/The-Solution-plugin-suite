@@ -2,15 +2,17 @@
 title Billet Audio Works - remove AI stems
 rem Cleanup: sends the AI stems helper (its private Python, PyTorch, Demucs and the model) and The Crate's saved splits
 rem to the Recycle Bin. The Crate keeps working with FAST stems. Run "Set up AI stems.bat" again to bring CLEAN back.
-rem Writes "cleanup log.txt" in your Temp folder (and shows where).
+rem Never touches logs: they stay in %LOCALAPPDATA%\Billet Audio Works\Logs. This one writes "AI stems cleanup log.txt" there.
 setlocal
 set "BASE=%LOCALAPPDATA%\Billet Audio Works"
-set "LOG=%TEMP%\Billet AI stems cleanup log.txt"
+set "LOG=%BASE%\Logs\AI stems cleanup log.txt"
+if not exist "%BASE%\Logs" mkdir "%BASE%\Logs"
 echo ===== Remove AI stems - %DATE% %TIME% =====>> "%LOG%"
 echo Log file: %LOG%
 echo This sends these to the Recycle Bin:
 echo   %BASE%\AI Stems          (the helper, about 3 GB)
 echo   %BASE%\Crate\Stem cache  (saved splits)
+echo Kept: every log, in %BASE%\Logs
 echo Close any DAW or Solution app that's open first.
 set /p OK=Type Y and press Enter to go ahead:
 if /i not "%OK%"=="Y" goto :cancel

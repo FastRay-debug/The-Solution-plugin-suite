@@ -3,12 +3,21 @@ title Billet Audio Works - set up AI stems (The Crate CLEAN)
 rem One time, free: makes The Crate's CLEAN stems work. Puts a private Python + Demucs (an open-source AI model, MIT licence)
 rem in %LOCALAPPDATA%\Billet Audio Works\AI Stems. Needs about 6 GB free on C: and an internet connection this one time.
 rem Uses your NVIDIA graphics card if you have one. Run it again any time to repair it. Nothing here costs money.
-rem Everything this window shows is also saved to "setup log.txt" in that folder - send that file if something goes wrong.
+rem Everything this window shows is also saved to a numbered log ("AI stems setup log 1.txt", 2, 3...) in
+rem %LOCALAPPDATA%\Billet Audio Works\Logs - kept even if you remove AI stems. Send the newest one if something goes wrong.
 setlocal
 set "HERE=%~dp0"
 set "TARGET=%LOCALAPPDATA%\Billet Audio Works\AI Stems"
 if not exist "%TARGET%" mkdir "%TARGET%"
-set "LOG=%TARGET%\setup log.txt"
+set "LOGS=%LOCALAPPDATA%\Billet Audio Works\Logs"
+if not exist "%LOGS%" mkdir "%LOGS%"
+set /a N=1
+:nextlog
+if not exist "%LOGS%\AI stems setup log %N%.txt" goto :gotlog
+set /a N+=1
+goto :nextlog
+:gotlog
+set "LOG=%LOGS%\AI stems setup log %N%.txt"
 echo ===== Set up AI stems - %DATE% %TIME% =====>> "%LOG%"
 set "TEE=powershell -NoProfile -Command "$input ^| ForEach-Object { $_; Add-Content -LiteralPath '%LOG%' -Value $_ }""
 echo Log file: %LOG%
