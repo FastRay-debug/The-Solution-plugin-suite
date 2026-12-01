@@ -298,14 +298,14 @@ Every module starts neutral, and its extra engines are off until you turn them u
 | **The Bunker** | Low end: sub-harmonic synth, dynamic low shelf, three-band Mid/Side matrix, Infrasonic Lift (**I** / **Shift+I** WIDE). 3D face + exploded view. |
 | **The Stage** | Spatial placement: azimuth, elevation, Haas, depth, room size |
 | **The Land** | Outdoor acoustics: ground bounce, 7 surfaces, air absorption, wind, terrain |
-| **The Loft** | Space and ambience |
+| **The Loft** | Height and air: Elevation (pinna height cues, 0° level to 90° overhead), a ceiling bounce from the Ceiling Height you set plus Ceiling Tail flutter, the warm-gold Air Tubes (open top end from Air Freq up), Smooth (holds the air back on sibilance), Spread, Dry/Wet. At its defaults it passes the sound through untouched. |
 | **The Orbit** | Triode tube stage, Regen Throttle clocked loop, Auto-Connect |
 | **The Bridge** | Hosts other plugins (VST3, and AU on Mac): chain of 4, dry/wet, CV knobs, sidechain over Rack Link |
 | **The Void** | Draw a room: image-source reflections, FDN tail, Warp, Scramble |
 | **The Anchor** | Clipper suite: single or 4-band, 6 curves, transparent limiter mode, up to 16× oversampling |
 | **The Aether** | Particle cloud (granular) + delay + Foley from picture |
 | **The Mosaic** | Spectral morph with a 4-corner XY pad |
-| **Innerspace** | Immersive space and depth |
+| **Innerspace** | Your mix on virtual studio monitors, on headphones: 24 listening rooms (Room, Room Amount), Speaker Angle and Distance, Head Turn / Tilt / Size, Head Tracking (OSC, phone, gamepad). Switch it on with **🎧 INNERSPACE MONITORS** or **Ctrl+Alt+I**. A monitoring tool: Safe Bounce switches it off in offline renders. |
 | **The Matrix** | Session-wide modulation (4 LFOs, envelopes, macros, 32 routes) |
 | **The Scope** | Analysis and session glue: diagnostics, meters, suite-wide Glue |
 | **The Crate** | Beat swapper: browse a folder of beats and hear any of them under your vocals, in time and in key (see below) |
@@ -532,6 +532,7 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 | Shift+A | Demo player |
 | Ctrl+Alt+M | MIDI controllers |
 | Ctrl+Alt+H | Recentre head tracking |
+| Ctrl+Alt+I | Innerspace monitors on / off (in Innerspace) |
 | Ctrl+Alt+O | Auto-Connect |
 | Ctrl+Alt+X | Modulation matrix |
 | Ctrl+Alt+K | Add cue at playhead |

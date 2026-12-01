@@ -1,0 +1,49 @@
+I've attached a PDF called "Inside all thirteen modules of The Solution". It is the design book for my audio plugin suite. Each plugin has one picture in it: a 3D exploded schematic of that plugin's hardware unit. That picture is the design. Your job is to turn 11 of those pictures into clean photoreal images I can build the plugins from.
+
+Do all 11 plugins in one go, in the order below, without stopping and without asking me anything. For each plugin, make its images, put them in one zip with the name given, then go straight on to the next plugin.
+
+THE MOST IMPORTANT RULE: COPY THE PDF PICTURE EXACTLY
+- Each plugin must look exactly like its picture in the PDF: the same overall shape and proportions, the same materials and colours, and the same number, size, style and position of every knob, switch, fader, button, meter, screen, tube, reel, pad, jack and badge.
+- Do not use a shared layout. The 11 plugins must not look like the same box in different colours. Each one keeps its own shape from its own picture.
+- Do not add parts that are not in the picture. Do not leave out parts that are in the picture. Do not move, resize or redesign anything.
+- If part of the faceplate is hidden in the picture, continue it in the same style so it matches what is visible.
+
+WHAT TO TAKE OUT OF THE PDF PICTURE
+- Remove all the schematic labels, callout text, leader lines, legends, title text, glowing grid floor and dark background. Keep only the hardware itself.
+- No car-maker names, badges or logos (no Lincoln, Ford, Mustang, Cadillac, Plymouth or any other). No audio brands.
+- The only writing allowed on a unit: the plugin's own name on its badge, spelled exactly as given below, and a small engraved plate reading BILLET AUDIO WORKS. No labels or numbers next to knobs or switches. No text on any screen.
+
+THREE CHANGES I NEED SO THE PLUGIN CAN WORK
+- Every analog meter shows its face and scale but NO needle (I draw a live needle).
+- Every screen, display window and XY pad is plain black glass with nothing on it (I draw live graphics there).
+- No cables plugged in anywhere.
+
+THE IMAGES FOR EACH PLUGIN (all 16:9, about 1376 x 768, real photographs, not renders or cartoons)
+1. <id>_front.png: the fully assembled unit seen straight from the front, camera level and square to the faceplate, faceplate filling most of the frame. This is the master image. Every control on the faceplate in the PDF picture must be here, in the same place.
+2. <id>_assembled.png: the same assembled unit at the same 3/4 angle as the PDF picture.
+3. <id>_scene.png: the same assembled unit in a real setting that fits its look, 3/4 from the front.
+4. One image for every separate part shown in the PDF's exploded picture (lid, enclosure, each circuit board, each tube, reel, fader, pad, patch bay and so on), each part on its own, at the same 3/4 angle. Name them <id>_part_01_<what it is>.png, <id>_part_02_<what it is>.png, and so on, in order from top to bottom of the exploded picture.
+- Every image except the scene is on solid flat pure green (#00FF00), completely even, no shadows, no floor, no reflections.
+- Every image of a plugin shows the same unit as its front image. Nothing changes between images.
+- Real materials with fine wear, scratches and dust. Warm key light from the top left, soft fill from the front. Nothing glows except small lamps, LEDs, tube filaments and thin LED traces on circuit boards.
+
+THE 11 PLUGINS (PDF page, the caption above its picture, the name on its badge, the zip name, the file id)
+1. Page 4. "1969 Lincoln walnut inlay frames a vacuum-tube gain stage, holographic matrix, and virtual patchbay". Badge: THE STAGE. Zip: the_stage_pdf.zip. Id: stage
+2. Page 6. "Carved Aztec obsidian houses a 7th-order HOA ambisonic PCB and ground-reflection matrix". Badge: THE LAND. Zip: the_land_pdf.zip. Id: land
+3. Page 7. "Ebony lacquer casing floats over a cyan holographic acoustic ceiling grid and warm-gold air tubes". Badge: THE LOFT. Zip: the_loft_pdf.zip. Id: loft
+4. Page 8. "Jet-black Evil Twin chassis pairs a crimson orbital dash gauge with a variable-clock BBD loop". Badge: THE ORBIT. Zip: the_orbit_pdf.zip. Id: orbit
+5. Page 9. "1970 Mustang Mach 1 T-bar shifter drives four delay-aligned third-party plugin daughterboards". Badge: THE BRIDGE. Zip: the_bridge_pdf.zip. Id: bridge
+6. Page 10. "Giza sandstone shell houses non-Euclidean reflection PCBs and violet-cyan phase scramblers". Badge: THE VOID. Zip: the_void_pdf.zip. Id: void
+7. Page 11. "1959 Cadillac chrome encloses 16x oversampling clippers and a comb-free Phase Alignment Matrix". Badge: THE ANCHOR. Zip: the_anchor_pdf.zip. Id: anchor
+8. Page 12. "Serengeti copper-amber chassis integrates a THD tape reel sub-assembly and intelligent ducking delay". Badge: THE AETHER. Zip: the_aether_pdf.zip. Id: aether
+9. Page 13. "Rome travertine frames a 4-node XY spectral morph pad and dual 4096-point STFT engines". Badge: THE MOSAIC. Zip: the_mosaic_pdf.zip. Id: mosaic
+10. Page 14. "White marble encloses a 360-degree HRTF sphere, 24-room impulse bank, and Safe Bounce relay". Badge: INNERSPACE. Zip: innerspace_pdf.zip. Id: innerspace
+11. Page 16. "Gunmetal diagnostic chassis combines 16-core telemetry, FFT/goniometer scope, and thermal gauges". Badge: THE SCOPE. Zip: the_scope_pdf.zip. Id: scope
+
+CHECK EACH PLUGIN BEFORE ITS ZIP
+- Put the front image next to the PDF picture. Same shape, same materials, same controls in the same places? If not, redo it.
+- All images of the plugin show the same unit.
+- No schematic labels or lines, no car or audio brand names, no labels next to controls, no text on screens.
+- Meters have no needles, screens are empty black glass, no cables.
+- Everything except the scene is on flat #00FF00 green.
+- Then make the zip and go straight on to the next plugin until all 11 are done.

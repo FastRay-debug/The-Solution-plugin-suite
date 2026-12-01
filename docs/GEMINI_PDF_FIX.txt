@@ -1,0 +1,26 @@
+Thank you, these are much closer to my PDF. But the control counts are wrong on every plugin, so I can't use them yet. Please fix all 11 plugins in one go, in the order below, without stopping and without asking me anything.
+
+Every plugin must end up with EXACTLY 9 rotary knobs and EXACTLY 6 small toggle switches. Not 8, not 10. Any knob size is fine. New knobs and switches must match the ones already on that unit (same style, same metal, same size family) and sit on its control panel so they look built in. Remove extra knobs, switches and buttons cleanly, filling the space with the same panel material. Do not change anything else: keep the shape, materials, colours, window, meters, tubes and signature parts exactly as they are now.
+
+COUNT BEFORE YOU SAVE: count the round knobs one by one, then the toggle switches one by one, in every view. If either count is not exactly 9 and 6, fix it and count again. Small round push buttons count as knobs, so remove them unless they are one of the 9.
+
+WHAT TO CHANGE ON EACH ONE (what I counted on your front images)
+1. THE STAGE: about 7 knobs and 11 switches (a row of 9 plus 2 at the top right). Add 2 knobs. Remove the 2 small switches at the top right and 3 from the row, leaving 6 in the row. Remove the small black round button.
+2. THE LAND: 6 knobs, 8 switches. Add 3 knobs, remove 2 switches. The badge plate on the front is blank: it must read THE LAND.
+3. THE LOFT: your zip was missing. Make it now from the 3/4 assembled image you made for The Loft earlier in this chat (ebony lacquer, ivory-brass trim, warm-gold air tubes, round window, brass knobs). 9 knobs, 6 switches.
+4. THE ORBIT: 2 round windows, about 11 knobs, 9 switches. Keep only the window in the middle of the panel (the crimson orbital gauge from the PDF); remove the big round window on the left and fill that space with panel. Then make it 9 knobs and 6 switches (remove the 2 small switches at the top right and 1 from the row).
+5. THE BRIDGE: about 6 knobs, 8 switches. Make it 9 knobs and 6 switches. Keep the T-bar shifter exactly as it is.
+6. THE VOID: 8 knobs, 5 switches. Add 1 knob and 1 switch. Remove the ON / OFF / IN text next to the switches. It shows THE VOID twice: keep only the upper badge. Your right view is a different unit (open frame, panel missing): redo the right view so it is the same unit as the left and front views.
+7. THE ANCHOR: this one turned into a flat rack box, which is not my design. Redo it from the PDF picture on page 11: the 1959 finned-car body in mirror chrome and turquoise-teal, with the tail-fin shapes, round window, chrome knobs and meters, the same sloped desk-unit shape as the picture. 9 knobs, 6 switches.
+8. THE AETHER: about 7 knobs, 11 switches (a row of 9 plus 2 at the top right). Add 2 knobs. Remove the 2 small switches at the top right and 3 from the row. Keep the tape reels, tubes and handle. Make its badge clearly read THE AETHER.
+9. THE MOSAIC: 7 knobs, 7 switches. Add 2 knobs, remove 1 switch. Keep the square XY pad exactly as it is.
+10. INNERSPACE: 7 knobs (counting the small one under the window), 5 switches. Add 2 knobs and 1 switch.
+11. THE SCOPE: 7 knobs, about 5 switches. Add 2 knobs and make the switches exactly 6. Keep the wide screen and the arc gauge.
+
+THE SAME RULES AS BEFORE
+- For each plugin make <id>_left.png, <id>_front.png, <id>_right.png on solid flat pure green #00FF00 (no shadow, no floor), and <id>_scene.png in a real setting. All 16:9, about 1376 x 768, real photographs.
+- Left, front and right are the same unit, with the same 9 knobs and 6 switches in the same places on the unit in all three views.
+- Meters show their face and scale but NO needle. Windows, screens and the XY pad are plain black glass with nothing on them. No cables.
+- The only writing: the badge name (THE STAGE, THE LAND, THE LOFT, THE ORBIT, THE BRIDGE, THE VOID, THE ANCHOR, THE AETHER, THE MOSAIC, INNERSPACE, THE SCOPE) once, and one small plate reading BILLET AUDIO WORKS. No labels next to controls, no text on screens, no car-maker or audio brand names or logos.
+- Ids and zips: stage the_stage_fix.zip, land the_land_fix.zip, loft the_loft_fix.zip, orbit the_orbit_fix.zip, bridge the_bridge_fix.zip, void the_void_fix.zip, anchor the_anchor_fix.zip, aether the_aether_fix.zip, mosaic the_mosaic_fix.zip, innerspace innerspace_fix.zip, scope the_scope_fix.zip.
+- After each zip, go straight on to the next plugin until all 11 are done.

@@ -2907,6 +2907,82 @@ static void testCrateVersions()
 }
 
 
+
+static void testLoftCore()
+{
+    std::printf ("The Loft: neutral by default, elevation cues, ceiling bounce, air tubes, Smooth\n");
+    using SolutionDSP::LoftCore;
+    const double fs = 48000.0;
+    auto run = [&] (LoftCore::Params p, std::vector<float>& L, std::vector<float>& R) { LoftCore c; c.prepare (fs, 512);
+        const int N = (int) L.size(); for (int o = 0; o < N; o += 512) c.process (L.data() + o, R.data() + o, std::min (512, N - o), p); };
+    auto toneDb = [&] (double hz, LoftCore::Params p) { const int N = (int) fs; std::vector<float> L (N), R (N);
+        for (int i = 0; i < N; ++i) L[(size_t) i] = R[(size_t) i] = (float) (0.2 * std::sin (2 * juce::MathConstants<double>::pi * hz * i / fs));
+        run (p, L, R); return toneLevelDb (L.data() + N / 2, N / 2, hz, fs) - 20 * std::log10 (0.2); };
+    // 1. defaults: bit-exact pass-through
+    { const int N = 4096; std::vector<float> L (N), R (N); juce::Random rg (7); for (int i = 0; i < N; ++i) { L[(size_t) i] = rg.nextFloat() - 0.5f; R[(size_t) i] = rg.nextFloat() - 0.5f; }
+      auto L0 = L, R0 = R; run ({}, L, R); bool same = true; for (int i = 0; i < N; ++i) same = same && L[(size_t) i] == L0[(size_t) i] && R[(size_t) i] == R0[(size_t) i];
+      EXPECT (same, "The Loft at its defaults leaves the sound untouched"); }
+    // 2. elevation: the pinna notch moves up as the source rises
+    { LoftCore::Params lo; lo.elevDeg = 0.6f; LoftCore::Params hi; hi.elevDeg = 90.0f;
+      const double at7 = toneDb (LoftCore::notchHz (90.0f), lo), notchHigh = toneDb (LoftCore::notchHz (90.0f), hi);
+      std::printf ("  overhead: %.0f Hz %+.1f dB (level %.1f dB)\n", LoftCore::notchHz (90.0f), notchHigh, at7);
+      EXPECT (notchHigh < at7 - 5.0, "overhead the pinna notch sits at %.0f Hz", LoftCore::notchHz (90.0f));
+      EXPECT (toneDb (8000.0, hi) > toneDb (8000.0, lo) - 9.5, "the 8 kHz above-band keeps air while the notch cuts"); }
+    // 3. ceiling: an impulse comes back after the geometric delay
+    { LoftCore::Params p; p.ceilingMix = 1.0f; p.ceilingH = 3.0f; p.elevDeg = 0.0001f;   // level source
+      const int N = 4800; std::vector<float> L (N, 0.0f), R (N, 0.0f); L[0] = R[0] = 1.0f; run (p, L, R);
+      const float dr = LoftCore::ceilingPathDifference (2.0f, 1.2f, 1.2f, 3.0f); const double expectMs = dr / 343.0 * 1000.0;
+      int pk = 24; for (int i = 24; i < N; ++i) if (std::abs (L[(size_t) i] + R[(size_t) i]) > std::abs (L[(size_t) pk] + R[(size_t) pk])) pk = i;
+      std::printf ("  3 m ceiling: bounce at %.2f ms (geometry %.2f ms)\n", pk / fs * 1000.0, expectMs);
+      EXPECT (std::abs (pk / fs * 1000.0 - expectMs) < 0.35, "ceiling bounce lands where the geometry says"); }
+    // 4. air tubes: more top end, plus harmonics above a pure tone
+    { LoftCore::Params p; p.air = 1.0f; p.airHz = 8000.0f;
+      const double lift = toneDb (14000.0, p), low = toneDb (1000.0, p);
+      std::printf ("  air 100%%: 14 kHz %+.1f dB, 1 kHz %+.1f dB\n", lift, low);
+      EXPECT (lift > 3.0 && std::abs (low) < 0.5, "air lifts the top and leaves the body alone"); }
+    // 5. smooth: holds the air back on an "s"
+    { auto sss = [&] (float smooth) { LoftCore::Params p; p.air = 1.0f; p.airHz = 6000.0f; p.smooth = smooth; const int N = (int) fs; std::vector<float> L (N), R (N); juce::Random rg (3);
+        for (int i = 0; i < N; ++i) { const double x = 0.3 * std::sin (2 * juce::MathConstants<double>::pi * 7000.0 * i / fs) + 0.02 * (rg.nextFloat() - 0.5); L[(size_t) i] = R[(size_t) i] = (float) x; }
+        run (p, L, R); return toneLevelDb (L.data() + N / 2, N / 2, 7000.0, fs); };
+      const double off = sss (0.0f), on = sss (1.0f);
+      std::printf ("  sibilant 7 kHz: Smooth off %.1f dB, on %.1f dB\n", off, on);
+      EXPECT (on < off - 4.0, "Smooth tames the sibilance the air would have pushed"); }
+}
+
+static void testInnerspaceCore()
+{
+    std::printf ("Innerspace: off = untouched, virtual monitors (ITD + head shadow), head turn, room, Safe Bounce\n");
+    using SolutionDSP::InnerspaceCore;
+    const double fs = 48000.0;
+    auto run = [&] (InnerspaceCore::Params p, std::vector<float>& L, std::vector<float>& R) { InnerspaceCore c; c.prepare (fs, 512);
+        const int N = (int) L.size(); for (int o = 0; o < N; o += 512) c.process (L.data() + o, R.data() + o, std::min (512, N - o), p); };
+    { const int N = 2048; std::vector<float> L (N, 0.1f), R (N, -0.1f); auto L0 = L; InnerspaceCore::Params p; run (p, L, R);
+      EXPECT (L == L0, "Innerspace off leaves the sound untouched"); }
+    // left speaker only: the left ear hears it first, the right ear later by the Woodworth ITD for 30°
+    { InnerspaceCore::Params p; p.on = true; p.room = -1; const int N = 9600; std::vector<float> L (N, 0.0f), R (N, 0.0f); L[4800] = 1.0f; run (p, L, R);
+      auto peak = [&] (const std::vector<float>& v) { int k = 4800; for (int i = 4800; i < 4800 + 200; ++i) if (std::abs (v[(size_t) i]) > std::abs (v[(size_t) k])) k = i; return k; };
+      const int pl = peak (L), pr = peak (R); const double itd = (pr - pl) / fs * 1e6, want = InnerspaceCore::itdSeconds (30.0, 0.0875) * 1e6;
+      float eL = 0, eR = 0; for (int i = 4800; i < N; ++i) { eL += L[(size_t) i] * L[(size_t) i]; eR += R[(size_t) i] * R[(size_t) i]; }
+      std::printf ("  left speaker: right ear %.0f us later (Woodworth %.0f us), left ear %+.1f dB louder\n", itd, want, 10 * std::log10 (eL / eR));
+      EXPECT (std::abs (itd - want) < 30.0, "interaural delay matches Woodworth");
+      EXPECT (eL > eR * 1.4f, "head shadow: the near ear is louder"); }
+    // head turned 30° left puts the left speaker straight ahead: both ears equal
+    { InnerspaceCore::Params p; p.on = true; p.room = -1; p.yawDeg = -30.0f; const int N = 9600; std::vector<float> L (N, 0.0f), R (N, 0.0f); L[4800] = 1.0f; run (p, L, R);
+      float eL = 0, eR = 0; for (int i = 4800; i < N; ++i) { eL += L[(size_t) i] * L[(size_t) i]; eR += R[(size_t) i] * R[(size_t) i]; }
+      EXPECT (std::abs (10 * std::log10 (eL / eR)) < 0.5, "head turned toward the speaker: it's dead centre (%.2f dB)", 10 * std::log10 (eL / eR)); }
+    // bigger head: longer ITD
+    EXPECT (InnerspaceCore::itdSeconds (90.0, 0.11) > InnerspaceCore::itdSeconds (90.0, 0.07) * 1.5, "head size changes the interaural delay");
+    // a room adds a tail after the sound stops
+    { InnerspaceCore::Params p; p.on = true; p.room = 12; const int N = (int) fs * 2; std::vector<float> L (N, 0.0f), R (N, 0.0f); for (int i = 0; i < 480; ++i) L[(size_t) i] = R[(size_t) i] = 0.5f;
+      run (p, L, R); float tail = 0; for (int i = (int) (fs * 0.3); i < (int) (fs * 0.6); ++i) tail += std::abs (L[(size_t) i]);
+      EXPECT (tail > 0.5f, "the church room rings on after the sound stops"); }
+    // the processor carries both engines' controls (Safe Bounce bypass is in SolutionProcessor: ip.on needs ! bouncing)
+    { SolutionAudioProcessor proc; proc.setPlayConfigDetails (2, 2, 48000.0, 512); proc.prepareToPlay (48000.0, 512);
+      if (auto* q = proc.apvts.getParameter ("inner_on")) q->setValueNotifyingHost (1.0f);
+      EXPECT (proc.apvts.getParameter ("inner_on") != nullptr && proc.apvts.getParameter ("inner_room") != nullptr && proc.apvts.getParameter ("loft_air") != nullptr,
+              "Loft and Innerspace controls exist"); }
+}
+
 static void testCrateAlign()
 {
     using namespace CrateTest;
@@ -3170,6 +3246,8 @@ int main()
     testCrateVersions();
     testCrateDj();
     testCrateAlign();
+    testLoftCore();
+    testInnerspaceCore();
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

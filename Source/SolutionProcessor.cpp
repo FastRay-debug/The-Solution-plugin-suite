@@ -74,7 +74,7 @@ SolutionAudioProcessor::~SolutionAudioProcessor()
 // ===================== AI Analyze: cues, mood, metadata =====================
 static bool isListeningTool (const juce::String& id)
 {
-    for (auto* m : { "ab_bypass", "delta_listen", "stream_preview", "listen_room", "room_correct_on", "stem_listen", "tape_cal_tone",
+    for (auto* m : { "ab_bypass", "delta_listen", "stream_preview", "listen_room", "room_correct_on", "stem_listen", "tape_cal_tone", "inner_on",
                      "cues_on", "mood_follow", "mood_amount", "dialogue_source", "align_role", "unmask_role", "safe_bounce" })
         if (id == m) return true;
     return false;
@@ -801,6 +801,31 @@ juce::AudioProcessorValueTreeState::ParameterLayout SolutionAudioProcessor::crea
     params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "land_wind", 28 }, "Wind (%)", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f));
     params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "land_mix", 28 }, "Outdoor Mix (%)", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f));
     params.push_back (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "land_air", 28 }, "Air Absorption", true));
+    // --- v34: The Loft (vertical elevation + silky air). Defaults pass the sound through unchanged.
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "loft_elev", 34 }, "Loft Elevation (deg)", juce::NormalisableRange<float> (-30.0f, 90.0f, 0.1f), 0.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "loft_ceil_h", 34 }, "Ceiling Height (m)", juce::NormalisableRange<float> (2.0f, 20.0f, 0.01f, 0.5f), 4.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "loft_ceiling", 34 }, "Ceiling Reflections (%)", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "loft_tail", 34 }, "Ceiling Tail (%)", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "loft_air", 34 }, "Air Tubes (%)", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "loft_air_hz", 34 }, "Air Freq (Hz)", juce::NormalisableRange<float> (6000.0f, 20000.0f, 1.0f, 0.5f), 12000.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "loft_smooth", 34 }, "Loft Smooth (%)", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "loft_spread", 34 }, "Loft Spread (%)", juce::NormalisableRange<float> (0.0f, 200.0f, 0.1f), 100.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "loft_mix", 34 }, "Loft Mix (%)", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f));
+    // --- v34: Innerspace (virtual monitors on headphones; a monitoring tool, off by default, Safe Bounce bypasses it)
+    params.push_back (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "inner_on", 34 }, "Innerspace Monitors", false));
+    {
+        juce::StringArray rooms { "No room (speakers only)" };
+        for (const auto& room : SolutionDSP::listeningRooms()) rooms.add (room.name);
+        params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "inner_room", 34 }, "Innerspace Room", rooms, 1));
+    }
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "inner_room_amt", 34 }, "Room Amount (%)", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "inner_angle", 34 }, "Speaker Angle (deg)", juce::NormalisableRange<float> (10.0f, 60.0f, 0.1f), 30.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "inner_dist", 34 }, "Speaker Distance (m)", juce::NormalisableRange<float> (0.5f, 5.0f, 0.01f, 0.6f), 1.5f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "inner_turn", 34 }, "Head Turn (deg)", juce::NormalisableRange<float> (-180.0f, 180.0f, 0.1f), 0.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "inner_tilt", 34 }, "Head Tilt (deg)", juce::NormalisableRange<float> (-45.0f, 45.0f, 0.1f), 0.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "inner_head", 34 }, "Head Size (cm)", juce::NormalisableRange<float> (14.0f, 22.0f, 0.1f), 17.5f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "inner_track", 34 }, "Head Tracking (%)", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "inner_mix", 34 }, "Innerspace Mix (%)", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f));
     // --- v27: The Matrix modulation sources (routes live in the session state)
     params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "mtx_lfo1_rate", 27 }, "LFO 1 Rate (Hz)", juce::NormalisableRange<float> (0.01f, 20.0f, 0.001f, 0.3f), 0.5f));
     params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "mtx_lfo1_shape", 27 }, "LFO 1 Shape", juce::StringArray { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "S&H", "Smooth Random" }, 0));
@@ -1044,6 +1069,8 @@ void SolutionAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     if (isCrate()) { crateDj.prepare (sampleRate, juce::jmax (16, samplesPerBlock)); crateCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock)); scBuf.setSize (2, juce::jmax (16, samplesPerBlock) * 2); crateVocalLatOn = crateWantsVocalLatency(); if (crateNow != nullptr) crateCore.requestBeat (crateNow.get(), true); }
     bridgeLatencyNow = bridgeLatency();
     if (moduleId == SolutionDSP::ModuleId::Land) landCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock));
+    if (moduleId == SolutionDSP::ModuleId::Loft) loftCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock));
+    if (moduleId == SolutionDSP::ModuleId::Innerspace) innerspaceCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock));
     if (moduleId == SolutionDSP::ModuleId::Orbit) orbitCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock));
     if (moduleId == SolutionDSP::ModuleId::Void) { voidCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock)); voidHash = -1; updateVoidRoom(); }
     mosaicLatencyOn = mosaicActive();
@@ -1222,7 +1249,7 @@ void SolutionAudioProcessor::processStereoCore (juce::AudioBuffer<float>& buffer
         if (monitorOn ("room_correct_on")) mask |= monCorrection;
         if (monitorOn ("stem_listen") && pv ("stem_focus") > 0.5f) mask |= monStemSolo;
         if (monitorOn ("tape_cal_tone"))   mask |= monCalTone;
-        if (monitorOn ("binaural_mode"))   mask |= monBinaural;
+        if (monitorOn ("binaural_mode") || (moduleId == SolutionDSP::ModuleId::Innerspace && monitorOn ("inner_on"))) mask |= monBinaural;
         monitorMask.store (mask, std::memory_order_relaxed);
         if (rackSlot >= 0) rackLinkBus->slots[(size_t) rackSlot].monitorMask.store (mask, std::memory_order_relaxed);
     }
@@ -1640,6 +1667,15 @@ void SolutionAudioProcessor::processStereoCore (juce::AudioBuffer<float>& buffer
             lp.dist = pv ("land_dist"); lp.wind = pv ("land_wind") / 100.0f; lp.mix = pv ("land_mix") / 100.0f; lp.air = pv ("land_air") > 0.5f;
             landCore.process (buffer.getWritePointer (0), buffer.getWritePointer (1), numSamples, lp);
         }
+        if (moduleId == SolutionDSP::ModuleId::Loft)
+        {
+            SolutionDSP::LoftCore::Params fp;
+            fp.elevDeg = pv ("loft_elev"); fp.ceilingH = pv ("loft_ceil_h"); fp.ceilingMix = pv ("loft_ceiling") / 100.0f; fp.tail = pv ("loft_tail") / 100.0f;
+            fp.air = pv ("loft_air") / 100.0f; fp.airHz = pv ("loft_air_hz"); fp.smooth = pv ("loft_smooth") / 100.0f;
+            fp.spread = pv ("loft_spread") / 100.0f; fp.mix = pv ("loft_mix") / 100.0f;
+            loftCore.process (buffer.getWritePointer (0), buffer.getWritePointer (1), numSamples, fp);
+            loftSmoothRed.store (loftCore.smoothReduction(), std::memory_order_relaxed);
+        }
         if (moduleId == SolutionDSP::ModuleId::Orbit)
         {
             SolutionDSP::OrbitCore::Params op;
@@ -1823,6 +1859,17 @@ void SolutionAudioProcessor::processStereoCore (juce::AudioBuffer<float>& buffer
         listeningRoom.process (left, right, numSamples, bouncing ? -1 : static_cast<int> (pv ("listen_room")) - 1);
     if (binauralOn && ! p.tapeCalTone)
         binaural.process (left, right, numSamples, binauralAz, binauralEl, binauralWidth);
+    if (moduleId == SolutionDSP::ModuleId::Innerspace)
+    {   // Innerspace: virtual monitors in a listening room, on headphones (monitoring only: off in Safe Bounce renders)
+        SolutionDSP::InnerspaceCore::Params ip;
+        ip.on = pv ("inner_on") > 0.5f && ! bouncing && ! p.tapeCalTone && ! binauralOn;
+        ip.room = (int) pv ("inner_room") - 1; ip.roomAmount = pv ("inner_room_amt") / 100.0f;
+        ip.angleDeg = pv ("inner_angle"); ip.distM = pv ("inner_dist"); ip.headCm = pv ("inner_head"); ip.mix = pv ("inner_mix") / 100.0f;
+        float yaw = pv ("inner_turn"), pitch = pv ("inner_tilt");
+        if (headTracker->isFresh()) { const float t = pv ("inner_track") / 100.0f; yaw += t * headTracker->yaw(); pitch += t * headTracker->pitch(); }
+        ip.yawDeg = yaw; ip.pitchDeg = juce::jlimit (-90.0f, 90.0f, pitch);
+        innerspaceCore.process (left, right, numSamples, ip);
+    }
 
     // Measured room correction (for your monitoring chain).
     roomCorrector.process (left, right, numSamples,
@@ -2100,7 +2147,7 @@ int SolutionAudioProcessor::getSessionMonitorCount() const
 
 void SolutionAudioProcessor::turnOffMonitoring()
 {
-    for (const char* id : { "ab_bypass", "delta_listen", "stream_preview", "listen_room", "room_correct_on", "stem_listen", "tape_cal_tone" })
+    for (const char* id : { "ab_bypass", "delta_listen", "stream_preview", "listen_room", "room_correct_on", "stem_listen", "tape_cal_tone", "inner_on" })
         if (auto* q = apvts.getParameter (id); q != nullptr && q->getValue() != 0.0f)
         {
             q->beginChangeGesture(); q->setValueNotifyingHost (0.0f); q->endChangeGesture();

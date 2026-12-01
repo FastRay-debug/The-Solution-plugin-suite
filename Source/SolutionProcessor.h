@@ -44,6 +44,8 @@
 #include "VoidCore.h"
 #include "OrbitCore.h"
 #include "LandCore.h"
+#include "LoftCore.h"
+#include "InnerspaceCore.h"
 #include "BridgeHost.h"
 #include "FoleySynth.h"
 #include "SpatialRenderer.h"
@@ -341,6 +343,8 @@ public:
     SolutionDSP::VoidCore voidCore;
     SolutionDSP::OrbitCore orbitCore;
     SolutionDSP::LandCore landCore;
+    SolutionDSP::LoftCore loftCore;
+    SolutionDSP::InnerspaceCore innerspaceCore;
     SolutionDSP::FoleySynth foley;
     SolutionDSP::SpatialRenderer spatial;                      // surround / Atmos bed / ambisonic output
     juce::AudioBuffer<float> stereoBus;
@@ -369,6 +373,7 @@ public:
     std::atomic<float> aetherDuck { 1.0f };
     std::atomic<double> hostBpm { 120.0 };
     std::atomic<float> anchorDistPct { 0.0f }, anchorCrestLost { 0.0f };
+    std::atomic<float> loftSmoothRed { 0.0f };          // The Loft: how hard Smooth is holding the air back (0..1)
     std::atomic<int> anchorVerdict { -1 };
     std::atomic<float> bunkerShelfDb { 0.0f };                 // the dynamic low tamer's current dip
     std::atomic<float> autoSafeHolding { 0.0f };               // how much drive Auto Safe Mode is holding back (0..1)
@@ -400,7 +405,7 @@ public:
 
     // Saved-state format version. Bump it and extend migrateState() whenever a
     // parameter is renamed, removed or changes range, so old sessions still load.
-    static constexpr int stateVersion = 33;  // v33: The Crate beat swapper  // v32: surround / Atmos / ambisonic output  // v31: Foley from picture  // v30: sidechain over Rack Link  // v29: The Bridge plugin hosting  // v28: The Land outdoor acoustics  // v27: The Matrix modulation  // v26: The Orbit tube + Regen Throttle loop  // v25: The Void acoustic modeller  // v24: The Mosaic spectral morph  // v23: The Aether particle cloud + delay  // v22: The Anchor clipper suite  // v21: The Bunker core (sub synth, dynamic lows, split-core M/S)  // v20: Auto Safe Mode  // v19: AI Analyze (cues, emotional resonance)  // v18: dialogue ducking + transient shaper, v17: lookahead limiter, v16: Infrasonic Lift, v15: stage creature, v14: DQS  // v12: Safe Bounce, v13: 3D stage (distance, motion)  // v7 115 Hz notch, v8 Pro Tricks, v9 listening rooms, v10 Unmask, v11 Auto-Align
+    static constexpr int stateVersion = 34;  // v34: The Loft and Innerspace engines  // v33: The Crate beat swapper  // v32: surround / Atmos / ambisonic output  // v31: Foley from picture  // v30: sidechain over Rack Link  // v29: The Bridge plugin hosting  // v28: The Land outdoor acoustics  // v27: The Matrix modulation  // v26: The Orbit tube + Regen Throttle loop  // v25: The Void acoustic modeller  // v24: The Mosaic spectral morph  // v23: The Aether particle cloud + delay  // v22: The Anchor clipper suite  // v21: The Bunker core (sub synth, dynamic lows, split-core M/S)  // v20: Auto Safe Mode  // v19: AI Analyze (cues, emotional resonance)  // v18: dialogue ducking + transient shaper, v17: lookahead limiter, v16: Infrasonic Lift, v15: stage creature, v14: DQS  // v12: Safe Bounce, v13: 3D stage (distance, motion)  // v7 115 Hz notch, v8 Pro Tricks, v9 listening rooms, v10 Unmask, v11 Auto-Align
 
     // UI-only settings (e.g. chosen skin) saved with the session. Message thread only.
     juce::String getUiProperty (const juce::String& key) const { return apvts.state.getProperty ("ui_" + key).toString(); }

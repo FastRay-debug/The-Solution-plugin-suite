@@ -1449,6 +1449,8 @@ void SolutionAudioProcessorEditor::timerCallback()
     payload->setProperty ("dialogueDuckDb", audioProcessor.dialogueDuckDb.load());
     payload->setProperty ("dialogueSources", audioProcessor.dialogueSources.load());
     payload->setProperty ("anchorDist", std::round (audioProcessor.anchorDistPct.load() * 10.0f) / 10.0f);
+    payload->setProperty ("loftSmooth", std::round (audioProcessor.loftSmoothRed.load() * 100.0f) / 100.0f);
+    payload->setProperty ("innerOn", audioProcessor.innerspaceCore.active());
     payload->setProperty ("anchorCrest", std::round (audioProcessor.anchorCrestLost.load() * 10.0f) / 10.0f);
     payload->setProperty ("anchorVerdict", audioProcessor.anchorVerdict.load());
     payload->setProperty ("aetherGrains", audioProcessor.aetherGrains.load());

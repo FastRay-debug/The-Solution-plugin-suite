@@ -262,3 +262,14 @@ switch between all the looks at any time:
 - The Aether: the reel turns with the signal level.
 - E / stud / ⇲ EXPLODE: faceplate lifts, boards + signature part + enclosure fan out with labels (view only, no fake controls).
 - tests/ui_text_overlap.py now also checks every hardware explode and saves a screenshot of every face.
+
+## The Loft and Innerspace get their own engines (1 Dec 2026)
+- The Loft (Source/LoftCore.h, params loft_*, v34): elevation pinna cues (notch 7 kHz -> 10.6 kHz overhead, 8 kHz above-band),
+  ceiling image-source bounce (geometry from Ceiling Height) + damped floor-ceiling flutter comb with diffusion, warm-gold air-band
+  tube (asymmetric, even harmonics) above Air Freq, Smooth = sibilance watch 5-9 kHz holding the air back, Spread (M/S), Dry/Wet.
+  Defaults are bit-exact pass-through (tested).
+- Innerspace (Source/InnerspaceCore.h, params inner_*, v34): RoomLibrary's 24 rooms (Room Amount), two virtual monitors at
+  ± Speaker Angle / Distance, Woodworth ITD + Brown-Duda head shadow sized by Head Size, pinna + rear cues, Head Turn / Tilt by hand
+  plus Head Tracking amount from the HeadTracker. Monitoring tool: inner_on off by default, Ctrl+Alt+I, counts as binaural in the
+  monitor warning, Safe Bounce bypass, "turn off monitoring" includes it.
+- Both faces now carry their own 9 controls (MODULE_FACES); the shared spatial controls stay under SPACE.
