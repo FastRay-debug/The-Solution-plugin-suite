@@ -1,0 +1,29 @@
+The control counts are perfect now, thank you. One thing is still wrong on 7 plugins: their body shape. Land, Mosaic, Scope and Anchor match my PDF, so leave those 4 alone. Redo these 7 in one go, in this order, without stopping and without asking me anything: The Stage, The Loft, The Orbit, The Bridge, The Void, The Aether, Innerspace.
+
+THE SHAPE FROM MY PDF (look at each plugin's picture again: Stage page 4, Loft page 7, Orbit page 8, Bridge page 9, Void page 10, Aether page 12, Innerspace page 14)
+- Every one of these units is a low sloped desk console, not a box and not a rack unit. No rack ears, no tall upright front panel.
+- From the side it is a wedge: a low front lip, a control panel that slopes back and up from that lip, and a flat top deck behind it.
+- The analog VU meters sit in the low vertical front lip along the bottom.
+- The round glass window sits in the sloped control panel, toward the right, with knobs around it as in the picture.
+- Whatever the picture puts on the top deck stays there: the vacuum tubes on The Stage, The Loft, The Orbit and The Void, the shaker-hood scoop on The Bridge, the tape reels, tubes and carry handle on The Aether.
+- Your earlier 3/4 images for Stage, Orbit, Bridge, Void and Aether (from the round before the last one) already had this sloped shape. Use that shape.
+
+KEEP EVERYTHING ELSE EXACTLY AS IN YOUR LAST ROUND
+- The same materials and colours, the same knob style, the same badge and BILLET AUDIO WORKS plate.
+- Exactly 9 rotary knobs and exactly 6 small toggle switches, all on the sloped control panel. Count them in every view before you save.
+- The Bridge keeps its T-bar shifter. The Aether keeps its reels, tubes and handle.
+- Meters show their face and scale but NO needle. The window is plain black glass with nothing on it. No cables.
+- The only writing: the badge name once (THE STAGE, THE LOFT, THE ORBIT, THE BRIDGE, THE VOID, THE AETHER, INNERSPACE) and one small plate reading BILLET AUDIO WORKS. No car-maker or audio brand names or logos, no labels next to controls, no text on screens.
+
+THE IMAGES FOR EACH OF THE 7 (all 16:9, about 1376 x 768, real photographs)
+- <id>_left.png: 3/4 view showing the front and left side, at the angle of the PDF picture, camera about 30 degrees above.
+- <id>_front.png: straight at the front, camera level with the middle of the sloped panel, so the panel and all 9 knobs, 6 switches, the window and the meters are clearly visible.
+- <id>_right.png: 3/4 view showing the front and right side, same height and distance as the left view.
+- <id>_scene.png: the unit in a real setting that fits its look.
+- Left, front and right are on solid flat pure green #00FF00, no shadow, no floor. All three show the same unit with every control in the same place.
+- Ids and zips: stage the_stage_shape.zip, loft the_loft_shape.zip, orbit the_orbit_shape.zip, bridge the_bridge_shape.zip, void the_void_shape.zip, aether the_aether_shape.zip, innerspace innerspace_shape.zip.
+
+CHECK EACH ONE BEFORE ITS ZIP
+- Put the left view next to the PDF picture: the same sloped desk shape? If it looks like a box or a rack unit, redo it.
+- 9 knobs and 6 switches in every view, meters in the front lip, no needles, empty window, no extra writing.
+- Then make the zip and go straight on to the next one until all 7 are done.

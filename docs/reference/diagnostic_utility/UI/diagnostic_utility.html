@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Solution — Multi-Core Thermal &amp; Audio Emulator | Diagnostic Utility</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #131822;
+    --panel-2: #19202d;
+    --border: #2a3447;
+    --amber: #ff9d2e;
+    --amber-glow: rgba(255, 157, 46, 0.35);
+    --cyan: #38e8ff;
+    --cyan-glow: rgba(56, 232, 255, 0.28);
+    --green: #38f28b;
+    --red: #ff4b5c;
+    --text: #e6ecf5;
+    --muted: #8a97ad;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 50% 20%, #171e2b 0%, #090c11 75%);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* Top Header */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 18px;
+    background: linear-gradient(180deg, #1b2230, #111620);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .mic-btn {
+    width: 36px; height: 36px; border-radius: 50%;
+    border: 1.5px solid var(--amber);
+    background: radial-gradient(circle, #2a1d12, #12151c);
+    color: var(--amber); font-size: 16px; cursor: pointer;
+    box-shadow: 0 0 12px var(--amber-glow);
+  }
+  .mic-btn.active { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 14px var(--cyan-glow); }
+  .title-main {
+    font-size: 15px; font-weight: 700; letter-spacing: 2px;
+    color: var(--amber); text-shadow: 0 0 10px var(--amber-glow);
+  }
+  .topbar-right { display: flex; gap: 8px; align-items: center; }
+  .pill-btn {
+    background: #1a2230; color: var(--text); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.8px; cursor: pointer; transition: 0.15s;
+  }
+  .pill-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+  .pill-btn.active { background: rgba(56,232,255,0.14); border-color: var(--cyan); color: var(--cyan); }
+  .pill-btn.amber.active { background: rgba(255,157,46,0.18); border-color: var(--amber); color: var(--amber); }
+
+  /* Main 3-Column Rack */
+  .rack-grid {
+    display: grid;
+    grid-template-columns: 290px 1fr 240px;
+    gap: 12px;
+    padding: 12px 16px;
+    flex: 1;
+  }
+  .bay {
+    background: linear-gradient(180deg, rgba(22,28,40,0.95), rgba(13,17,24,0.98));
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+  .section-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+    color: var(--muted); text-transform: uppercase;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  /* Left Bay: Fast Ray Hub + VU + Heat Meter */
+  .cpu-hub-row { display: flex; gap: 12px; align-items: center; }
+  .fast-ray-dial {
+    width: 148px; height: 148px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #2a3345, #0f131b 70%);
+    border: 3px solid #3a465e;
+    box-shadow: 0 0 24px rgba(255,157,46,0.22), inset 0 0 18px #000;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; position: relative; flex-shrink: 0;
+  }
+  .fast-ray-dial::before {
+    content: ''; position: absolute; inset: 6px; border-radius: 50%;
+    border: 2px dashed rgba(255,157,46,0.55);
+  }
+  .fast-ray-badge {
+    text-align: center; z-index: 1;
+  }
+  .fast-ray-badge .name { font-size: 12px; font-weight: 800; color: var(--amber); letter-spacing: 0.6px; }
+  .fast-ray-badge .sub { font-size: 9px; color: var(--cyan); letter-spacing: 1px; margin-top: 2px; }
+  .fast-ray-badge .pct { font-size: 20px; font-weight: 800; color: #fff; margin-top: 4px; }
+
+  .core-bar-box {
+    flex: 1; background: #0d1118; border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px; text-align: center;
+  }
+  .led-stack { display: flex; flex-direction: column-reverse; gap: 3px; height: 92px; margin: 6px 0; }
+  .led-seg { height: 6px; border-radius: 2px; background: #1e2636; }
+  .led-seg.on { background: var(--amber); box-shadow: 0 0 6px var(--amber-glow); }
+
+  .vu-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .vu-box {
+    background: #0d1118; border: 1px solid var(--border); border-radius: 8px; padding: 8px;
+    text-align: center;
+  }
+  .vu-meter-svg { width: 100%; height: 62px; }
+
+  .heat-meter-box {
+    background: #0d1118; border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+  }
+
+  /* Center Bay: 16-Core Monitor + Robotic Hand + Temp History + Macros */
+  .cores-header { display: flex; justify-content: space-between; align-items: center; }
+  .cores-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    position: relative;
+  }
+  .core-card {
+    background: linear-gradient(180deg, #1a2232, #101520);
+    border: 1px solid #2e3b52;
+    border-radius: 8px;
+    padding: 10px 8px;
+    text-align: center;
+    cursor: grab;
+    position: relative;
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+  }
+  .core-card:hover { border-color: var(--amber); transform: translateY(-2px); }
+  .core-card.grabbed {
+    border-color: var(--cyan);
+    box-shadow: 0 0 22px var(--cyan-glow), inset 0 0 12px rgba(255,157,46,0.25);
+    transform: scale(1.04);
+  }
+  .core-pct { font-size: 18px; font-weight: 800; color: var(--amber); }
+  .core-name { font-size: 10px; color: var(--cyan); letter-spacing: 1px; margin-top: 2px; }
+  .core-bar { height: 4px; background: #1c2433; border-radius: 2px; margin-top: 6px; overflow: hidden; }
+  .core-bar > div { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--amber)); transition: width 0.2s; }
+
+  .robot-hand-badge {
+    position: absolute; right: 10px; top: -10px;
+    background: rgba(15, 23, 36, 0.92);
+    border: 1px solid var(--cyan);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-size: 10px; color: var(--cyan);
+    box-shadow: 0 0 14px var(--cyan-glow);
+    pointer-events: none;
+  }
+
+  .temp-history-box {
+    background: #0d1118; border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+  }
+  #tempCanvas { width: 100%; height: 96px; display: block; }
+
+  .macro-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .macro-btn {
+    background: #141b28; border: 1px solid var(--border); border-radius: 6px;
+    padding: 8px; text-align: center; font-size: 14px; font-weight: 700;
+    color: var(--amber); cursor: pointer;
+  }
+  .macro-btn.active { border-color: var(--amber); background: rgba(255,157,46,0.16); box-shadow: 0 0 10px var(--amber-glow); }
+
+  /* Right Bay: Heatsink, Fan, Threshold, RAM, Bus Clk, Stability */
+  .stat-card {
+    background: #0d1118; border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+  }
+  .stat-val { font-size: 22px; font-weight: 800; color: var(--amber); margin-top: 2px; }
+  .stat-val.cyan { color: var(--cyan); }
+  .stat-val.green { color: var(--green); }
+  .knob-slider { width: 100%; accent-color: var(--amber); margin-top: 6px; }
+  .stability-box {
+    background: rgba(56,242,139,0.1); border: 1px solid var(--green);
+    border-radius: 8px; padding: 10px; text-align: center;
+  }
+
+  /* Signal Analysis ('The Scope') Drawer */
+  .scope-panel {
+    margin: 0 16px 12px;
+    background: linear-gradient(180deg, #131926, #0c1018);
+    border: 1px solid var(--cyan);
+    border-radius: 10px;
+    padding: 12px;
+    display: none;
+    gap: 12px;
+  }
+  .scope-panel.open { display: grid; grid-template-columns: 1.5fr 1fr 1fr; }
+  .scope-card { background: #0b0f16; border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+  #fftCanvas { width: 100%; height: 110px; display: block; }
+  .lufs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 6px; font-size: 11px; }
+  .lufs-cell { background: #141b27; padding: 6px; border-radius: 5px; }
+  .lufs-cell b { display: block; font-size: 14px; color: var(--cyan); }
+
+  /* Bottom Status Bar */
+  .statusbar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 18px; background: #0e131c; border-top: 1px solid var(--border);
+    font-size: 11px; color: var(--muted);
+  }
+  .status-green { color: var(--green); font-weight: 700; }
+  .status-chip { color: var(--cyan); font-weight: 600; }
+  .footer-actions { display: flex; gap: 8px; }
+
+  /* Teach Mode Tooltip */
+  .teach-tip {
+    position: fixed; bottom: 48px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 22, 34, 0.96); border: 1px solid var(--cyan);
+    color: var(--text); padding: 8px 14px; border-radius: 8px; font-size: 12px;
+    box-shadow: 0 0 18px var(--cyan-glow); display: none; z-index: 99;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <button class="mic-btn" id="micBtn" data-tip="Voice-Triggered Mix Recall & A/B Snapshots">🎙</button>
+    <div class="title-main">MULTI-CORE THERMAL &amp; AUDIO EMULATOR</div>
+  </div>
+  <div class="topbar-right">
+    <button class="pill-btn amber active" id="scopeToggleBtn" data-tip="Toggle The Scope Signal Analysis HUD (FFT, LUFS, Phase, Transient Sculpt)">THE SCOPE HUD</button>
+    <button class="pill-btn" id="sculptBtn" data-tip="Predictive Transient Sculpting: shapes incoming peaks before saturation">TRANSIENT SCULPT: OFF</button>
+    <button class="pill-btn" id="teachBtn" data-tip="Teach Mode: hover any control (0.6s delay) for live engineering guidance">TEACH MODE</button>
+    <button class="pill-btn" id="exportCsvBtn">EXPORT CSV</button>
+    <button class="pill-btn" id="exportXmlBtn">EXPORT XML</button>
+  </div>
+</div>
+
+<div class="rack-grid">
+  <!-- LEFT BAY -->
+  <div class="bay">
+    <div class="section-label"><span>CPU LOAD &amp; COMMAND HUB</span><span>-0.5 dBFS GUARD</span></div>
+    <div class="cpu-hub-row">
+      <div class="fast-ray-dial" id="fastRayHub" data-tip="Fast Ray the Engineer Hub: Click for Panic Reset & Error Log">
+        <div class="fast-ray-badge">
+          <div class="name">FAST RAY</div>
+          <div class="sub">THE ENGINEER</div>
+          <div class="pct" id="cpuHubPct">55%</div>
+        </div>
+      </div>
+      <div class="core-bar-box" data-tip="Real-Time Primary DSP Core Utilization">
+        <div class="section-label"><span>REAL-TIME</span></div>
+        <div class="led-stack" id="rtCoreLeds"></div>
+        <div style="font-size:13px;font-weight:700;color:var(--amber);" id="rtCorePct">35%</div>
+      </div>
+    </div>
+
+    <div class="section-label"><span>ANALOG VU METERS</span><span>INPUT L / R</span></div>
+    <div class="vu-row">
+      <div class="vu-box" data-tip="Left Channel Analog VU Meter">
+        <svg class="vu-meter-svg" viewBox="0 0 120 65">
+          <path d="M 15 55 A 45 45 0 0 1 105 55" fill="none" stroke="#334155" stroke-width="5"/>
+          <path d="M 80 22 A 45 45 0 0 1 105 55" fill="none" stroke="#ff4b5c" stroke-width="5"/>
+          <line id="vuNeedleL" x1="60" y1="58" x2="60" y2="16" stroke="#ff9d2e" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <div style="font-size:10px;color:var(--muted);">VU INPUT L · <span id="vuValL">-12.4</span> dB</div>
+      </div>
+      <div class="vu-box" data-tip="Right Channel Analog VU Meter">
+        <svg class="vu-meter-svg" viewBox="0 0 120 65">
+          <path d="M 15 55 A 45 45 0 0 1 105 55" fill="none" stroke="#334155" stroke-width="5"/>
+          <path d="M 80 22 A 45 45 0 0 1 105 55" fill="none" stroke="#ff4b5c" stroke-width="5"/>
+          <line id="vuNeedleR" x1="60" y1="58" x2="60" y2="16" stroke="#ff9d2e" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <div style="font-size:10px;color:var(--muted);">VU INPUT R · <span id="vuValR">-12.1</span> dB</div>
+      </div>
+    </div>
+
+    <div class="heat-meter-box" data-tip="Thermal-Driven Analog & Vintage Chip Saturation (0–10 Heat Level)">
+      <div class="section-label"><span>HEAT METER (0 – 10)</span><span id="heatVal" style="color:var(--amber);">4.2</span></div>
+      <input type="range" class="knob-slider" id="heatSlider" min="0" max="10" step="0.1" value="4.2" />
+    </div>
+  </div>
+
+  <!-- CENTER BAY -->
+  <div class="bay">
+    <div class="cores-header">
+      <div class="section-label"><span>MULTI-CORE PERFORMANCE MONITOR · 1–16 CORES</span></div>
+      <div style="font-size:12px;color:var(--cyan);font-weight:700;">System Average: <span id="sysAvgPct">55%</span></div>
+    </div>
+
+    <div class="cores-grid" id="coresGrid">
+      <div class="robot-hand-badge" id="handBadge">🤖 FAST RAY HAND · GRABBED CORE 4</div>
+    </div>
+
+    <div class="temp-history-box" data-tip="60-Second Heatsink & DSP Thermal History">
+      <div class="section-label"><span>TEMPERATURE HISTORY (LAST 60 SEC)</span><span id="viewModeText" style="color:var(--cyan);">AVERAGE VIEW</span></div>
+      <canvas id="tempCanvas" width="600" height="96"></canvas>
+    </div>
+
+    <div class="section-label"><span>MACRO STRIP (1 – 5)</span><span>20-SLOT BANK READY</span></div>
+    <div class="macro-strip">
+      <div class="macro-btn active" onclick="selectMacro(1,this)">1</div>
+      <div class="macro-btn" onclick="selectMacro(2,this)">2</div>
+      <div class="macro-btn" onclick="selectMacro(3,this)">3</div>
+      <div class="macro-btn" onclick="selectMacro(4,this)">4</div>
+      <div class="macro-btn" onclick="selectMacro(5,this)">5</div>
+    </div>
+  </div>
+
+  <!-- RIGHT BAY -->
+  <div class="bay">
+    <div class="stat-card" data-tip="Virtual Motorola 68000 + PowerPC 601 Heatsink Temperature">
+      <div class="section-label"><span>HEATSINK TEMP</span></div>
+      <div class="stat-val" id="heatsinkVal">55.3°C</div>
+    </div>
+    <div class="stat-card" data-tip="Cooling Fan RPM Telemetry">
+      <div class="section-label"><span>FAN SPEED (RPM)</span></div>
+      <div class="stat-val cyan" id="fanRpmVal">4120 RPM</div>
+    </div>
+    <div class="stat-card" data-tip="Bus Clock (MHz) — controls vintage DAC slew & harmonic edge">
+      <div class="section-label"><span>BUS CLK (MHz)</span><span id="busClkVal">4500</span></div>
+      <input type="range" class="knob-slider" id="busClkSlider" min="100" max="4500" step="50" value="4500" />
+    </div>
+    <div class="stat-card" data-tip="Fan Control Thermal Threshold (°C)">
+      <div class="section-label"><span>FAN CTRL / RAM HEAT</span></div>
+      <div style="font-size:13px;color:var(--amber);font-weight:700;margin-top:4px;">71.2°C · RAM 48.0°C</div>
+    </div>
+    <div class="stability-box" data-tip="Suite-Wide DSP Stability & Buffer Integrity">
+      <div class="section-label" style="justify-content:center;color:var(--green);">SYSTEM STATUS</div>
+      <div class="stat-val green" id="stabilityVal">STABLE 98%</div>
+    </div>
+  </div>
+</div>
+
+<!-- THE SCOPE SIGNAL ANALYSIS HUD -->
+<div class="scope-panel open" id="scopePanel">
+  <div class="scope-card">
+    <div class="section-label"><span>THE SCOPE · 64-BAND FFT SPECTRUM &amp; PEAK HOLD</span><span style="color:var(--cyan);">VISUAL-ONLY CALIBRATION</span></div>
+    <canvas id="fftCanvas" width="460" height="110"></canvas>
+  </div>
+  <div class="scope-card">
+    <div class="section-label"><span>LOUDNESS &amp; PHASE COMPLIANCE</span></div>
+    <div class="lufs-grid">
+      <div class="lufs-cell">INTEGRATED<b id="lufsInt">-14.2 LUFS</b></div>
+      <div class="lufs-cell">SHORT-TERM<b id="lufsShort">-13.8 LUFS</b></div>
+      <div class="lufs-cell">TRUE PEAK<b id="truePeakVal">-0.5 dBFS</b></div>
+      <div class="lufs-cell">PHASE CORR<b id="phaseCorrVal">+0.94</b></div>
+    </div>
+  </div>
+  <div class="scope-card">
+    <div class="section-label"><span>AUTOMATED ERROR LOGGER</span><span id="errCountBadge" style="color:var(--green);">0 ERRORS</span></div>
+    <div id="errorLogList" style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5;">
+      • Phase Cancellation: 0 events<br>
+      • Intersample Clipping (-0.5 dBFS): 0 events<br>
+      • Buffer Underruns: 0 events
+    </div>
+  </div>
+</div>
+
+<div class="statusbar">
+  <div>EMULATION STATUS: <span class="status-green">DIAGNOSTIC UTILITY ACTIVE</span> &nbsp;|&nbsp; CHIP: <span class="status-chip">Motorola 68000 + PowerPC 601</span> &nbsp;|&nbsp; UPTIME: <span id="uptimeText">00:13:24</span></div>
+  <div class="footer-actions">
+    <button class="pill-btn" onclick="alert('The Solution Diagnostic Utility v1.0 — Motorola 68000 + PowerPC 601 Thermal & Signal Analysis Engine (-0.5 dBFS Universal Safety Ceiling)')">INFO</button>
+    <button class="pill-btn" onclick="panicReset()">PANIC RESET</button>
+  </div>
+</div>
+
+<div class="teach-tip" id="teachTip"></div>
+
+<script>
+  // Build 16 interactive processor cores
+  const coresGrid = document.getElementById('coresGrid');
+  const handBadge = document.getElementById('handBadge');
+  let grabbedCore = 3; // Core 4 default (matches reference)
+  const coreLoads = [20, 70, 25, 90, 50, 90, 90, 90, 40, 25, 45, 45, 38, 62, 54, 48];
+  const tempHistory = Array.from({length: 60}, (_, i) => 52 + Math.sin(i * 0.25) * 3.5);
+  let teachMode = false;
+  let transientSculpt = false;
+  let uptimeSec = 13 * 60 + 24;
+
+  function renderCores() {
+    document.querySelectorAll('.core-card').forEach(el => el.remove());
+    let sum = 0;
+    coreLoads.forEach((val, idx) => {
+      sum += val;
+      const card = document.createElement('div');
+      card.className = 'core-card' + (idx === grabbedCore ? ' grabbed' : '');
+      card.innerHTML = `<div class="core-pct">${Math.round(val)}%</div><div class="core-name">CORE ${idx+1}</div><div class="core-bar"><div style="width:${val}%"></div></div>`;
+      card.onclick = () => {
+        grabbedCore = idx;
+        handBadge.textContent = `🤖 FAST RAY HAND · GRABBED CORE ${idx+1} (${Math.round(val)}%)`;
+        document.getElementById('viewModeText').textContent = `CORE ${idx+1} FOCUS`;
+        renderCores();
+      };
+      coresGrid.appendChild(card);
+    });
+    const avg = Math.round(sum / coreLoads.length);
+    document.getElementById('sysAvgPct').textContent = avg + '%';
+    document.getElementById('cpuHubPct').textContent = avg + '%';
+  }
+
+  // Real-Time LED stack
+  const ledStack = document.getElementById('rtCoreLeds');
+  for (let i = 0; i < 10; i++) {
+    const s = document.createElement('div');
+    s.className = 'led-seg' + (i < 4 ? ' on' : '');
+    ledStack.appendChild(s);
+  }
+
+  // Draw 60s Temperature History
+  function drawTempHistory() {
+    const c = document.getElementById('tempCanvas');
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.strokeStyle = '#1f293a';
+    ctx.lineWidth = 1;
+    for (let y = 20; y < c.height; y += 24) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(c.width, y); ctx.stroke();
+    }
+    ctx.beginPath();
+    tempHistory.forEach((t, i) => {
+      const x = (i / 59) * c.width;
+      const y = c.height - ((t - 35) / 50) * c.height;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = '#ff9d2e';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // Draw 64-band FFT Spectrum
+  function drawFft() {
+    const c = document.getElementById('fftCanvas');
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+    const bins = 48;
+    const bw = c.width / bins;
+    for (let i = 0; i < bins; i++) {
+      const mag = (Math.sin(i * 0.22 + uptimeSec * 0.4) * 0.35 + 0.55) * (1 - i / (bins * 1.4));
+      const h = Math.max(4, mag * c.height);
+      ctx.fillStyle = i < 12 ? '#ff9d2e' : '#38e8ff';
+      ctx.fillRect(i * bw + 1, c.height - h, bw - 2, h);
+    }
+  }
+
+  // Controls
+  document.getElementById('scopeToggleBtn').onclick = function() {
+    this.classList.toggle('active');
+    document.getElementById('scopePanel').classList.toggle('open');
+  };
+  document.getElementById('sculptBtn').onclick = function() {
+    transientSculpt = !transientSculpt;
+    this.classList.toggle('active', transientSculpt);
+    this.textContent = 'TRANSIENT SCULPT: ' + (transientSculpt ? 'ON' : 'OFF');
+  };
+  document.getElementById('teachBtn').onclick = function() {
+    teachMode = !teachMode;
+    this.classList.toggle('active', teachMode);
+  };
+  document.getElementById('micBtn').onclick = function() {
+    this.classList.toggle('active');
+  };
+  document.getElementById('heatSlider').oninput = function() {
+    document.getElementById('heatVal').textContent = parseFloat(this.value).toFixed(1);
+    const temp = 44 + parseFloat(this.value) * 2.7;
+    document.getElementById('heatsinkVal').textContent = temp.toFixed(1) + '°C';
+    document.getElementById('fanRpmVal').textContent = Math.round(2600 + temp * 28) + ' RPM';
+  };
+  document.getElementById('busClkSlider').oninput = function() {
+    document.getElementById('busClkVal').textContent = this.value;
+  };
+
+  function selectMacro(n, el) {
+    document.querySelectorAll('.macro-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+  }
+  function panicReset() {
+    document.getElementById('heatSlider').value = 3.0;
+    document.getElementById('heatVal').textContent = '3.0';
+    document.getElementById('busClkSlider').value = 4500;
+    document.getElementById('busClkVal').textContent = '4500';
+  }
+
+  // 0.6s (600ms) Teach Mode tooltip delay
+  let tipTimer = null;
+  const teachTip = document.getElementById('teachTip');
+  document.querySelectorAll('[data-tip]').forEach(el => {
+    el.addEventListener('mouseenter', () => {
+      if (!teachMode) return;
+      tipTimer = setTimeout(() => {
+        teachTip.textContent = el.getAttribute('data-tip');
+        teachTip.style.display = 'block';
+      }, 600);
+    });
+    el.addEventListener('mouseleave', () => {
+      clearTimeout(tipTimer);
+      teachTip.style.display = 'none';
+    });
+  });
+
+  // Export CSV / XML
+  document.getElementById('exportCsvBtn').onclick = () => {
+    const csv = `Metric,Value\nChip,Motorola 68000 + PowerPC 601\nAvgCPU,${document.getElementById('cpuHubPct').textContent}\nHeatsinkTemp,${document.getElementById('heatsinkVal').textContent}\nTruePeak,-0.5 dBFS\n`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'}));
+    a.download = 'the_solution_diagnostic_report.csv';
+    a.click();
+  };
+  document.getElementById('exportXmlBtn').onclick = () => {
+    const xml = `<?xml version="1.0"?>\n<TheSolutionDiagnosticReport chip="Motorola 68000 + PowerPC 601" avgCpu="${document.getElementById('cpuHubPct').textContent}" heatsink="${document.getElementById('heatsinkVal').textContent}" truePeak="-0.5 dBFS"/>\n`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([xml], {type: 'application/xml'}));
+    a.download = 'the_solution_diagnostic_report.xml';
+    a.click();
+  };
+
+  // Live telemetry hook for JUCE WebView2
+  window.updateTelemetry = function(data) {
+    if (Array.isArray(data.cores)) {
+      data.cores.forEach((v, i) => { if (i < 16) coreLoads[i] = v; });
+      renderCores();
+    }
+  };
+
+  // Simulation loop (runs when standalone in browser)
+  renderCores();
+  drawTempHistory();
+  drawFft();
+  setInterval(() => {
+    uptimeSec++;
+    const h = String(Math.floor(uptimeSec / 3600)).padStart(2,'0');
+    const m = String(Math.floor((uptimeSec % 3600) / 60)).padStart(2,'0');
+    const s = String(uptimeSec % 60).padStart(2,'0');
+    document.getElementById('uptimeText').textContent = `${h}:${m}:${s}`;
+    coreLoads[grabbedCore] = Math.max(15, Math.min(96, coreLoads[grabbedCore] + (Math.random() - 0.5) * 4));
+    tempHistory.shift();
+    tempHistory.push(parseFloat(document.getElementById('heatsinkVal').textContent));
+    drawTempHistory();
+    drawFft();
+  }, 500);
+</script>
+</body>
+</html>

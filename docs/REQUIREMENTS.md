@@ -273,3 +273,9 @@ switch between all the looks at any time:
   plus Head Tracking amount from the HeadTracker. Monitoring tool: inner_on off by default, Ctrl+Alt+I, counts as binaural in the
   monitor warning, Safe Bounce bypass, "turn off monitoring" includes it.
 - Both faces now carry their own 9 controls (MODULE_FACES); the shared spatial controls stay under SPACE.
+
+## Diagnostic utility reference pack (1 Dec 2026, on file, not wired)
+- docs/reference/diagnostic_utility/: Fast Ray's "Multi-Core Thermal & Audio Emulator" spec, ThermalDiagnosticEngine.h, HTML and the
+  reference picture. Fast Ray: "Not now". Note for later: its heatsink / fan / RAM-heat numbers are calculated from CPU load, not read
+  from sensors, so as written they'd break the "every feature real" rule; the reference look and the chip/tube saturation (heat 0-10)
+  are the usable parts.
