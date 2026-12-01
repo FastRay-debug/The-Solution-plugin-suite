@@ -75,6 +75,17 @@ namespace
             return std::nullopt;
         }
 
+        // The Crate's promo clips: the rendered sound of a clip (a temp WAV, made a moment before the page asks for it).
+        if (cleanUrl.startsWith ("/crateclip/") && cleanUrl.endsWith (".wav"))
+        {
+            const auto name = cleanUrl.fromLastOccurrenceOf ("/", false, false).upToLastOccurrenceOf (".", false, false);
+            if (name.isEmpty() || ! name.containsOnly ("abcdefghijklmnopqrstuvwxyz0123456789")) return std::nullopt;
+            juce::MemoryBlock mb;
+            if (SolutionAudioProcessor::crateClipFolder().getChildFile (name + ".wav").loadFileAsData (mb))
+                return makeResource (mb.getData(), mb.getSize(), "audio/wav");
+            return std::nullopt;
+        }
+
         // Exploded-view hardware layers (built into every plugin).
         if (cleanUrl.startsWith ("/modules/") && cleanUrl.endsWith (".webp"))
         {
@@ -1155,6 +1166,61 @@ void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
         const double fs = (double) obj->getProperty ("fs"), bwf = (double) obj->getProperty ("bwf");
         emitToViews ("crateError", audioProcessor.crateLoadVocalData (std::move (mono), fs > 0 ? fs : 11025.0, bwf, obj->getProperty ("name").toString(), obj->getProperty ("placeAt").toString()));
     }
+    else if (cmd == "clipSettings") sendClipSettings();
+    else if (cmd == "clipTagBrowse")
+    {
+        crateChooser = std::make_unique<juce::FileChooser> ("Pick your producer tag (a short WAV / MP3 - it plays in every promo clip)", juce::File::getSpecialLocation (juce::File::userMusicDirectory), "*.wav;*.aif;*.aiff;*.mp3;*.flac;*.ogg");
+        crateChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& fc)
+        {
+            if (! fc.getResult().existsAsFile()) return;
+            auto v = juce::JSON::parse (SolutionAudioProcessor::crateClipSettingsFile()); auto* o = v.getDynamicObject(); juce::DynamicObject::Ptr fresh = o != nullptr ? o : new juce::DynamicObject();
+            fresh->setProperty ("tag", fc.getResult().getFullPathName());
+            SolutionAudioProcessor::crateClipSettingsFile().getParentDirectory().createDirectory();
+            SolutionAudioProcessor::crateClipSettingsFile().replaceWithText (juce::JSON::toString (juce::var (fresh.get())));
+            sendClipSettings();
+        });
+    }
+    else if (cmd == "clipSet")
+    {   // remember the clip choices (text, length, shape, tag level) for next time, in every Crate
+        auto v = juce::JSON::parse (SolutionAudioProcessor::crateClipSettingsFile()); auto* o = v.getDynamicObject(); juce::DynamicObject::Ptr fresh = o != nullptr ? o : new juce::DynamicObject();
+        if (auto* a = obj->getProperty ("values").getDynamicObject()) for (auto& kv : a->getProperties()) if (kv.name.toString() != "tag") fresh->setProperty (kv.name, kv.value);
+        if ((bool) obj->getProperty ("clearTag")) fresh->removeProperty ("tag");
+        SolutionAudioProcessor::crateClipSettingsFile().getParentDirectory().createDirectory();
+        SolutionAudioProcessor::crateClipSettingsFile().replaceWithText (juce::JSON::toString (juce::var (fresh.get())));
+        sendClipSettings();
+    }
+    else if (cmd == "clipRender")
+    {
+        juce::Component::SafePointer<SolutionAudioProcessorEditor> safe (this);
+        const auto err = audioProcessor.crateRenderClip ((double) obj->getProperty ("startPpq"), (double) obj->getProperty ("sec"), (bool) obj->getProperty ("vocal"),
+                                                         (float) (double) obj->getProperty ("tagGain"), (double) obj->getProperty ("bpm"), [safe] (juce::String e, juce::String name)
+        {
+            if (safe == nullptr) return;
+            juce::DynamicObject::Ptr r = new juce::DynamicObject(); r->setProperty ("error", e); r->setProperty ("url", name.isEmpty() ? juce::String() : "/crateclip/" + name + ".wav");
+            safe->emitToViews ("crateClipAudio", juce::var (r.get()));
+        });
+        if (err.isNotEmpty()) { juce::DynamicObject::Ptr r = new juce::DynamicObject(); r->setProperty ("error", err); emitToViews ("crateClipAudio", juce::var (r.get())); }
+    }
+    else if (cmd == "clipData")
+    {   // the finished video from the page, in base64 pieces: put together and saved to Documents/<vendor>/Crate Clips
+        const auto id = obj->getProperty ("id").toString();
+        const int part = (int) obj->getProperty ("part"), parts = (int) obj->getProperty ("parts");
+        if (part == 0 || id != clipId) { clipId = id; clipBytes.reset(); clipParts = 0; }
+        juce::MemoryOutputStream mo (clipBytes, true);
+        if (! juce::Base64::convertFromBase64 (mo, obj->getProperty ("data").toString())) { clipId = {}; emitToViews ("crateError", juce::var ("Couldn't save the clip")); return; }
+        mo.flush();
+        if (++clipParts < parts) return;
+        const auto ext = obj->getProperty ("ext").toString() == "mp4" ? "mp4" : "webm";
+        auto folder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Crate Clips");
+        folder.createDirectory();
+        auto f = folder.getChildFile (juce::File::createLegalFileName (obj->getProperty ("name").toString().trim().isNotEmpty() ? obj->getProperty ("name").toString().trim() : juce::String ("Crate clip")) + "." + ext).getNonexistentSibling (false);
+        const bool ok = f.replaceWithData (clipBytes.getData(), clipBytes.getSize());
+        clipBytes.reset(); clipId = {};
+        lastClipFile = ok ? f : juce::File();
+        juce::DynamicObject::Ptr r = new juce::DynamicObject(); r->setProperty ("ok", ok); r->setProperty ("file", f.getFileName()); r->setProperty ("folder", folder.getFullPathName());
+        emitToViews ("crateClipSaved", juce::var (r.get()));
+    }
+    else if (cmd == "openClips") { if (lastClipFile.existsAsFile()) lastClipFile.revealToUser(); else { auto d = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Crate Clips"); d.createDirectory(); d.revealToUser(); } }
     else if (cmd == "preview") audioProcessor.crateSetPreview ((bool) obj->getProperty ("on"));
     else if (cmd == "stars") lib->setStars (path, (int) obj->getProperty ("stars"));
     else if (cmd == "cue") lib->setCue (path, (int) obj->getProperty ("slot"), (float) (double) obj->getProperty ("sec"));
@@ -1183,6 +1249,15 @@ void SolutionAudioProcessorEditor::sendCrateList()
     auto* root = new juce::DynamicObject();
     root->setProperty ("folders", folders); root->setProperty ("items", items);
     emitToViews ("crateList", juce::var (root));
+}
+
+void SolutionAudioProcessorEditor::sendClipSettings()
+{
+    auto v = juce::JSON::parse (SolutionAudioProcessor::crateClipSettingsFile());
+    juce::DynamicObject::Ptr r = v.getDynamicObject() != nullptr ? v.getDynamicObject() : new juce::DynamicObject();
+    const juce::File tag (r->getProperty ("tag").toString());
+    r->setProperty ("tagName", tag.existsAsFile() ? tag.getFileName() : juce::String());
+    emitToViews ("crateClipSettings", juce::var (r.get()));
 }
 
 void SolutionAudioProcessorEditor::sendCrateVocalList()

@@ -323,3 +323,9 @@ switch between all the looks at any time:
 - [x] One shared engine: already the case - every plugin window uses the same WebView2 user data folder, so they share one browser process
 - [x] Tests: every module wakes on the first sound and is silent while asleep; generators never sleep; switch off = never sleeps; a 2 s echo isn't cut; all 14 modules on one core at 48 kHz / 128 must stay under 75% (measured ~37%, ~2.5% each)
 - [ ] Later if needed: SIMD for the heaviest DSP (each module already averages ~2.5% of one core)
+
+## Video in The Crate (1 Dec 2026) - from the idea checklist
+- [x] 🎬 VIDEO panel (Y): load / drop a video; it follows the song (starts at a chosen bar, plays and parks in time with the playhead or Crate preview); video sound off by default
+- [x] ⇩ CLIP promo clips (Shift+Y): the C++ side renders the sound (renderClipAudio: the beat as The Crate plays it, optional loaded vocal at the same song time, producer tag at 2.5 s and 8 s before the end, fades, -1 dBFS); the page draws the picture (video cut to 9:16 / 16:9 / 1:1, or a beat-reactive visualizer; beat name, BPM, key, tag text) and records it with MediaRecorder (MP4, else WebM); saved to Documents/Billet Audio Works/Crate Clips; settings remembered (Crate/clip_settings.json)
+- [x] Tests: clip sound (length, vocal timing, tag placement, fades, ceiling) in SuiteTests; video sync and a full recorded clip in tests/ui_crate_live.py
+- [ ] Next from the checklist: drops on the cuts, mood match, auto-edit footage to the beat, beat battle clips, hit points, stems drive the visuals, auto captions, sync pitch pack, type beat factory, dance lock, auto vertical, reaction split-screen, fan swap link + site, and the rest

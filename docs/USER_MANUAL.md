@@ -399,6 +399,21 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
   A WAV bounced from your DAW starts where it was bounced from (its time stamp); otherwise at bar 1, and **⇤** moves it to the
   playhead. **▶ PLAYING / ■ LEARN ONLY** switches it: if this track already has your vocal, The Crate only learns from the file.
   **✕** unloads it. It comes back with your session (file, start, on/off).
+- **🎬 VIDEO (Y):** load a music video, a film scene or your own footage (LOAD VIDEO…, or drop it on the Crate screen). It
+  plays in time with your song while you swap beats under it: it starts at the bar you set (**STARTS AT BAR −1 / +1**, **⇤ HERE**
+  = the playhead's bar), follows play / stop and parks on the right frame while you scrub. Its own sound is off unless you turn
+  up **VIDEO SOUND**. The video stays on your computer.
+- **⇩ CLIP (Shift+Y): promo clips.** Makes a video of the beat that's playing, exactly as The Crate plays it (tempo, key, nudge,
+  stems), over your video, or over a gold visualizer that moves with the beat when no video is loaded. Pick:
+  - **Length** (15, 30, 60, 90 s or any length), **from bar**, and **shape**: 9:16 (Reels, TikTok, Shorts), 16:9 (YouTube) or 1:1.
+  - **Tempo:** the beat's own (best for a beat promo) or your song's (with your vocal, or to keep a video's timing).
+  - **With my loaded vocal** (when one is loaded): the artist's vocal over the new beat.
+  - **Tag sound:** your producer tag (PICK… once, it's remembered). It plays about 2.5 s in, and again 8 s before the end on
+    clips of 20 s or more, at the level you set.
+  - **Text on screen:** your tag name; and the beat's name, BPM and key at the top.
+  The sound is made first, then the clip records in real time (a 30 s clip takes about 30 s; keep the window open while it
+  records). It's saved as an MP4 in *Documents/Billet Audio Works/Crate Clips* (WebM if this computer can't make MP4);
+  📂 SHOW IT opens the folder. Use footage you own or have the rights to.
 - **Slide the beat or your vocal (SNAP):** drag the beat's waveform left or right to slide it against your song, like moving a
   clip; drag the blue **VOCAL** strip under it (shown when a vocal is loaded) to slide your vocal. Both snap to the **SNAP** size
   next to the nudge buttons: **1, 5, 10 or 25 ms, ¼ or ½ beat, 1 beat or 1 bar** (Shift+G steps through them; your choice is
@@ -619,6 +634,7 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 | B | Switch the list: beats · vocal library |
 | Shift+G | Snap size for sliding (1 / 5 / 10 / 25 ms · ¼ / ½ / 1 beat · 1 bar) |
 | S · I | Stems on/off · instrumental (vocal stem off/on) |
+| Y · Shift+Y | Video panel · make a promo clip |
 | Space | Play / stop the DAW |
 | Esc | Back (DJ view → beat swapping; otherwise close) |
 

@@ -3071,6 +3071,39 @@ static void testCrateVersions()
 
 
 
+static void testCrateClipAudio()
+{
+    using namespace CrateTest;
+    std::printf ("The Crate promo clip sound...\n");
+    const double sr = 48000.0;
+    auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("crate_clip_" + juce::String (juce::Random::getSystemRandom().nextInt()));
+    dir.createDirectory();
+    // the beat: 110 Hz all through; the vocal: 220 Hz from bar 3 (ppq 8) at 120 BPM; the tag: a 1 kHz blip of 0.2 s
+    juce::AudioBuffer<float> t (2, (int) (sr * 40)); for (int i = 0; i < t.getNumSamples(); ++i) { const float x = 0.3f * (float) std::sin (2 * juce::MathConstants<double>::pi * 110.0 * i / sr); t.setSample (0, i, x); t.setSample (1, i, x); }
+    auto beat = makeBeat (t, sr, false); beat->a.bpm = 120.0; beat->a.lengthSec = 40.0;
+    juce::AudioBuffer<float> vox (1, (int) (44100 * 20)); for (int i = 0; i < vox.getNumSamples(); ++i) vox.setSample (0, i, 0.3f * (float) std::sin (2 * juce::MathConstants<double>::pi * 220.0 * i / 44100.0));
+    const auto tag = dir.getChildFile ("tag.wav");
+    {
+        juce::AudioBuffer<float> b (1, (int) (sr * 0.2)); for (int i = 0; i < b.getNumSamples(); ++i) b.setSample (0, i, 0.5f * (float) std::sin (2 * juce::MathConstants<double>::pi * 1000.0 * i / sr));
+        juce::WavAudioFormat wav; std::unique_ptr<juce::OutputStream> os (tag.createOutputStream());
+        std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), sr, 1, 16, {}, 0)); os.release(); w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    }
+    CrateCore::Params p; p.loudMatch = false;
+    auto out = renderClipAudio (*beat, &vox, 44100.0, 8.0, 0.0, 30.0, 120.0, 4.0, p, tag, 1.0f, sr);
+    EXPECT (out.getNumSamples() == (int) (30 * sr), "clip: 30 s long (%d samples)", out.getNumSamples());
+    auto level = [&] (double hz, double t0, double t1) { double re = 0, im = 0; const int a = (int) (t0 * sr), b = (int) (t1 * sr);
+        for (int i = a; i < b; ++i) { const double ph = 2 * juce::MathConstants<double>::pi * hz * i / sr; re += out.getSample (0, i) * std::cos (ph); im += out.getSample (0, i) * std::sin (ph); } return 2 * std::sqrt (re * re + im * im) / (b - a); };
+    EXPECT (level (110.0, 1.0, 3.0) > 0.05, "clip: the beat plays");
+    EXPECT (level (220.0, 1.0, 3.8) < 0.01 && level (220.0, 4.2, 8.0) > 0.05, "clip: the vocal comes in at bar 3 (4 s at 120 BPM): before %.3f, after %.3f", level (220.0, 1.0, 3.8), level (220.0, 4.2, 8.0));
+    EXPECT (level (1000.0, 2.5, 2.7) > 0.1 && level (1000.0, 22.0, 22.2) > 0.1 && level (1000.0, 10.0, 10.2) < 0.01, "clip: the tag at 2.5 s and 8 s before the end, not in between");
+    EXPECT (out.getMagnitude (0, out.getNumSamples()) <= juce::Decibels::decibelsToGain (-1.0f) + 1e-4f && std::abs (out.getSample (0, 0)) < 1e-3f && std::abs (out.getSample (0, out.getNumSamples() - 1)) < 1e-3f,
+            "clip: no louder than -1 dBFS, fades in and out");
+    auto shortOne = renderClipAudio (*beat, nullptr, 0.0, 0.0, 16.0, 15.0, 120.0, 4.0, p, tag, 1.0f, sr);
+    double late = 0; for (int i = (int) (6.9 * sr); i < (int) (7.2 * sr); ++i) late = std::max (late, (double) std::abs (shortOne.getSample (0, i)));
+    EXPECT (shortOne.getNumSamples() == (int) (15 * sr), "clip: a 15 s clip is 15 s");
+    dir.deleteRecursively();
+}
+
 static void testLoftCore()
 {
     std::printf ("The Loft: neutral by default, elevation cues, ceiling bounce, air tubes, Smooth\n");
@@ -3409,6 +3442,7 @@ int main()
     testSleepAndLoad();
     testCrateStructure();
     testCrateVersions();
+    testCrateClipAudio();
     testCrateDj();
     testCrateAlign();
     testLoftCore();

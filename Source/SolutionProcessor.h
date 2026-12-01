@@ -243,6 +243,12 @@ public:
     // ---- The Crate: beat swapper (message thread API)
     bool isCrate() const { return moduleId == SolutionDSP::ModuleId::Crate; }
     SolutionDSP::Crate::Library* crateLibrary() { return crateLib.get(); }
+    SolutionDSP::Crate::CrateCore::Params crateOfflineParams();
+    // Promo clips: renders the song window as The Crate plays it (+ your tag) to a temp WAV the page fetches as /crateclip/<name>.wav
+    juce::String crateRenderClip (double startPpq, double seconds, bool withVocal, float tagGain, double bpmWanted, std::function<void (juce::String, juce::String)> done);   // bpmWanted 0 = the song's tempo
+    static juce::File crateClipFolder();
+    static juce::File crateClipSettingsFile();
+    std::atomic<bool> crateClipBusy { false };
     // Vocal library: folders of vocal takes, organised like the beat crate (its own index: Crate/vocals_index.json)
     SolutionDSP::Crate::Library* crateVocalLibraryIfOpen() { return crateVocLib.get(); }
     SolutionDSP::Crate::Library* crateVocalLibrary()

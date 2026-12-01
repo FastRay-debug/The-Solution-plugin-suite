@@ -2689,6 +2689,63 @@ void SolutionAudioProcessor::cratePlay (const juce::String& path, bool immediate
     });
 }
 
+// The Crate's sound as it is set now, for offline renders (versions pack, promo clips)
+SolutionDSP::Crate::CrateCore::Params SolutionAudioProcessor::crateOfflineParams()
+{
+    SolutionDSP::Crate::CrateCore::Params cp;
+    cp.beatGain = juce::Decibels::decibelsToGain (pv ("crate_beat_level"), -59.9f); cp.vocalGain = juce::Decibels::decibelsToGain (pv ("crate_vocal_level"), -59.9f);
+    cp.keyMode = (int) pv ("crate_key_mode");
+    const int manualKey = (int) pv ("crate_vocal_key") - 1;
+    cp.vocalKey = manualKey >= 0 ? manualKey : crateVocalKey.load(); cp.vocalCents = manualKey >= 0 ? 0.0 : crateVocalCents.load();
+    cp.tempoMult = (int) pv ("crate_tempo"); cp.offsetBeats = pv ("crate_offset_beats"); cp.offsetMs = pv ("crate_offset_ms");
+    cp.loop = pv ("crate_loop") > 0.5f; cp.lowCutHz = pv ("crate_lowcut"); cp.loudMatch = pv ("crate_loudmatch") > 0.5f;
+    crateStemParams (cp);
+    return cp;
+}
+
+// ---- promo clips: the song window [startPpq, + seconds] as The Crate plays it (beat + your loaded vocal), with your tag
+juce::File SolutionAudioProcessor::crateClipFolder() { return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BilletCrateClips"); }
+juce::File SolutionAudioProcessor::crateClipSettingsFile() { return SolutionVendor::userFolder ("Crate").getChildFile ("clip_settings.json"); }
+
+juce::String SolutionAudioProcessor::crateRenderClip (double startPpq, double seconds, bool withVocal, float tagGain, double bpmWanted, std::function<void (juce::String, juce::String)> done)
+{
+    if (crateNow == nullptr) return "Play a beat first - the clip uses the beat that's playing";
+    if (crateLib == nullptr) return "The Crate isn't ready yet";
+    if (crateClipBusy.exchange (true)) return "A clip is already being made";
+    seconds = juce::jlimit (3.0, 600.0, seconds);
+    SolutionDSP::Crate::BeatPtr beat = crateNow;
+    std::shared_ptr<VocalTake> take = withVocal && crateTakeOn.load() ? crateTake : nullptr;
+    const double takePpq = crateTakePpq.load();
+    const double bpm = bpmWanted > 1.0 ? bpmWanted : crateHostBpm.load() > 1.0 ? crateHostBpm.load() : (beat->a.bpm > 1.0 ? beat->a.bpm : 120.0);
+    const double bpb = bpmWanted > 1.0 ? 4.0 : juce::jmax (1.0, crateHostBar.load());
+    const auto cp = crateOfflineParams();
+    const juce::File tagFile (juce::JSON::parse (crateClipSettingsFile()).getProperty ("tag", "").toString());
+    std::weak_ptr<bool> alive = crateAlive;
+    crateLib->runJob ([this, alive, beat, take, takePpq, bpm, bpb, cp, startPpq, seconds, tagFile, tagGain, done]
+    {
+        const double sr = 48000.0;
+        auto out = SolutionDSP::Crate::renderClipAudio (*beat, take != nullptr ? &take->audio : nullptr, take != nullptr ? take->sampleRate : 0.0, takePpq,
+                                                        startPpq, seconds, bpm, bpb, cp, tagFile, tagGain, sr, [alive] { return alive.expired(); });
+        if (alive.expired()) return;                       // the plugin is closing (it waits for this job before it goes)
+        const int total = out.getNumSamples();
+        const auto dir = crateClipFolder(); dir.createDirectory();
+        for (auto& old : dir.findChildFiles (juce::File::findFiles, false, "*.wav")) if (old.getLastModificationTime() < juce::Time::getCurrentTime() - juce::RelativeTime::hours (2)) old.deleteFile();
+        const auto name = "clip" + juce::String (juce::Time::currentTimeMillis()) + juce::String (juce::Random::getSystemRandom().nextInt (1000000));
+        const auto f = dir.getChildFile (name + ".wav");
+        juce::String err;
+        {
+            std::unique_ptr<juce::OutputStream> os (f.createOutputStream());
+            juce::WavAudioFormat wav;
+            std::unique_ptr<juce::AudioFormatWriter> w (os != nullptr ? wav.createWriterFor (os.get(), sr, 2, 16, {}, 0) : nullptr);
+            if (w == nullptr) err = "Couldn't write the clip's sound";
+            else { os.release(); w->writeFromAudioSampleBuffer (out, 0, total); }
+        }
+        crateClipBusy.store (false);
+        juce::MessageManager::callAsync ([alive, done, name, err] { if (! alive.expired() && done) done (err, err.isEmpty() ? name : juce::String()); });
+    });
+    return {};
+}
+
 // ---- stems (Crate stage 7)
 void SolutionAudioProcessor::crateStemParams (SolutionDSP::Crate::CrateCore::Params& cp)
 {
@@ -3224,14 +3281,7 @@ juce::String SolutionAudioProcessor::crateVersionsPack (const juce::StringArray&
     if (paths.isEmpty()) return "Keep some beats first (K) - the pack renders your shortlist";
     if (crateVerTotal.load() > 0 && crateVerDone.load() < crateVerTotal.load()) return "A versions pack is already rendering";
     // the sound as you have it set now
-    SolutionDSP::Crate::CrateCore::Params cp;
-    cp.beatGain = juce::Decibels::decibelsToGain (pv ("crate_beat_level"), -59.9f); cp.vocalGain = juce::Decibels::decibelsToGain (pv ("crate_vocal_level"), -59.9f);
-    cp.keyMode = (int) pv ("crate_key_mode");
-    const int manualKey = (int) pv ("crate_vocal_key") - 1;
-    cp.vocalKey = manualKey >= 0 ? manualKey : crateVocalKey.load(); cp.vocalCents = manualKey >= 0 ? 0.0 : crateVocalCents.load();
-    cp.tempoMult = (int) pv ("crate_tempo"); cp.offsetBeats = pv ("crate_offset_beats"); cp.offsetMs = pv ("crate_offset_ms");
-    cp.loop = pv ("crate_loop") > 0.5f; cp.lowCutHz = pv ("crate_lowcut"); cp.loudMatch = pv ("crate_loudmatch") > 0.5f;
-    crateStemParams (cp);
+    const auto cp = crateOfflineParams();
     const bool splitEach = cp.stemsOn && ! SolutionDSP::Crate::StemSeparator::neutral (cp.stemGain);   // the pack sounds like what you hear
     const bool moveVocals = cp.keyMode == SolutionDSP::Crate::CrateCore::keyMoveVocals;
     auto name = songName.trim().isNotEmpty() ? songName.trim() : take.file.getFileNameWithoutExtension();

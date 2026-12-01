@@ -120,6 +120,51 @@ async def main():
             if not await pg.evaluate("__sent.some(x => x[0] === 'setUiProp' && x[1].key === 'crateSnap')"): fails.append("snap size not saved")
             if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, "crate_slide.png"))
 
+            # ---- video: load one, it follows the song; then a promo clip is recorded and sent to the plugin to save
+            await pg.evaluate("""(async () => {
+              const c = document.createElement('canvas'); c.width = 320; c.height = 180; const g = c.getContext('2d');
+              const rec = new MediaRecorder(c.captureStream(30), { mimeType: 'video/webm' }), parts = [];
+              rec.ondataavailable = e => parts.push(e.data); const done = new Promise(r => rec.onstop = r); rec.start();
+              const t0 = performance.now(); await new Promise(r => { const f = () => { const t = performance.now() - t0; g.fillStyle = `hsl(${t / 5 % 360},70%,50%)`; g.fillRect(0, 0, 320, 180); if (t > 2600) r(); else setTimeout(f, 33); }; f(); });
+              rec.stop(); await done; window.__testVid = new File(parts, 'test clip.webm', { type: 'video/webm' });
+            })()""")
+            await pg.evaluate("crVidLoad(window.__testVid)"); await pg.wait_for_timeout(800)
+            if await pg.evaluate("document.getElementById('crVidPanel').style.display") == 'none': fails.append("video panel did not open")
+            if 'test clip' not in await pg.evaluate("document.getElementById('crVidName').textContent"): fails.append("video name not shown")
+            await pg.evaluate("__push('telemetry', {crate: {path: 'E:/Beats/b1.wav', running: false, bpmHost: 120, beatsPerBar: 4, ppq: 2}})"); await pg.wait_for_timeout(600)
+            vt = await pg.evaluate("crVidEl().currentTime")
+            if abs(vt - 1.0) > 0.2: fails.append(f"stopped at beat 2 of a 120 BPM song the video should sit at 1.0 s, it's at {vt:.2f}")
+            await pg.evaluate("crVidSetBar(2)"); await pg.wait_for_timeout(400)
+            vt2 = await pg.evaluate("crVidEl().currentTime")
+            if vt2 > 0.05: fails.append(f"with the video starting at bar 2, beat 2 should show its first frame (got {vt2:.2f})")
+            await pg.evaluate("crVidSetBar(1)")
+            # the plugin side, mocked: a 3 s WAV for the sound, and a 'saved' answer when the last piece arrives
+            await pg.evaluate("""(() => {
+              const sr = 48000, n = sr * 3, b = new ArrayBuffer(44 + n * 4), d = new DataView(b), w = (o, s) => [...s].forEach((ch, i) => d.setUint8(o + i, ch.charCodeAt(0)));
+              w(0, 'RIFF'); d.setUint32(4, 36 + n * 4, true); w(8, 'WAVE'); w(12, 'fmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 2, true); d.setUint32(24, sr, true); d.setUint32(28, sr * 4, true); d.setUint16(32, 4, true); d.setUint16(34, 16, true); w(36, 'data'); d.setUint32(40, n * 4, true);
+              for (let i = 0; i < n; i++) { const v = Math.round(8000 * Math.sin(2 * Math.PI * 110 * i / sr)); d.setInt16(44 + i * 4, v, true); d.setInt16(46 + i * 4, v, true); }
+              const url = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })), be = window.__JUCE__.backend, orig = be.emitEvent.bind(be);
+              window.__clipBytes = 0; window.__clipHead = '';
+              be.emitEvent = (name, data) => { orig(name, data);
+                if (name === 'crate' && data.cmd === 'clipRender') setTimeout(() => __push('crateClipAudio', { url, error: '' }), 50);
+                if (name === 'crate' && data.cmd === 'clipData') { const bin = atob(data.data); window.__clipBytes += bin.length; if (data.part === 0) window.__clipHead = [...bin.slice(0, 4)].map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join(''); window.__clipExt = data.ext;
+                  if (data.part === data.parts - 1) setTimeout(() => __push('crateClipSaved', { ok: true, file: data.name + '.' + data.ext }), 50); } };
+            })()""")
+            await pg.evaluate("crClipOpen()"); await pg.wait_for_timeout(200)
+            if not await pg.evaluate("document.getElementById('crClipModal').classList.contains('open')"): fails.append("promo clip window did not open")
+            await pg.select_option("#clLen", "custom"); await pg.fill("#clLenCustom", "3"); await pg.fill("#clText", "prod. Test Name")
+            await pg.click("#clGo")
+            for _ in range(60):
+                await pg.wait_for_timeout(500)
+                st = await pg.evaluate("document.getElementById('clStatus').textContent")
+                if st.startswith('✓') or st.startswith('▤'): break
+            if not st.startswith('✓ Saved'): fails.append(f"promo clip did not finish: {st!r}")
+            nb, head, ext = await pg.evaluate("[window.__clipBytes, window.__clipHead, window.__clipExt]")
+            if nb < 20000 or not (head == '1a45dfa3' or ext == 'mp4'): fails.append(f"promo clip file looks wrong: {nb} bytes, starts {head}, .{ext}")
+            print(f"  promo clip: {nb} bytes .{ext}")
+            if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, "crate_video.png"))
+            await pg.evaluate("document.getElementById('crClipModal').classList.remove('open')")
+
             # ---- nothing overlaps in the now-playing deck
             ov = await pg.evaluate("""(() => { const els = [...document.querySelectorAll('#crDecks .cr-btns > *, #crStemCtl > *')].filter(e => e.offsetParent && e.getBoundingClientRect().width > 0);
               const r = els.map(e => [e, e.getBoundingClientRect()]); const out = [];
@@ -132,6 +177,6 @@ async def main():
         srv.terminate()
     if fails:
         print("FAIL\n  " + "\n  ".join(fails)); sys.exit(1)
-    print("OK: vocal library, stems and sliding work in the Crate UI")
+    print("OK: vocal library, stems, sliding, video and promo clips work in the Crate UI")
 
 asyncio.run(main())
