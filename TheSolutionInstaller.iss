@@ -55,6 +55,7 @@ Name: "formats\standalone"; Description: "Standalone apps + Start Menu shortcuts
 Name: "utility";            Description: "Solution Utility (diagnostics: CPU cores, GPU, every Solution plugin)"; Types: full custom
 Name: "skins";              Description: "Default skin (more skins + the Skin Editor: separate Skins installer)"; Types: full custom
 Name: "facetrack";          Description: "Webcam head tracking (offline face model, about 23 MB)"; Types: full custom
+Name: "aistems";            Description: "AI stems for The Crate (CLEAN) - small setup; the free AI model downloads when you run it (about 3 GB)"
 Name: "modules";            Description: "Modules";                             Types: full custom
 Name: "modules\bunker"; Description: "The Bunker"; Types: full custom
 Name: "modules\stage"; Description: "The Stage"; Types: full custom
@@ -213,6 +214,8 @@ Source: "{#Src}\Standalone\The Crate.exe"; DestDir: "{app}\Standalone"; Componen
 ; Shared skins
 Source: "{#Src}\Skins\lincoln69.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: skins; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#Src}\FaceTracking\*"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\FaceTracking"; Components: facetrack; Flags: ignoreversion skipifsourcedoesntexist
+; AI stems (off unless ticked): the setup, its cleanup and the helper script. The model itself is fetched by the setup.
+Source: "packaging\ai-stems\*"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\AI Stems"; Components: aistems; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Solution Utility"; Filename: "{app}\Utility\Solution Utility.exe"; Components: utility
@@ -231,6 +234,11 @@ Name: "{group}\The Matrix"; Filename: "{app}\Standalone\The Matrix.exe"; Compone
 Name: "{group}\The Scope"; Filename: "{app}\Standalone\The Scope.exe"; Components: formats\standalone and modules\scope; Check: StandaloneExists('The Scope')
 Name: "{group}\The Crate"; Filename: "{app}\Standalone\The Crate.exe"; Components: formats\standalone and modules\crate; Check: StandaloneExists('The Crate')
 Name: "{group}\Uninstall The Solution Suite"; Filename: "{uninstallexe}"
+Name: "{group}\Set up AI stems (The Crate CLEAN)"; Filename: "{commonappdata}\Billet Audio Works\The Solution\AI Stems\Set up AI stems.bat"; Components: aistems
+Name: "{group}\Remove AI stems"; Filename: "{commonappdata}\Billet Audio Works\The Solution\AI Stems\Remove AI stems.bat"; Components: aistems
+
+[Run]
+Filename: "{commonappdata}\Billet Audio Works\The Solution\AI Stems\Set up AI stems.bat"; Description: "Set up AI stems now (free, downloads about 3 GB, one time)"; Components: aistems; Flags: postinstall shellexec unchecked skipifsilent runasoriginaluser
 
 [Code]
 function StandaloneExists(Name: String): Boolean;

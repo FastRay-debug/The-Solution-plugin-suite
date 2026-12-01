@@ -2316,10 +2316,12 @@
               <label>VOCAL <input type="range" data-sync="crate_vocal_level" min="-60" max="12" step="0.1" value="0" oninput="bind('crate_vocal_level', +this.value, '', 1); crShowMix()" ondblclick="crSetParam('crate_vocal_level', 0); crShowMix()"><b id="crMixVocal">0.0 dB</b></label>
               <canvas id="crMixMeter" width="60" height="10" style="width:60px;height:10px;border:1px solid var(--bezel);border-radius:2px;background:#05070a;" data-tip="Beat level right now"></canvas>
             </div>
-            <div class="cr-btns cr-mix cr-pro" id="crStemRow" data-tip="Stems: The Crate splits the playing beat into drums, bass, vocal and music so you can turn each one up, down or off. It's done here on your computer (no download, no AI model): a few seconds per beat. At 0 dB on all four the beat is untouched.">
+            <div class="cr-btns cr-mix cr-pro" id="crStemRow" data-tip="Stems: The Crate splits the playing beat into drums, bass, vocal and music so you can turn each one up, down or off. It's done here on your computer, nothing goes online. FAST: the built-in split, a few seconds. CLEAN: an AI model (free, one-time setup) for cleaner parts. At 0 dB on all four the beat is untouched.">
               <span style="color:var(--mute);font-size:8px;letter-spacing:.1em;">STEMS</span>
               <button id="crStemBtn" onclick="crStemsToggle()" data-tip="Stems on / off (S). On: each beat you play is split once, then these four levels apply. Off: the beat plays as it is.">◫ STEMS: OFF</button>
-              <span id="crStemInfo" class="cr-chip" style="display:none"></span>
+              <button id="crStemMode" onclick="crStemModeToggle()" data-tip="FAST / CLEAN (Shift+S). FAST: the built-in split, a few seconds, nothing to install. CLEAN: an AI model (Demucs, free) for much cleaner vocals and drums - about 10-30 s per beat on a graphics card, longer without one. Needs the one-time AI stems setup. Every split is saved, so a beat you've split before is instant.">FAST</button>
+              <span id="crStemInfo" class="cr-chip" style="display:none;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+              <button id="crAiSetup" style="display:none" onclick="emit('crate', { cmd: 'aiSetup' })" data-tip="Set up AI stems: one time, free, about 3 GB. Opens its own window with a log; CLEAN turns on by itself when it finishes.">⤓ SET UP AI STEMS</button>
               <span id="crStemCtl" style="display:none;gap:6px;align-items:center;flex-wrap:wrap;">
                 <label><button class="cr-stm" data-stm="crate_stem_drums" data-tip="Drums on / off · Alt+click = solo (only this stem)">DRUMS</button><input type="range" data-sync="crate_stem_drums" min="-60" max="6" step="0.1" value="0" oninput="bind('crate_stem_drums', +this.value, '', 1); crShowStems()" ondblclick="crSetParam('crate_stem_drums', 0); crShowStems()"><b data-stv="crate_stem_drums">0.0 dB</b></label>
                 <label><button class="cr-stm" data-stm="crate_stem_bass" data-tip="Bass / 808 on / off · Alt+click = solo">BASS</button><input type="range" data-sync="crate_stem_bass" min="-60" max="6" step="0.1" value="0" oninput="bind('crate_stem_bass', +this.value, '', 1); crShowStems()" ondblclick="crSetParam('crate_stem_bass', 0); crShowStems()"><b data-stv="crate_stem_bass">0.0 dB</b></label>
@@ -2327,6 +2329,7 @@
                 <label><button class="cr-stm" data-stm="crate_stem_music" data-tip="Music (keys, pads, melody, FX - everything else) on / off · Alt+click = solo">MUSIC</button><input type="range" data-sync="crate_stem_music" min="-60" max="6" step="0.1" value="0" oninput="bind('crate_stem_music', +this.value, '', 1); crShowStems()" ondblclick="crSetParam('crate_stem_music', 0); crShowStems()"><b data-stv="crate_stem_music">0.0 dB</b></label>
                 <button onclick="crInstrumental()" data-tip="Instrumental (I): turns the vocal stem off - a full song becomes a beat you can swap under your song">INSTRUMENTAL</button>
                 <button onclick="crStemsReset()" data-tip="All four stems back to 0 dB">⟲</button>
+                <button id="crStemCache" onclick="crStemCacheMenu(event)" data-tip="Saved splits: every beat you split is kept so it's instant next time (up to 4 GB, oldest go first). Click: see how much · Shift+click: clear them · Alt+click: open the AI stems log">▣ SAVED</button>
               </span>
             </div>
             <div class="cr-btns cr-pro" id="crSongRow">
@@ -5974,6 +5977,7 @@
       ['crateClip', 'Shift+Y', 'The Crate (open): make a promo clip of the beat that\'s playing (your video or a visualizer, your tag)', () => crClipOpen()],
       ['crateSnap', 'Shift+G', 'The Crate (open): snap size for sliding the beat / your vocal (1, 5, 10, 25 ms · ¼, ½, 1 beat · 1 bar)', () => crSetSnap(CR_SNAPS[(CR_SNAPS.indexOf(crSnap) + 1) % CR_SNAPS.length])],
       ['crateStems', 'S', 'The Crate (open): stems on / off (split the playing beat into drums, bass, vocal and music, each with its own level)', () => crStemsToggle()],
+      ['crateStemMode', 'Shift+S', 'The Crate (open): stems FAST / CLEAN (CLEAN = AI model, needs the one-time AI stems setup)', () => crStemModeToggle()],
       ['crateInstrumental', 'I', 'The Crate (open): instrumental - vocal stem off / on (turns a full song into a beat)', () => crInstrumental()],
       ['crateVocalLib', 'B', 'The Crate (open): switch the list between your beats and your vocal library (folders of vocal takes)', () => crSetBrowse(crBrowse === 'vocals' ? 'beats' : 'vocals')],
       ['hostPlay', 'Space', 'Play / stop your DAW (passes Space through to the DAW)', () => hostTransportToggle()],
@@ -8135,13 +8139,31 @@
       const off = (state.crate_stem_vocal ?? 0) <= -59.9; crStemMute('crate_stem_vocal', false);
       flashHint(off ? 'Vocal stem back on' : 'Instrumental: vocal stem off' + (crSt.stemsMono ? ' (this file is mono - there is no centre vocal to take out)' : ''));
     }
+    function crStemModeToggle(clean) {
+      const v = clean === undefined ? !(state.crate_stem_mode > 0.5) : !!clean;
+      crSetParam('crate_stem_mode', v ? 1 : 0);
+      if (v && !(state.crate_stems > 0.5)) crSetParam('crate_stems', 1);
+      flashHint(!v ? '◫ FAST stems: the built-in split' : crSt.aiStems ? '◫ CLEAN stems: the AI split (about 10-30 s per beat on a graphics card, instant once saved)'
+        : crSt.aiSetup ? '◫ CLEAN needs the one-time AI stems setup: click ⤓ SET UP AI STEMS (FAST is used until then)' : '◫ CLEAN needs AI stems: run the Solution installer and tick "AI stems (CLEAN)" (FAST is used until then)');
+      crShowStems();
+    }
+    function crStemCacheMenu(ev) {
+      if (ev.altKey) { emit('crate', { cmd: 'aiLog' }); return; }
+      if (ev.shiftKey) { emit('crate', { cmd: 'stemCacheClear' }); return; }
+      emit('crate', { cmd: 'stemCache' });
+    }
     function crStemsReset() { CR_STEMS.forEach(k => crSetParam(k, 0)); crShowStems(); flashHint('Stems back to 0 dB'); }
     function crShowStems() {
       const on = state.crate_stems > 0.5, b = document.getElementById('crStemBtn'); if (!b) return;
       b.classList.toggle('active', on); b.textContent = on ? '◫ STEMS: ON' : '◫ STEMS: OFF';
       document.getElementById('crStemCtl').style.display = on ? 'inline-flex' : 'none';
-      const info = document.getElementById('crStemInfo'), txt = !on ? '' : !crSt.path ? 'play a beat' : crSt.stemsBusy ? `splitting… ${crSt.stemsProgress || 0}%` : crSt.stemsReady ? (crSt.stemsMono ? '✓ ready · mono file: no vocal stem' : '✓ ready') : 'waiting…';
-      info.style.display = txt ? '' : 'none'; if (info.textContent !== txt) info.textContent = txt;
+      const clean = state.crate_stem_mode > 0.5, mb2 = document.getElementById('crStemMode');
+      mb2.classList.toggle('active', clean); const mt = clean ? (crSt.aiStems ? 'CLEAN' : 'CLEAN ⚠') : 'FAST'; if (mb2.textContent !== mt) mb2.textContent = mt;
+      document.getElementById('crAiSetup').style.display = clean && !crSt.aiStems && crSt.aiSetup ? '' : 'none';
+      const kind = crSt.stemsUsed === 1 ? 'CLEAN' : crSt.stemsUsed === 0 ? 'FAST' : '';
+      const info = document.getElementById('crStemInfo'), txt = !on ? '' : !crSt.path ? 'play a beat' : crSt.stemsBusy ? `${clean && crSt.aiStems ? 'AI splitting' : 'splitting'}… ${crSt.stemsProgress || 0}%`
+        : crSt.stemsReady ? (crSt.stemsMono ? `✓ ${kind} · mono file: no vocal stem` : `✓ ${kind} ready`) + (crSt.stemsNote ? ' · ' + crSt.stemsNote : '') : 'waiting…';
+      info.style.display = txt ? '' : 'none'; if (info.textContent !== txt) { info.textContent = txt; info.title = txt; }
       const f = (v) => (v <= -59.9 ? 'OFF' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v || 0).toFixed(1) + ' dB');
       CR_STEMS.forEach(k => { const v = state[k] ?? 0, t = document.querySelector(`[data-stv="${k}"]`); if (t) t.textContent = f(v);
         const mb = document.querySelector(`[data-stm="${k}"]`); if (mb) mb.classList.toggle('muted', v <= -59.9); });
@@ -8734,7 +8756,7 @@
       if (!inSearch && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyT' && crLayout !== 'dj') { e.preventDefault(); crNotes(crNowItem() || crVisible()[crSel]); setTimeout(() => document.getElementById('crNoTags')?.focus(), 40); return true; }
       if (!inSearch && e.code === 'KeyY' && crLayout !== 'dj') { e.preventDefault(); if (e.shiftKey) crClipOpen(); else crVidToggle(); return true; }
       if (!inSearch && e.shiftKey && e.code === 'KeyG' && crLayout !== 'dj') { e.preventDefault(); crSetSnap(CR_SNAPS[(CR_SNAPS.indexOf(crSnap) + 1) % CR_SNAPS.length]); return true; }
-      if (!inSearch && !e.shiftKey && e.code === 'KeyS' && crLayout !== 'dj') { e.preventDefault(); crStemsToggle(); return true; }
+      if (!inSearch && e.code === 'KeyS' && crLayout !== 'dj') { e.preventDefault(); if (e.shiftKey) crStemModeToggle(); else crStemsToggle(); return true; }
       if (!inSearch && !e.shiftKey && e.code === 'KeyI' && crLayout !== 'dj') { e.preventDefault(); crInstrumental(); return true; }
       if (!inSearch && !e.shiftKey && e.code === 'KeyB' && crLayout !== 'dj') { e.preventDefault(); crSetBrowse(crBrowse === 'vocals' ? 'beats' : 'vocals'); return true; }
       if (crBrowse === 'vocals' && crLayout !== 'dj') {
@@ -8827,6 +8849,7 @@
       window.__JUCE__.backend.addEventListener('crateClipSettings', (m) => crClipSettingsIn(m));
       window.__JUCE__.backend.addEventListener('crateTakePeaks', (m) => { crTakePeaks = (m && m.peaks) || []; crDrawTake(); });
       window.__JUCE__.backend.addEventListener('crateVocalList', (m) => { crVItems = m.items || []; crVFolders = m.folders || []; if (crOpen && crBrowse === 'vocals') crRender(); });
+      window.__JUCE__.backend.addEventListener('crateStemCache', (m) => flashHint('▣ Saved splits: ' + m + ' · Shift+click clears them'));
       window.__JUCE__.backend.addEventListener('crateError', (m) => flashHint(String(m).startsWith('OK:') ? '✓ ' + String(m).slice(3) : '▤ ' + m));
       window.__JUCE__.backend.addEventListener('hostTransportResult', (m) => { if (m) flashHint('▶ ' + m); });
       window.__JUCE__.backend.addEventListener('telemetry', (t) => { if (t.crate) crOnStatus(t.crate); });

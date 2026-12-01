@@ -30,6 +30,7 @@ namespace SolutionDSP { namespace Crate {
         // `stemsKeep` alive for as long as the beat lives; the audio thread only reads the raw pointer.
         mutable std::shared_ptr<const StemSet> stemsKeep;
         mutable std::atomic<const StemSet*> stems { nullptr };
+        mutable int stemsAsked = -1, stemsUsed = -1;   // the split asked for / the one you got (FAST 0 / CLEAN 1); message thread only
     };
     using BeatPtr = std::shared_ptr<const Beat>;
 

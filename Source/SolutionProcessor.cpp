@@ -776,6 +776,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SolutionAudioProcessor::crea
     params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "crate_xfade", 33 },       "Switch Crossfade (ms)", juce::NormalisableRange<float> (5.0f, 2000.0f, 1.0f, 0.35f), 30.0f));
     // v35: stems - split the playing beat into drums / bass / vocal / music and set each one's level (off by default)
     params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "crate_stems", 35 },       "Stems On", false));
+    params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "crate_stem_mode", 37 },   "Stems: Fast / Clean", juce::StringArray { "Fast", "Clean (AI)" }, 0));
     params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "crate_stem_drums", 35 },  "Stem: Drums (dB)", juce::NormalisableRange<float> (-60.0f, 6.0f, 0.1f), 0.0f));
     params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "crate_stem_bass", 35 },   "Stem: Bass (dB)", juce::NormalisableRange<float> (-60.0f, 6.0f, 0.1f), 0.0f));
     params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "crate_stem_vocal", 35 },  "Stem: Vocal (dB)", juce::NormalisableRange<float> (-60.0f, 6.0f, 0.1f), 0.0f));
@@ -2761,7 +2762,8 @@ juce::String SolutionAudioProcessor::crateExportPack (std::function<void (juce::
     SolutionDSP::Crate::Entry info; crateLib->find (beat->path, info);
     const juce::String songName = take != nullptr ? take->name : juce::String();
     std::weak_ptr<bool> alive = crateAlive;
-    crateLib->runJob ([this, alive, beat, take, takePpq, bpm, bpb, cp, info, songName, done]
+    const int stemMode = crateStemModeWanted();
+    crateLib->runJob ([this, alive, beat, take, takePpq, bpm, bpb, cp, info, songName, done, stemMode]
     {
         const auto base = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Crate Packs");
         auto folder = base.getChildFile (juce::File::createLegalFileName ((songName.isNotEmpty() ? songName + " - " : juce::String()) + beat->name)).getNonexistentSibling (false);
@@ -2780,7 +2782,9 @@ juce::String SolutionAudioProcessor::crateExportPack (std::function<void (juce::
         // 2. its stems (the split that's ready, or one made now)
         const SolutionDSP::Crate::StemSet* ss = beat->stems.load();
         std::shared_ptr<SolutionDSP::Crate::StemSet> fresh;
-        if (ss == nullptr) { fresh = SolutionDSP::Crate::StemSeparator::split (beat->audio, beat->sampleRate, nullptr, [alive] { return alive.expired(); }); ss = fresh.get(); }
+        if (ss == nullptr) { int used = 0; juce::String note;
+                             fresh = SolutionDSP::Crate::AIStems::make (beat->path, beat->audio, beat->sampleRate, stemMode, nullptr, [alive] { return alive.expired(); }, used, note); ss = fresh.get();
+                             if (note.isNotEmpty()) problems.add ("stems: " + note); }
         if (alive.expired()) return;
         if (ss != nullptr)
         {
@@ -2832,26 +2836,61 @@ void SolutionAudioProcessor::crateStemParams (SolutionDSP::Crate::CrateCore::Par
     cp.stemGain = { g ("crate_stem_drums"), g ("crate_stem_bass"), g ("crate_stem_vocal"), g ("crate_stem_music") };
 }
 
+int SolutionAudioProcessor::crateStemModeWanted() const
+{
+    return pv ("crate_stem_mode") > 0.5f ? SolutionDSP::Crate::AIStems::clean : SolutionDSP::Crate::AIStems::fast;
+}
+
+juce::String SolutionAudioProcessor::crateStemCacheInfo() const
+{
+    const auto n = SolutionDSP::Crate::AIStems::cacheCount();
+    return juce::String (n) + (n == 1 ? " beat" : " beats") + " · " + juce::File::descriptionOfSizeInBytes (SolutionDSP::Crate::AIStems::cacheBytes());
+}
+
+int SolutionAudioProcessor::crateStemCacheClear() { return SolutionDSP::Crate::AIStems::clearCache(); }
+
+// The one-click setup that ships with the installer (the optional "AI stems" part), or none.
+juce::File SolutionAudioProcessor::crateAiSetupFile()
+{
+    for (auto base : { juce::File::getSpecialLocation (juce::File::commonApplicationDataDirectory).getChildFile ("Billet Audio Works").getChildFile ("The Solution").getChildFile ("AI Stems"),
+                       SolutionDSP::Crate::AIStems::vendorDataFolder().getChildFile ("AI Stems") })
+        if (base.getChildFile ("Set up AI stems.bat").existsAsFile()) return base.getChildFile ("Set up AI stems.bat");
+    return {};
+}
+
 void SolutionAudioProcessor::crateStemsTick()
 {
+    // splits that were swapped out: free them once the audio thread can't still be reading them
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    crateStemGrave.erase (std::remove_if (crateStemGrave.begin(), crateStemGrave.end(), [now] (const auto& g) { return now - g.first > 2000.0; }), crateStemGrave.end());
+    if (crateAiCheckTicks-- <= 0) { crateAiCheckTicks = 300; crateAiHelper.store (SolutionDSP::Crate::AIStems::findHelper().ok()); crateAiSetupThere.store (crateAiSetupFile().existsAsFile()); }   // every ~10 s: picks up a fresh setup
+    const int mode = crateStemModeWanted();
     if (crateStemBusy.load())
-    {   // the beat changed (or stems went off) while splitting: stop that split, the new beat gets its own
-        if (pv ("crate_stems") < 0.5f || crateNow == nullptr || crateNow->path != crateStemPath) crateStemGen.fetch_add (1);
+    {   // the beat changed (or stems went off, or FAST/CLEAN flipped) while splitting: stop that split, the new one starts next tick
+        if (pv ("crate_stems") < 0.5f || crateNow == nullptr || crateNow->path != crateStemPath || crateNow->stemsAsked != mode) crateStemGen.fetch_add (1);
         return;
     }
-    if (pv ("crate_stems") < 0.5f || crateNow == nullptr || crateLib == nullptr || crateNow->stems.load() != nullptr) return;
+    if (pv ("crate_stems") < 0.5f || crateNow == nullptr || crateLib == nullptr) return;
     SolutionDSP::Crate::BeatPtr b = crateNow;
-    crateStemBusy.store (true); crateStemProgress.store (0.0f); crateStemPath = b->path;
+    if (b->stems.load() != nullptr && b->stemsAsked == mode) return;
+    crateStemBusy.store (true); crateStemProgress.store (0.0f); crateStemPath = b->path; b->stemsAsked = mode; crateStemNote = {};
     std::weak_ptr<bool> alive = crateAlive;
     const int gen = crateStemGen.load();
-    crateLib->runJob ([this, alive, b, gen]
+    crateLib->runJob ([this, alive, b, gen, mode]
     {
-        auto ss = SolutionDSP::Crate::StemSeparator::split (b->audio, b->sampleRate, &crateStemProgress,
-                                                           [alive, this, gen] { return alive.expired() || crateStemGen.load() != gen; });
-        juce::MessageManager::callAsync ([this, alive, b, ss]
+        int used = mode; juce::String note;
+        auto ss = SolutionDSP::Crate::AIStems::make (b->path, b->audio, b->sampleRate, mode, &crateStemProgress,
+                                                     [alive, this, gen] { return alive.expired() || crateStemGen.load() != gen; }, used, note);
+        juce::MessageManager::callAsync ([this, alive, b, ss, used, note, gen]
         {
             if (alive.expired()) return;
-            if (ss != nullptr) { b->stemsKeep = ss; b->stems.store (ss.get(), std::memory_order_release); }
+            if (ss != nullptr && crateStemGen.load() == gen)
+            {
+                if (b->stemsKeep != nullptr) crateStemGrave.push_back ({ juce::Time::getMillisecondCounterHiRes(), b->stemsKeep });
+                b->stems.store (ss.get(), std::memory_order_release); b->stemsKeep = ss; b->stemsUsed = used;
+                crateStemNote = note;
+            }
+            else if (ss == nullptr) b->stemsAsked = -1;      // cancelled: ask again next tick
             crateStemBusy.store (false);
         });
     });
@@ -2953,6 +2992,10 @@ juce::var SolutionAudioProcessor::crateStatus() const
     o->setProperty ("error", crateError);
     o->setProperty ("stemsReady", crateNow != nullptr && crateNow->stems.load() != nullptr);
     o->setProperty ("stemsBusy", crateStemBusy.load()); o->setProperty ("stemsProgress", std::round (crateStemProgress.load() * 100.0f));
+    o->setProperty ("stemsUsed", crateNow != nullptr && crateNow->stems.load() != nullptr ? crateNow->stemsUsed : -1);
+    o->setProperty ("stemsNote", crateStemNote);
+    o->setProperty ("aiStems", crateAiHelper.load());
+    o->setProperty ("aiSetup", crateAiSetupThere.load());
     o->setProperty ("stemsMono", crateNow != nullptr && crateNow->audio.getNumChannels() < 2);
     if (crateVocLib != nullptr) { o->setProperty ("vScanning", crateVocLib->isScanning()); o->setProperty ("vScanDone", crateVocLib->scanDone()); o->setProperty ("vScanTotal", crateVocLib->scanTotal()); o->setProperty ("vScanPaused", crateVocLib->isPaused()); }
     if (crateLib != nullptr) { o->setProperty ("scanning", crateLib->isScanning()); o->setProperty ("scanDone", crateLib->scanDone()); o->setProperty ("scanTotal", crateLib->scanTotal()); o->setProperty ("scanPaused", crateLib->isPaused()); }
@@ -3370,7 +3413,8 @@ juce::String SolutionAudioProcessor::crateVersionsPack (const juce::StringArray&
     crateVerDone.store (0); crateVerTotal.store (paths.size()); crateVerProgress.store (0.0f); crateVerCancel.store (false);
     std::weak_ptr<bool> alive = crateAlive;
     auto* lib = crateLib.get();
-    lib->runJob ([this, alive, lib, paths, take, cp, moveVocals, folder, name, splitEach]
+    const int stemMode = crateStemModeWanted();
+    lib->runJob ([this, alive, lib, paths, take, cp, moveVocals, folder, name, splitEach, stemMode]
     {
         juce::StringArray sheet;
         sheet.add ("THE CRATE - VERSIONS PACK: " + name);
@@ -3383,8 +3427,12 @@ juce::String SolutionAudioProcessor::crateVersionsPack (const juce::StringArray&
             ++i; juce::String err; auto beat = lib->decode (juce::File (p), err);
             if (beat == nullptr) { sheet.add (juce::String (i) + ". " + juce::File (p).getFileName() + " - " + err); crateVerDone.fetch_add (1); continue; }
             if (splitEach)
-                if (auto ss = SolutionDSP::Crate::StemSeparator::split (beat->audio, beat->sampleRate, nullptr, [this] { return crateVerCancel.load(); }))
+            {
+                int used = 0; juce::String note;
+                if (auto ss = SolutionDSP::Crate::AIStems::make (beat->path, beat->audio, beat->sampleRate, stemMode, nullptr, [this] { return crateVerCancel.load(); }, used, note))
                 { beat->stemsKeep = ss; beat->stems.store (ss.get(), std::memory_order_release); }
+                if (note.isNotEmpty()) sheet.add ("   (stems: " + note + ")");
+            }
             auto out = folder.getChildFile (juce::File::createLegalFileName (juce::String (i).paddedLeft ('0', 2) + " " + name + " - " + beat->name + ".wav"));
             const auto r = SolutionDSP::Crate::renderVersion (take, *beat, cp, moveVocals, out, &crateVerProgress, [this] { return crateVerCancel.load(); });
             SolutionDSP::Crate::Entry e; lib->find (p, e);

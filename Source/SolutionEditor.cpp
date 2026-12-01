@@ -1232,6 +1232,25 @@ void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
         if (err.isNotEmpty()) emitToViews ("crateError", juce::var (err)); else emitToViews ("crateError", juce::var ("OK:Making the pack: beat, stems, vocal, rough mix..."));
     }
     else if (cmd == "openPack") { if (lastPackFolder.isDirectory()) lastPackFolder.revealToUser(); }
+    // CLEAN (AI) stems: the cache, the one-click setup, the log
+    else if (cmd == "stemCache") emitToViews ("crateStemCache", juce::var (audioProcessor.crateStemCacheInfo()));
+    else if (cmd == "stemCacheClear")
+    {
+        const int n = audioProcessor.crateStemCacheClear();
+        emitToViews ("crateError", juce::var ("OK:Stem cache cleared (" + juce::String (n) + " split" + (n == 1 ? "" : "s") + ") - beats split again the next time they play"));
+        emitToViews ("crateStemCache", juce::var (audioProcessor.crateStemCacheInfo()));
+    }
+    else if (cmd == "aiSetup")
+    {
+        const auto f = SolutionAudioProcessor::crateAiSetupFile();
+        if (f.existsAsFile()) { f.startAsProcess(); emitToViews ("crateError", juce::var ("OK:AI stems setup opened in its own window (about 3 GB, one time). CLEAN turns on by itself when it finishes.")); }
+        else emitToViews ("crateError", juce::var ("The AI stems setup isn't installed - run the Solution installer again and tick \"AI stems (CLEAN)\""));
+    }
+    else if (cmd == "aiLog")
+    {
+        const auto f = SolutionDSP::Crate::AIStems::logFile();
+        if (f.existsAsFile()) f.revealToUser(); else { f.getParentDirectory().createDirectory(); f.getParentDirectory().revealToUser(); }
+    }
     else if (cmd == "openClips") { if (lastClipFile.existsAsFile()) lastClipFile.revealToUser(); else { auto d = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Crate Clips"); d.createDirectory(); d.revealToUser(); } }
     else if (cmd == "preview") audioProcessor.crateSetPreview ((bool) obj->getProperty ("on"));
     else if (cmd == "stars") lib->setStars (path, (int) obj->getProperty ("stars"));

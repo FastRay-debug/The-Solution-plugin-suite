@@ -41,6 +41,7 @@
 #include "CrateRender.h"
 #include "CrateDj.h"
 #include "CrateAlign.h"
+#include "CrateAIStems.h"
 #include "VoidCore.h"
 #include "OrbitCore.h"
 #include "LandCore.h"
@@ -429,7 +430,7 @@ public:
 
     // Saved-state format version. Bump it and extend migrateState() whenever a
     // parameter is renamed, removed or changes range, so old sessions still load.
-    static constexpr int stateVersion = 36;  // v36: sleep when silent (idle_sleep)  // v35: Crate stems (drums / bass / vocal / music levels)  // v34: The Loft and Innerspace engines  // v33: The Crate beat swapper  // v32: surround / Atmos / ambisonic output  // v31: Foley from picture  // v30: sidechain over Rack Link  // v29: The Bridge plugin hosting  // v28: The Land outdoor acoustics  // v27: The Matrix modulation  // v26: The Orbit tube + Regen Throttle loop  // v25: The Void acoustic modeller  // v24: The Mosaic spectral morph  // v23: The Aether particle cloud + delay  // v22: The Anchor clipper suite  // v21: The Bunker core (sub synth, dynamic lows, split-core M/S)  // v20: Auto Safe Mode  // v19: AI Analyze (cues, emotional resonance)  // v18: dialogue ducking + transient shaper, v17: lookahead limiter, v16: Infrasonic Lift, v15: stage creature, v14: DQS  // v12: Safe Bounce, v13: 3D stage (distance, motion)  // v7 115 Hz notch, v8 Pro Tricks, v9 listening rooms, v10 Unmask, v11 Auto-Align
+    static constexpr int stateVersion = 37;  // v37: Crate CLEAN (AI) stems + stem cache  // v36: sleep when silent (idle_sleep)  // v35: Crate stems (drums / bass / vocal / music levels)  // v34: The Loft and Innerspace engines  // v33: The Crate beat swapper  // v32: surround / Atmos / ambisonic output  // v31: Foley from picture  // v30: sidechain over Rack Link  // v29: The Bridge plugin hosting  // v28: The Land outdoor acoustics  // v27: The Matrix modulation  // v26: The Orbit tube + Regen Throttle loop  // v25: The Void acoustic modeller  // v24: The Mosaic spectral morph  // v23: The Aether particle cloud + delay  // v22: The Anchor clipper suite  // v21: The Bunker core (sub synth, dynamic lows, split-core M/S)  // v20: Auto Safe Mode  // v19: AI Analyze (cues, emotional resonance)  // v18: dialogue ducking + transient shaper, v17: lookahead limiter, v16: Infrasonic Lift, v15: stage creature, v14: DQS  // v12: Safe Bounce, v13: 3D stage (distance, motion)  // v7 115 Hz notch, v8 Pro Tricks, v9 listening rooms, v10 Unmask, v11 Auto-Align
 
     // UI-only settings (e.g. chosen skin) saved with the session. Message thread only.
     juce::String getUiProperty (const juce::String& key) const { return apvts.state.getProperty ("ui_" + key).toString(); }
@@ -604,6 +605,15 @@ private:
     void crateStemParams (SolutionDSP::Crate::CrateCore::Params& cp);
     void crateStemsTick();
     std::atomic<bool> crateStemBusy { false }; std::atomic<float> crateStemProgress { 0.0f }; std::atomic<int> crateStemGen { 0 }; juce::String crateStemPath;
+    juce::String crateStemNote;                                   // why CLEAN fell back to FAST (shown under the stems row)
+    std::vector<std::pair<double, std::shared_ptr<const SolutionDSP::Crate::StemSet>>> crateStemGrave;   // replaced splits, kept 2 s so the audio thread is done with them
+    std::atomic<bool> crateAiHelper { false }, crateAiSetupThere { false }; int crateAiCheckTicks = 0;
+public:
+    int crateStemModeWanted() const;
+    juce::String crateStemCacheInfo() const;
+    int crateStemCacheClear();
+    static juce::File crateAiSetupFile();
+private:
     std::atomic<int> crateVerDone { 0 }, crateVerTotal { 0 }; std::atomic<float> crateVerProgress { 0.0f }; std::atomic<bool> crateVerCancel { false };
     juce::File crateLastVersions;
     // dig history (this session)

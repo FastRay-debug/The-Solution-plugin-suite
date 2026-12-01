@@ -17,6 +17,7 @@
 #include "../Source/CrateLibrary.h"
 #include "../Source/CrateDj.h"
 #include <atomic>
+#include <thread>
 #include <complex>
 #include <cstdio>
 #include <cstdlib>
@@ -3072,6 +3073,135 @@ static void testCrateVersions()
 
 
 
+// CLEAN (AI) stems: the cache, the helper process (a fake helper stands in for Demucs), falling back to FAST, cancel
+static void testCrateAIStems()
+{
+    using namespace SolutionDSP::Crate;
+    std::printf ("The Crate CLEAN stems + stem cache...\n");
+    auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("crate_ai_" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+    dir.createDirectory();
+    const auto cache = dir.getChildFile ("cache");
+    setenv ("BILLET_STEM_CACHE", cache.getFullPathName().toRawUTF8(), 1);
+    // a beat file on disk (its path, size and date make the cache key)
+    const double sr = 44100.0; const int len = (int) (sr * 3);
+    juce::AudioBuffer<float> a (2, len);
+    for (int i = 0; i < len; ++i) { a.setSample (0, i, 0.4f * (float) std::sin (0.031 * i)); a.setSample (1, i, 0.3f * (float) std::sin (0.017 * i)); }
+    const auto beatFile = dir.getChildFile ("beat.wav");
+    { juce::WavAudioFormat wav; std::unique_ptr<juce::OutputStream> os (beatFile.createOutputStream());
+      std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), sr, 2, 24, {}, 0)); os.release(); w->writeFromAudioSampleBuffer (a, 0, len); }
+    const auto path = beatFile.getFullPathName();
+
+    // 1. cache round trip, and a wrong shape is refused
+    {
+        auto s = StemSeparator::split (a, sr);
+        const auto f = AIStems::cacheFile (path, AIStems::fast);
+        EXPECT (AIStems::saveCache (f, *s), "stem cache: saved");
+        auto back = AIStems::loadCache (f, 2, len);
+        bool same = back != nullptr;
+        for (int st = 0; same && st < StemSet::numStored; ++st) same = back->s[(size_t) st][0] == s->s[(size_t) st][0] && back->s[(size_t) st][1] == s->s[(size_t) st][1];
+        EXPECT (same, "stem cache: loads back exactly");
+        EXPECT (AIStems::loadCache (f, 2, len - 1) == nullptr && AIStems::loadCache (f, 1, len) == nullptr, "stem cache: a different shape isn't used");
+        EXPECT (AIStems::cacheKey (path, 0) != AIStems::cacheKey (path, 1), "stem cache: FAST and CLEAN are kept apart");
+        AIStems::clearCache();
+        EXPECT (AIStems::cacheCount() == 0, "stem cache: cleared");
+    }
+    // 2. CLEAN with no helper set up: FAST is used and the reason is given; the second time comes from the cache
+    {
+        setenv ("BILLET_STEM_HELPER_PY", dir.getChildFile ("missing_python").getFullPathName().toRawUTF8(), 1);
+        setenv ("BILLET_STEM_HELPER_SCRIPT", dir.getChildFile ("missing.py").getFullPathName().toRawUTF8(), 1);
+        int used = -1; juce::String note;
+        auto s = AIStems::make (path, a, sr, AIStems::clean, nullptr, {}, used, note);
+        EXPECT (s != nullptr && used == AIStems::fast && note.contains ("FAST"), "CLEAN without the helper: falls back to FAST and says so (used %d, '%s')", used, note.toRawUTF8());
+        EXPECT (AIStems::cacheFile (path, AIStems::fast).existsAsFile(), "CLEAN without the helper: the FAST split is cached");
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        int used2 = -1; juce::String note2;
+        auto s2 = AIStems::make (path, a, sr, AIStems::fast, nullptr, {}, used2, note2);
+        const auto ms = juce::Time::getMillisecondCounterHiRes() - t0;
+        EXPECT (s2 != nullptr && s2->s[0][0] == s->s[0][0], "stem cache: the second split of a beat comes back the same");
+        std::printf ("    cached split loaded in %.1f ms\n", ms);
+        EXPECT (ms < 200.0, "stem cache: a cached beat is quick (%.0f ms)", ms);
+    }
+    // 3. CLEAN through a helper process (a stand-in for Demucs with the same files in and out)
+    const auto py = juce::File ("/usr/bin/python3");
+    if (py.existsAsFile())
+    {
+        const auto helper = dir.getChildFile ("fake_stems.py");
+        helper.replaceWithText (R"PY(
+import argparse, struct, sys, time, os
+ap = argparse.ArgumentParser(); ap.add_argument('--in', dest='inp'); ap.add_argument('--out'); ap.add_argument('--progress'); ap.add_argument('--log')
+a = ap.parse_args()
+if os.environ.get('FAKE_FAIL'): sys.exit(3)
+d = open(a.inp, 'rb').read(); pos = 12; fmt = None; data = None
+while pos + 8 <= len(d):
+    cid, n = d[pos:pos+4], struct.unpack('<I', d[pos+4:pos+8])[0]
+    if cid == b'fmt ': fmt = struct.unpack('<HHIIHH', d[pos+8:pos+24])
+    if cid == b'data': data = d[pos+8:pos+8+n]
+    pos += 8 + n + (n & 1)
+tag, ch, sr, _, _, bits = fmt
+assert bits == 32, 'expected float'
+x = struct.unpack('<%df' % (len(data) // 4), data)
+for i in range(10):
+    open(a.progress, 'w').write(str((i + 1) / 10.0))
+    time.sleep(float(os.environ.get('FAKE_SLOW', '0.02')))
+def write(name, g):
+    y = struct.pack('<%df' % len(x), *[v * g for v in x])
+    hdr = struct.pack('<4sI4s4sIHHIIHH4sI', b'RIFF', 36 + len(y), b'WAVE', b'fmt ', 16, 3, ch, sr, sr * ch * 4, ch * 4, 32, b'data', len(y))
+    open(os.path.join(a.out, name), 'wb').write(hdr + y)
+write('drums.wav', 0.5); write('bass.wav', 0.25); write('vocals.wav', 0.125)
+open(a.log, 'a').write('fake helper ok\n')
+)PY");
+        setenv ("BILLET_STEM_HELPER_PY", py.getFullPathName().toRawUTF8(), 1);
+        setenv ("BILLET_STEM_HELPER_SCRIPT", helper.getFullPathName().toRawUTF8(), 1);
+        std::atomic<float> prog { 0.0f };
+        int used = -1; juce::String note;
+        auto s = AIStems::make (path, a, sr, AIStems::clean, &prog, {}, used, note);
+        EXPECT (s != nullptr && used == AIStems::clean && note.isEmpty(), "CLEAN: the helper's split is used (used %d, '%s')", used, note.toRawUTF8());
+        if (s != nullptr)
+        {
+            double err = 0; const float g[3] = { 0.5f, 0.25f, 0.125f };
+            for (int st = 0; st < 3; ++st) for (int c = 0; c < 2; ++c) for (int i = 0; i < len; i += 97) err = std::max (err, (double) std::abs (s->get (st, c, i) - g[st] * a.getSample (c, i)));
+            EXPECT (err < 2.0e-4, "CLEAN: drums / bass / vocal come back from the helper, both channels, in time (worst error %.6f)", err);
+        }
+        EXPECT (prog.load() >= 0.99f, "CLEAN: progress reaches the end (%.2f)", prog.load());
+        EXPECT (AIStems::cacheFile (path, AIStems::clean).existsAsFile(), "CLEAN: the split is cached");
+        EXPECT (AIStems::logFile().loadFileAsString().contains ("CLEAN split ok"), "CLEAN: the log file says what happened");
+        // cancel: the helper is stopped quickly
+        AIStems::clearCache();
+        setenv ("FAKE_SLOW", "1.0", 1);
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        std::atomic<bool> stop { false };
+        std::thread killer ([&stop] { juce::Thread::sleep (400); stop = true; });
+        auto c = AIStems::make (path, a, sr, AIStems::clean, nullptr, [&stop] { return stop.load(); }, used, note);
+        killer.join();
+        const auto ms = juce::Time::getMillisecondCounterHiRes() - t0;
+        EXPECT (c == nullptr && ms < 2500.0, "CLEAN: cancel stops the helper (%.0f ms)", ms);
+        EXPECT (! AIStems::cacheFile (path, AIStems::clean).existsAsFile(), "CLEAN: a cancelled split isn't cached");
+        unsetenv ("FAKE_SLOW");
+        // a helper that fails: FAST is used, with the reason
+        setenv ("FAKE_FAIL", "1", 1);
+        auto f = AIStems::make (path, a, sr, AIStems::clean, nullptr, {}, used, note);
+        EXPECT (f != nullptr && used == AIStems::fast && note.contains ("failed"), "CLEAN: a failed helper falls back to FAST ('%s')", note.toRawUTF8());
+        unsetenv ("FAKE_FAIL");
+    }
+    else std::printf ("    (no python3 here: helper process checks skipped)\n");
+    // 4. the cache keeps itself under its size cap, newest kept
+    {
+        AIStems::clearCache();
+        auto s = StemSeparator::split (a, sr);
+        for (int k = 0; k < 5; ++k)
+        {
+            const auto f = cache.getChildFile ("t" + juce::String (k) + ".bstm"); AIStems::saveCache (f, *s);
+            f.setLastModificationTime (juce::Time::getCurrentTime() - juce::RelativeTime::minutes (10 - k));
+        }
+        const auto one = cache.getChildFile ("t0.bstm").getSize();
+        AIStems::trimCache (one * 2 + 10);
+        EXPECT (AIStems::cacheCount() == 2 && cache.getChildFile ("t4.bstm").existsAsFile() && cache.getChildFile ("t3.bstm").existsAsFile(),
+                "stem cache: trimmed to its cap, newest kept (%d left)", AIStems::cacheCount());
+    }
+    unsetenv ("BILLET_STEM_HELPER_PY"); unsetenv ("BILLET_STEM_HELPER_SCRIPT"); unsetenv ("BILLET_STEM_CACHE");
+    dir.deleteRecursively();
+}
+
 static void testCrateClipAudio()
 {
     using namespace CrateTest;
@@ -3440,6 +3570,7 @@ int main()
     testCrate();
     testCrateLibrary();
     testCrateStems();
+    testCrateAIStems();
     testSleepAndLoad();
     testCrateStructure();
     testCrateVersions();

@@ -455,6 +455,15 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
   all four at 0 dB the beat is untouched. The vocal stem is whatever is sung or played in the centre of a stereo file, so a
   lead synth in the middle can land there too, and a mono file has no vocal stem. The Versions Pack renders with the same stem
   levels. (The DJ decks always play the full track.)
+- **FAST / CLEAN (Shift+S, the button next to ◫ STEMS):** **FAST** is the split described above. **CLEAN** uses an AI model
+  (Demucs, free and open source) for much cleaner vocals, drums and bass: about 10-30 seconds per beat with an NVIDIA graphics
+  card, a few minutes without one. It runs on your computer; nothing is uploaded. CLEAN needs a **one-time setup** (free,
+  about 3 GB): tick **"AI stems for The Crate (CLEAN)"** in the Solution installer, then click **⤓ SET UP AI STEMS** in The
+  Crate (or Start menu > *Set up AI stems*). Until it's set up, or if a split ever fails, The Crate uses FAST and the chip
+  says why. **Every split is saved**, so a beat you've split before is instant, FAST or CLEAN. **▣ SAVED** shows how much is
+  saved (up to 4 GB, the oldest go first); **Shift+click** clears it; **Alt+click** opens the AI stems log. The 📦 Pack and the
+  Versions Pack use the same choice. To take it all off your computer: Start menu > *Remove AI stems* (sends it to the Recycle
+  Bin).
 - **Drag a vocal file onto the Crate screen** to teach it your song only: a DAW-bounced WAV lands where it was bounced from; any
   other file is found in your song the moment you press play. The first time you open The Crate, a card suggests this and
   auto-align; turn either off any time.
@@ -654,6 +663,7 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 | B | Switch the list: beats · vocal library |
 | Shift+G | Snap size for sliding (1 / 5 / 10 / 25 ms · ¼ / ½ / 1 beat · 1 bar) |
 | S · I | Stems on/off · instrumental (vocal stem off/on) |
+| Shift+S | Stems FAST · CLEAN (AI) |
 | Y · Shift+Y | Video panel · make a promo clip |
 | P | Simple view · Pro view |
 | Q | A/B: flip to the last beat now |
