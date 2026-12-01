@@ -41,7 +41,8 @@ private:
     juce::MemoryBlock crateDropBytes; juce::String crateDropId; int crateDropParts = 0;   // a vocal dropped on the Crate screen, arriving in pieces
     void handleCrateCommand (const juce::var& data);
     void sendCrateList();
-    int crateListSent = -1;
+    void sendCrateVocalList();
+    int crateListSent = -1, crateVocalListSent = -1;
     void sendAssistantState();
     void sendCharacterState (const juce::String& message = {});
     void sendRemoteState (const juce::String& error = {});

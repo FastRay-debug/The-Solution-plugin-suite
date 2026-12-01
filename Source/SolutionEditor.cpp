@@ -1045,6 +1045,35 @@ void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
     if (lib == nullptr) { audioProcessor.cratePlay ({}, true); lib = audioProcessor.crateLibrary(); }   // creates the library
     if (lib == nullptr) return;
     if (cmd == "list") sendCrateList();
+    else if (cmd.startsWith ("v") && cmd.length() > 1 && juce::CharacterFunctions::isUpperCase (cmd[1]))
+    {   // the vocal library: same as the beat crate, its own folders and index
+        auto* vl = audioProcessor.crateVocalLibrary();
+        if (cmd == "vList") sendCrateVocalList();
+        else if (cmd == "vAddFolder")
+        {
+            crateChooser = std::make_unique<juce::FileChooser> ("Add a folder of vocal takes to The Crate's vocal library", juce::File::getSpecialLocation (juce::File::userMusicDirectory));
+            crateChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this] (const juce::FileChooser& fc)
+            {
+                if (fc.getResult().isDirectory()) audioProcessor.crateVocalLibrary()->addFolder (fc.getResult());
+                sendCrateVocalList();
+            });
+        }
+        else if (cmd == "vAddPath") { juce::File f (path); if (f.exists()) vl->addFiles ({ f }); sendCrateVocalList(); }
+        else if (cmd == "vRemoveFolder") { vl->removeFolder (path); sendCrateVocalList(); }
+        else if (cmd == "vRescan") vl->rescan();
+        else if (cmd == "vCancelScan") { vl->cancelScan(); emitToViews ("crateError", juce::var ("OK:Scan stopped - the takes analysed so far are in your vocal library. ⟳ picks it up again.")); }
+        else if (cmd == "vStars") vl->setStars (path, (int) obj->getProperty ("stars"));
+        else if (cmd == "vNotes") vl->setNotes (path, obj->getProperty ("notes").toString(), {}, {});
+        else if (cmd == "vLoad")
+        {
+            const juce::File f (path);
+            if (! f.existsAsFile()) { emitToViews ("crateError", juce::var ("That take isn't there any more: " + f.getFileName())); return; }
+            vl->notePlayed (path);
+            emitToViews ("crateError", audioProcessor.crateLoadVocalFile (f, "auto"));
+            sendCrateVocalList();
+        }
+        return;
+    }
     else if (cmd == "addFolder")
     {
         crateChooser = std::make_unique<juce::FileChooser> ("Add a folder of beats to The Crate", juce::File::getSpecialLocation (juce::File::userMusicDirectory));
@@ -1152,6 +1181,28 @@ void SolutionAudioProcessorEditor::sendCrateList()
     auto* root = new juce::DynamicObject();
     root->setProperty ("folders", folders); root->setProperty ("items", items);
     emitToViews ("crateList", juce::var (root));
+}
+
+void SolutionAudioProcessorEditor::sendCrateVocalList()
+{
+    auto* lib = audioProcessor.crateVocalLibrary(); if (lib == nullptr) return;
+    crateVocalListSent = lib->changeCount();
+    juce::Array<juce::var> items, folders;
+    for (auto& f : lib->getFolders()) folders.add (f);
+    auto r1 = [] (double v, double k) { return std::round (v * k) / k; };
+    for (auto& e : lib->entries())
+    {
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("p", e.path); o->setProperty ("n", e.name); o->setProperty ("ok", e.analysed); o->setProperty ("bad", e.failed);
+        o->setProperty ("f", juce::File (e.path).getParentDirectory().getFileName());
+        o->setProperty ("bpm", r1 (e.a.bpm, 10)); o->setProperty ("k", e.a.key); o->setProperty ("len", r1 (e.a.lengthSec, 10)); o->setProperty ("lufs", r1 (e.a.lufs, 10));
+        o->setProperty ("st", e.stars); o->setProperty ("no", e.notes); o->setProperty ("pl", e.plays); o->setProperty ("lp", (double) e.lastPlayedMs);
+        o->setProperty ("m", (double) e.modMs);
+        items.add (juce::var (o));
+    }
+    auto* root = new juce::DynamicObject();
+    root->setProperty ("folders", folders); root->setProperty ("items", items);
+    emitToViews ("crateVocalList", juce::var (root));
 }
 
 void SolutionAudioProcessorEditor::sendAssistantState()
@@ -1479,6 +1530,7 @@ void SolutionAudioProcessorEditor::timerCallback()
     {
         payload->setProperty ("crate", audioProcessor.crateStatus());
         if (auto* lib = audioProcessor.crateLibrary()) if (lib->changeCount() != crateListSent) sendCrateList();
+        if (auto* vl = audioProcessor.crateVocalLibraryIfOpen()) if (vl->changeCount() != crateVocalListSent) sendCrateVocalList();
     }
     payload->setProperty ("bunkerShelf", std::round (audioProcessor.bunkerShelfDb.load() * 10.0f) / 10.0f);
     {

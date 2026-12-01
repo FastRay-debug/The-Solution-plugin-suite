@@ -1,0 +1,34 @@
+Now make the look-inside parts for all 11 plugins, the same way as The Bunker parts: each unit taken apart into separate pieces that stack back together exactly. Do all 11 in one go, in the order below, without stopping and without asking me anything. After each zip, go straight on to the next plugin until all 11 are done.
+
+Use the final left view you made for each plugin in this chat (<id>_left.png, the 3/4 view from the left) as the master. Every part must use exactly that camera angle, perspective, lens, lighting and scale, so the parts line up perfectly when stacked on top of that left view. Keep each unit's real shape, materials, colours and signature parts exactly as they are in its left view. Do not redesign anything.
+
+THE 10 IMAGES FOR EACH PLUGIN
+1. <id>_parts_assembled.png: the complete unit fully assembled and closed, matching its left view exactly.
+2. <id>_parts_faceplate.png: only the front control panel on its own, floating, with exactly the same 9 knobs, 6 toggle switches, windows and meters in the same places as the left view.
+3. <id>_parts_lid.png: only the top cover or body shell on its own (the outer housing with the badge), with the face opening empty so you can see through it to the green background.
+4. <id>_parts_card1.png to 8. <id>_parts_card5.png: five small circuit cards, each one on its own, standing upright as if plugged into a slot. Black circuit board, gold edge connector, glowing traces in the unit's own accent colour. Make each of the five clearly different: card 1 with a chrome transformer, card 2 with a large glowing chip and a copper coil, card 3 with a tiny analog needle meter, card 4 with rows of tiny LEDs, card 5 with a heatsinked chip and one red LED.
+9. <id>_parts_board.png: only the main motherboard on its own: black board with five empty card slots, glowing traces in the unit's accent colour, gold pads, small components around the edges.
+10. <id>_parts_chassis.png: only the empty bottom tray on its own, in the unit's own body material and colour, with nothing inside.
+
+RULES FOR EVERY IMAGE
+- Photorealistic 3D product render, crisp and sharp, 16:9, about 1376 x 768.
+- Only the one part asked for, with a small margin around it, in the same position it sits in on the assembled unit.
+- Background: solid flat pure green #00FF00, completely even. No shadow, no floor, no reflections on the background.
+- Meters show their face and scale but NO needle. Windows, screens and the XY pad are plain black glass with nothing on them. No cables.
+- The only writing: the badge name once on the lid, and one small plate reading BILLET AUDIO WORKS. No labels, no numbers, no callout lines, no car-maker or audio brand names or logos, no watermarks.
+
+CHECK BEFORE EACH ZIP
+Count the knobs and switches on images 1 and 2: exactly 9 knobs and exactly 6 toggle switches, in the same places as the left view. If not, fix it and count again.
+
+THE 11 PLUGINS, IDS AND ZIP NAMES
+1. THE STAGE: id stage, zip the_stage_parts.zip
+2. THE LAND: id land, zip the_land_parts.zip
+3. THE LOFT: id loft, zip the_loft_parts.zip
+4. THE ORBIT: id orbit, zip the_orbit_parts.zip
+5. THE BRIDGE: id bridge, zip the_bridge_parts.zip (keep the T-bar shifter on the faceplate)
+6. THE VOID: id void, zip the_void_parts.zip
+7. THE ANCHOR: id anchor, zip the_anchor_parts.zip
+8. THE AETHER: id aether, zip the_aether_parts.zip (the tape reels and tubes stay on the lid)
+9. THE MOSAIC: id mosaic, zip the_mosaic_parts.zip (keep the square XY pad on the faceplate)
+10. INNERSPACE: id innerspace, zip innerspace_parts.zip
+11. THE SCOPE: id scope, zip the_scope_parts.zip (keep the wide screen and the arc gauge on the faceplate)

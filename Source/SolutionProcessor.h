@@ -243,6 +243,13 @@ public:
     // ---- The Crate: beat swapper (message thread API)
     bool isCrate() const { return moduleId == SolutionDSP::ModuleId::Crate; }
     SolutionDSP::Crate::Library* crateLibrary() { return crateLib.get(); }
+    // Vocal library: folders of vocal takes, organised like the beat crate (its own index: Crate/vocals_index.json)
+    SolutionDSP::Crate::Library* crateVocalLibraryIfOpen() { return crateVocLib.get(); }
+    SolutionDSP::Crate::Library* crateVocalLibrary()
+    {
+        if (crateVocLib == nullptr) crateVocLib = std::make_unique<SolutionDSP::Crate::Library> (SolutionVendor::userFolder ("Crate").getChildFile ("vocals_index.json"));
+        return crateVocLib.get();
+    }
     // Loads a beat in the background and plays it (on the next bar unless `immediate`). Calls back with "" or an error.
     void cratePlay (const juce::String& path, bool immediate, std::function<void (juce::String)> done = {});
     void crateStop();
@@ -405,7 +412,7 @@ public:
 
     // Saved-state format version. Bump it and extend migrateState() whenever a
     // parameter is renamed, removed or changes range, so old sessions still load.
-    static constexpr int stateVersion = 34;  // v34: The Loft and Innerspace engines  // v33: The Crate beat swapper  // v32: surround / Atmos / ambisonic output  // v31: Foley from picture  // v30: sidechain over Rack Link  // v29: The Bridge plugin hosting  // v28: The Land outdoor acoustics  // v27: The Matrix modulation  // v26: The Orbit tube + Regen Throttle loop  // v25: The Void acoustic modeller  // v24: The Mosaic spectral morph  // v23: The Aether particle cloud + delay  // v22: The Anchor clipper suite  // v21: The Bunker core (sub synth, dynamic lows, split-core M/S)  // v20: Auto Safe Mode  // v19: AI Analyze (cues, emotional resonance)  // v18: dialogue ducking + transient shaper, v17: lookahead limiter, v16: Infrasonic Lift, v15: stage creature, v14: DQS  // v12: Safe Bounce, v13: 3D stage (distance, motion)  // v7 115 Hz notch, v8 Pro Tricks, v9 listening rooms, v10 Unmask, v11 Auto-Align
+    static constexpr int stateVersion = 35;  // v35: Crate stems (drums / bass / vocal / music levels)  // v34: The Loft and Innerspace engines  // v33: The Crate beat swapper  // v32: surround / Atmos / ambisonic output  // v31: Foley from picture  // v30: sidechain over Rack Link  // v29: The Bridge plugin hosting  // v28: The Land outdoor acoustics  // v27: The Matrix modulation  // v26: The Orbit tube + Regen Throttle loop  // v25: The Void acoustic modeller  // v24: The Mosaic spectral morph  // v23: The Aether particle cloud + delay  // v22: The Anchor clipper suite  // v21: The Bunker core (sub synth, dynamic lows, split-core M/S)  // v20: Auto Safe Mode  // v19: AI Analyze (cues, emotional resonance)  // v18: dialogue ducking + transient shaper, v17: lookahead limiter, v16: Infrasonic Lift, v15: stage creature, v14: DQS  // v12: Safe Bounce, v13: 3D stage (distance, motion)  // v7 115 Hz notch, v8 Pro Tricks, v9 listening rooms, v10 Unmask, v11 Auto-Align
 
     // UI-only settings (e.g. chosen skin) saved with the session. Message thread only.
     juce::String getUiProperty (const juce::String& key) const { return apvts.state.getProperty ("ui_" + key).toString(); }
@@ -546,7 +553,7 @@ private:
     double autoStageSum = 0.0; long long autoStageCount = 0;
     // ---- The Crate
     SolutionDSP::Crate::CrateCore crateCore;
-    std::unique_ptr<SolutionDSP::Crate::Library> crateLib;
+    std::unique_ptr<SolutionDSP::Crate::Library> crateLib, crateVocLib;
     std::vector<SolutionDSP::Crate::BeatPtr> crateKeep;       // message thread keeps every beat the audio thread might use
     SolutionDSP::Crate::BeatPtr crateNow;                     // the last beat asked for
     std::atomic<int> crateVocalKey { -1 }; std::atomic<double> crateVocalCents { 0.0 };
@@ -577,6 +584,9 @@ private:
     juce::File crateCapFile;
     void crateFinishCapture();
     // versions pack
+    void crateStemParams (SolutionDSP::Crate::CrateCore::Params& cp);
+    void crateStemsTick();
+    std::atomic<bool> crateStemBusy { false }; std::atomic<float> crateStemProgress { 0.0f }; std::atomic<int> crateStemGen { 0 }; juce::String crateStemPath;
     std::atomic<int> crateVerDone { 0 }, crateVerTotal { 0 }; std::atomic<float> crateVerProgress { 0.0f }; std::atomic<bool> crateVerCancel { false };
     juce::File crateLastVersions;
     // dig history (this session)

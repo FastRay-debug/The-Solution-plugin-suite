@@ -1057,6 +1057,10 @@
     #crateModal button:active, #crateModal button.hit { background: var(--gold) !important; color: #111 !important; transform: scale(0.93); }
     .cr-mix label { display: inline-flex; align-items: center; gap: 5px; font-size: 9px; letter-spacing: .08em; color: var(--mute); }
     .cr-mix input[type=range] { width: 120px; accent-color: var(--gold); }
+    #crStemRow input[type=range] { width: 70px; }
+    #crStemRow b { min-width: 42px; }
+    .cr-stm { font-size: 8px; padding: 1px 5px; }
+    .cr-stm.muted { opacity: .45; text-decoration: line-through; }
     .cr-mix b { min-width: 48px; font: 700 10px ui-monospace, Consolas, monospace; color: var(--gold); text-align: right; }
     .cr-fchip { cursor: pointer; user-select: none; }
     .cr-fchip small { opacity: .6; font-size: 8px; }
@@ -2279,6 +2283,19 @@
               <label>VOCAL <input type="range" data-sync="crate_vocal_level" min="-60" max="12" step="0.1" value="0" oninput="bind('crate_vocal_level', +this.value, '', 1); crShowMix()" ondblclick="crSetParam('crate_vocal_level', 0); crShowMix()"><b id="crMixVocal">0.0 dB</b></label>
               <canvas id="crMixMeter" width="60" height="10" style="width:60px;height:10px;border:1px solid var(--bezel);border-radius:2px;background:#05070a;" data-tip="Beat level right now"></canvas>
             </div>
+            <div class="cr-btns cr-mix" id="crStemRow" data-tip="Stems: The Crate splits the playing beat into drums, bass, vocal and music so you can turn each one up, down or off. It's done here on your computer (no download, no AI model): a few seconds per beat. At 0 dB on all four the beat is untouched.">
+              <span style="color:var(--mute);font-size:8px;letter-spacing:.1em;">STEMS</span>
+              <button id="crStemBtn" onclick="crStemsToggle()" data-tip="Stems on / off (S). On: each beat you play is split once, then these four levels apply. Off: the beat plays as it is.">◫ STEMS: OFF</button>
+              <span id="crStemInfo" class="cr-chip" style="display:none"></span>
+              <span id="crStemCtl" style="display:none;gap:6px;align-items:center;flex-wrap:wrap;">
+                <label><button class="cr-stm" data-stm="crate_stem_drums" data-tip="Drums on / off · Alt+click = solo (only this stem)">DRUMS</button><input type="range" data-sync="crate_stem_drums" min="-60" max="6" step="0.1" value="0" oninput="bind('crate_stem_drums', +this.value, '', 1); crShowStems()" ondblclick="crSetParam('crate_stem_drums', 0); crShowStems()"><b data-stv="crate_stem_drums">0.0 dB</b></label>
+                <label><button class="cr-stm" data-stm="crate_stem_bass" data-tip="Bass / 808 on / off · Alt+click = solo">BASS</button><input type="range" data-sync="crate_stem_bass" min="-60" max="6" step="0.1" value="0" oninput="bind('crate_stem_bass', +this.value, '', 1); crShowStems()" ondblclick="crSetParam('crate_stem_bass', 0); crShowStems()"><b data-stv="crate_stem_bass">0.0 dB</b></label>
+                <label><button class="cr-stm" data-stm="crate_stem_vocal" data-tip="Vocal (the singing / rapping in the centre of a full song, or a producer tag) on / off · Alt+click = solo · stereo files only">VOCAL</button><input type="range" data-sync="crate_stem_vocal" min="-60" max="6" step="0.1" value="0" oninput="bind('crate_stem_vocal', +this.value, '', 1); crShowStems()" ondblclick="crSetParam('crate_stem_vocal', 0); crShowStems()"><b data-stv="crate_stem_vocal">0.0 dB</b></label>
+                <label><button class="cr-stm" data-stm="crate_stem_music" data-tip="Music (keys, pads, melody, FX - everything else) on / off · Alt+click = solo">MUSIC</button><input type="range" data-sync="crate_stem_music" min="-60" max="6" step="0.1" value="0" oninput="bind('crate_stem_music', +this.value, '', 1); crShowStems()" ondblclick="crSetParam('crate_stem_music', 0); crShowStems()"><b data-stv="crate_stem_music">0.0 dB</b></label>
+                <button onclick="crInstrumental()" data-tip="Instrumental (I): turns the vocal stem off - a full song becomes a beat you can swap under your song">INSTRUMENTAL</button>
+                <button onclick="crStemsReset()" data-tip="All four stems back to 0 dB">⟲</button>
+              </span>
+            </div>
             <div class="cr-btns" id="crSongRow">
               <span style="color:var(--mute);font-size:8px;letter-spacing:.1em;">MY SONG</span>
               <span id="crSongInfo" style="font-size:9px;color:var(--mute);"></span>
@@ -2347,16 +2364,17 @@
       </div>
       <div class="cr-browser">
         <div class="cr-tools">
+          <span class="cr-seg" data-tip="What the list shows (B): your beats, or your vocal library (folders of vocal takes - click one to load it under the beats)"><button data-brw="beats" onclick="crSetBrowse('beats')">BEATS</button><button data-brw="vocals" onclick="crSetBrowse('vocals')">🎤 VOCALS</button></span>
           <input type="search" id="crSearch" placeholder="Search beats…  (/)" oninput="crRender()">
           <label style="display:flex;gap:2px;align-items:center;" data-tip="Only beats you starred"><input type="checkbox" id="crOnlyStar" onchange="crRender()">★ only</label>
-          <label style="display:flex;gap:2px;align-items:center;" data-tip="Only beats whose key fits your vocals (same or next-door on the Camelot wheel)"><input type="checkbox" id="crOnlyKey" onchange="crRender()">Fits my key</label>
-          <span data-tip="Tempo range (BPM)">BPM <input type="number" id="crBpmLo" style="width:42px;font-size:9px;" placeholder="min" oninput="crRender()"> – <input type="number" id="crBpmHi" style="width:42px;font-size:9px;" placeholder="max" oninput="crRender()"></span>
+          <label class="cr-beatonly" style="display:flex;gap:2px;align-items:center;" data-tip="Only beats whose key fits your vocals (same or next-door on the Camelot wheel)"><input type="checkbox" id="crOnlyKey" onchange="crRender()">Fits my key</label>
+          <span class="cr-beatonly" data-tip="Tempo range (BPM)">BPM <input type="number" id="crBpmLo" style="width:42px;font-size:9px;" placeholder="min" oninput="crRender()"> – <input type="number" id="crBpmHi" style="width:42px;font-size:9px;" placeholder="max" oninput="crRender()"></span>
           <span style="flex:1"></span>
           <span id="crFolders" style="display:flex;gap:4px;flex-wrap:wrap;"></span>
-          <button onclick="emit('crate', { cmd: 'addFolder' })" style="font-size:9px;" data-tip="Add a folder of beats (MP3, WAV, AIFF, FLAC, OGG). Sub-folders are included; new files show up by themselves.">＋ FOLDER</button>
-          <button onclick="emit('crate', { cmd: 'rescan' })" style="font-size:9px;" data-tip="Look for new or changed beats now">⟳</button>
-          <button onclick="emit('crate', { cmd: 'djImport' })" style="font-size:9px;" data-tip="Import your DJ library: rekordbox XML (File > Export Collection), iTunes / Music Library XML, or a Serato .crate - the folders your tracks live in join The Crate">⇪ IMPORT</button>
-          <button id="crHistBtn" onclick="crShowHist = !crShowHist; crRender()" style="font-size:9px;" data-tip="Dig history: every beat you tried in this session, newest first (click one to play it again)">🕘 HISTORY</button>
+          <button onclick="emit('crate', { cmd: crBrowse === 'vocals' ? 'vAddFolder' : 'addFolder' })" style="font-size:9px;" data-tip="Add a folder of beats - or, in 🎤 VOCALS, a folder of vocal takes (MP3, WAV, AIFF, FLAC, OGG). Sub-folders are included; new files show up by themselves.">＋ FOLDER</button>
+          <button onclick="emit('crate', { cmd: crBrowse === 'vocals' ? 'vRescan' : 'rescan' })" style="font-size:9px;" data-tip="Look for new or changed files now">⟳</button>
+          <button class="cr-beatonly" onclick="emit('crate', { cmd: 'djImport' })" style="font-size:9px;" data-tip="Import your DJ library: rekordbox XML (File > Export Collection), iTunes / Music Library XML, or a Serato .crate - the folders your tracks live in join The Crate">⇪ IMPORT</button>
+          <button id="crHistBtn" onclick="if (crBrowse === 'vocals') crBrowse = 'beats'; crShowHist = !crShowHist; crRender()" style="font-size:9px;" data-tip="Dig history: every beat you tried in this session, newest first (click one to play it again)">🕘 HISTORY</button>
         </div>
         <div class="cr-list" id="crList" tabindex="0"></div>
         <div id="crGalaxy" style="display:none;position:relative;flex:1;min-height:0;background:#04060b;">
@@ -5801,6 +5819,9 @@
       ['crateAutoAlign', 'A', 'The Crate (open): auto-align on/off', () => crAutoAlign(!crSt.autoAlign)],
       ['crateAlignNow', 'Shift+A', 'The Crate (open): line this beat up with your vocals now', () => crAlignNow()],
       ['crateVocal', 'V', 'The Crate (open): load your vocal (plays it and learns your song from it)', () => crVocalBrowse()],
+      ['crateStems', 'S', 'The Crate (open): stems on / off (split the playing beat into drums, bass, vocal and music, each with its own level)', () => crStemsToggle()],
+      ['crateInstrumental', 'I', 'The Crate (open): instrumental - vocal stem off / on (turns a full song into a beat)', () => crInstrumental()],
+      ['crateVocalLib', 'B', 'The Crate (open): switch the list between your beats and your vocal library (folders of vocal takes)', () => crSetBrowse(crBrowse === 'vocals' ? 'beats' : 'vocals')],
       ['hostPlay', 'Space', 'Play / stop your DAW (passes Space through to the DAW)', () => hostTransportToggle()],
       ['goBack', 'Esc', 'Back: close whatever is open over the plugin face', () => goBack()],
       ['beginner', 'U', 'Beginner mode', () => toggleBeginner()],
@@ -7473,6 +7494,10 @@
       document.getElementById('crDj').style.display = crLayout === 'dj' ? 'grid' : 'none';
       { const kh = document.getElementById('crKeysHint'); if (kh) { kh.dataset.def = kh.dataset.def || kh.textContent; kh.textContent = crLayout === 'dj' ? 'DJ: Q/W cue/play A · O/P cue/play B · hold Z/X or N/M nudge · ←/→ crossfader · 1-4 hot cues (Shift sets) · L load into the active deck · Tab layout · Esc close' : kh.dataset.def; } }
       if (crLayout === 'dj') djRender();
+      document.querySelectorAll('#crateModal [data-brw]').forEach(b => b.classList.toggle('on', b.dataset.brw === crBrowse));
+      document.querySelectorAll('#crateModal .cr-beatonly').forEach(x => x.style.display = crBrowse === 'vocals' ? 'none' : '');
+      { const sb = document.getElementById('crSearch'); if (sb) sb.placeholder = crBrowse === 'vocals' ? 'Search vocal takes…  (/)' : 'Search beats…  (/)'; }
+      if (crBrowse === 'vocals') { crRenderVocals(list); crRenderDecks(crVisible()); crRenderShort(); return; }
       document.getElementById('crFolders').innerHTML = crFoldersList.map(f => { const on = crFolderOn.has(f), n = crItems.filter(e => crInFolder(e.p, f)).length;
         return `<span class="cr-chip cr-fchip${on ? ' on' : ''}" data-fold="${escapeHtml(f)}" data-tip="${escapeHtml(f)} · click: show only this folder (click more to add them, click again to turn off)"><b>${escapeHtml(f.split(/[\\/]/).filter(Boolean).pop() || f)}</b> <small>${n}</small><i data-rmf="${escapeHtml(f)}" title="Remove this folder from The Crate (the files stay where they are)">✕</i></span>`; }).join('')
         + (crFolderOn.size ? `<span class="cr-chip cr-fchip" data-fall="1" data-tip="Show every folder again">ALL</span>` : '');
@@ -7516,6 +7541,56 @@
       crRenderDecks(v); crRenderShort();
       const s = document.getElementById('crScan'); if (s) { const html = crSt.scanning ? `analysing ${crSt.scanDone}/${crSt.scanTotal}… <button onclick="crCancelScan()" style="font-size:9px;padding:1px 6px;" data-tip="Stop scanning this folder (the beats done so far stay; ⟳ carries on later)">✕ CANCEL</button>` : (crItems.length ? crItems.length + ' beats' + (crSt.scanPaused ? ' · scan stopped' : '') : ''); if (s._h !== html) { s._h = html; s.innerHTML = html; } }
     }
+    // ---- the vocal library: folders of vocal takes, organised like the beat crate. Click = select, double-click / Enter = load it.
+    let crBrowse = 'beats', crVItems = [], crVFolders = [], crVSel = 0, crVSort = { key: 'n', dir: 1 }, crVFolderOn = new Set();
+    function crSetBrowse(b) {
+      crBrowse = b === 'vocals' ? 'vocals' : 'beats'; crShowHist = false;
+      if (crBrowse === 'vocals') { if (crLayout === 'galaxy' || crLayout === 'dj') crSetLayout('deck'); emit('crate', { cmd: 'vList' }); }
+      flashHint(crBrowse === 'vocals' ? '🎤 Vocal library: double-click a take (or Enter) to load it under the beats' : 'Beats'); crRender();
+    }
+    function crVVisible() {
+      const q = (document.getElementById('crSearch')?.value || '').toLowerCase().trim(), onlyStar = document.getElementById('crOnlyStar')?.checked;
+      let v = crVItems.filter(e => !e.bad);
+      if (crVFolderOn.size) v = v.filter(e => [...crVFolderOn].some(f => crInFolder(e.p, f)));
+      if (q) v = v.filter(e => (e.n + ' ' + (e.f || '') + ' ' + (e.no || '') + ' ' + crKeyName(e.k)).toLowerCase().includes(q));
+      if (onlyStar) v = v.filter(e => e.st > 0);
+      const val = { n: e => e.n.toLowerCase(), f: e => (e.f || '').toLowerCase() + '/' + e.n.toLowerCase(), bpm: e => e.bpm, k: e => crCamNum(e.k) * 2 + (e.k >= 12 ? 0 : 1), len: e => e.len, st: e => e.st, m: e => e.m || 0, pl: e => e.lp || 0 }[crVSort.key] || (e => e.n.toLowerCase());
+      v.sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * crVSort.dir; });
+      return v;
+    }
+    function crVLoad(e) { if (!e) return; emit('crate', { cmd: 'vLoad', path: e.p }); flashHint('🎤 Loading ' + e.n + '…'); }
+    function crRenderVocals(list) {
+      document.getElementById('crGalaxy').style.display = 'none'; list.style.display = '';
+      if (window.crateGalaxy && crateGalaxy.mounted) crateGalaxy.unmount();
+      document.getElementById('crFolders').innerHTML = crVFolders.map(f => { const on = crVFolderOn.has(f), n = crVItems.filter(e => crInFolder(e.p, f)).length;
+        return `<span class="cr-chip cr-fchip${on ? ' on' : ''}" data-vfold="${escapeHtml(f)}" data-tip="${escapeHtml(f)} · click: show only this folder (click more to add them, click again to turn off)"><b>${escapeHtml(f.split(/[\\/]/).filter(Boolean).pop() || f)}</b> <small>${n}</small><i data-vrmf="${escapeHtml(f)}" title="Take this folder out of the vocal library (the files stay where they are)">✕</i></span>`; }).join('')
+        + (crVFolderOn.size ? `<span class="cr-chip cr-fchip" data-vfall="1" data-tip="Show every folder again">ALL</span>` : '');
+      document.querySelectorAll('#crFolders [data-vrmf]').forEach(x => x.onclick = (ev) => { ev.stopPropagation(); if (confirm('Take this folder out of the vocal library? (The files stay where they are.)')) { crVFolderOn.delete(x.dataset.vrmf); emit('crate', { cmd: 'vRemoveFolder', path: x.dataset.vrmf }); } });
+      document.querySelectorAll('#crFolders [data-vfold]').forEach(x => x.onclick = () => { const f = x.dataset.vfold; if (crVFolderOn.has(f)) crVFolderOn.delete(f); else crVFolderOn.add(f); crVSel = 0; crRender(); });
+      document.querySelectorAll('#crFolders [data-vfall]').forEach(x => x.onclick = () => { crVFolderOn.clear(); crRender(); });
+      const v = crVVisible(); crVSel = Math.max(0, Math.min(crVSel, v.length - 1));
+      const loaded = crSt.takePath || '';
+      if (!crVItems.length) list.innerHTML = `<div class="cr-empty">${crVFolders.length ? (crSt.vScanning ? 'Scanning your vocal takes…' : 'No vocal takes in these folders yet.') : 'Your vocal library is empty.<br><b>＋ FOLDER</b> adds a folder of vocal takes (WAV, AIFF, MP3, FLAC, OGG) - sub-folders too, so keep one folder per song or per artist.<br>Each take is checked once for tempo and key. Double-click a take to load it: it plays under every beat and teaches The Crate your song.'}</div>`;
+      else {
+        const H = (k, t, tip) => `<span data-vsort="${k}" class="${crVSort.key === k ? 'sorted' : ''}" data-tip="${tip}">${t}${crVSort.key === k ? (crVSort.dir < 0 ? ' ▼' : ' ▲') : ''}</span>`;
+        list.innerHTML = `<div class="cr-row head">${H('st', '★', 'Stars')}${H('n', 'TAKE', 'Take name')}${H('f', 'FOLDER', 'The folder it lives in (sorts by folder, then name)')}${H('bpm', 'BPM', 'Tempo found in the take')}${H('k', 'KEY', 'Key found in the take')}${H('pl', 'USED', 'Last loaded')}${H('len', 'TIME', 'Length')}${H('m', 'DATE', 'When the file was last changed')}</div>` +
+          v.map((e, i) => `<div class="cr-row${i === crVSel ? ' sel' : ''}${e.p === loaded ? ' now' : ''}" data-vi="${i}" data-tip="${escapeHtml(e.p)}${e.no ? ' · ' + escapeHtml(e.no) : ''} · double-click or Enter = load it">
+              <span class="star${e.st ? ' on' : ''}" data-vstar="${i}">${e.st ? '★' : '☆'}</span><span class="nm">${e.p === loaded ? '🎤 ' : ''}${escapeHtml(e.n)}</span>
+              <span style="color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(e.f || '')}</span>
+              <span>${e.ok && e.bpm > 0 ? e.bpm.toFixed(1) : e.ok ? '' : '…'}</span>
+              <span class="cr-key" style="background:${crKeyColor(e.k)}" title="${crCamelot(e.k)}">${crKeyName(e.k)}</span>
+              <span style="color:var(--mute)">${e.lp ? new Date(e.lp).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}</span>
+              <span style="color:var(--mute)">${Math.floor((e.len || 0) / 60)}:${String(Math.round((e.len || 0) % 60)).padStart(2, '0')}</span>
+              <span style="color:var(--mute)">${e.m ? new Date(e.m).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}</span></div>`).join('');
+        list.querySelectorAll('[data-vsort]').forEach(h => h.onclick = () => { const k = h.dataset.vsort; crVSort = { key: k, dir: crVSort.key === k ? -crVSort.dir : (k === 'n' || k === 'f' ? 1 : -1) }; crRender(); });
+        list.querySelectorAll('.cr-row[data-vi]').forEach(r => {
+          r.onclick = (ev) => { const i = +r.dataset.vi; if (ev.target.dataset.vstar !== undefined) { const e = v[i]; e.st = e.st ? 0 : 5; emit('crate', { cmd: 'vStars', path: e.p, stars: e.st }); crRender(); return; } crVSel = i; crRender(); };
+          r.ondblclick = () => { crVSel = +r.dataset.vi; crVLoad(v[crVSel]); };
+          r.oncontextmenu = (ev) => { ev.preventDefault(); const e = v[+r.dataset.vi]; const t = prompt('Notes for ' + e.n + ' (searchable):', e.no || ''); if (t != null) { e.no = t; emit('crate', { cmd: 'vNotes', path: e.p, notes: t }); crRender(); } };
+        });
+      }
+      const s = document.getElementById('crScan'); if (s) { const html = crSt.vScanning ? `analysing takes ${crSt.vScanDone}/${crSt.vScanTotal}… <button onclick="emit('crate', { cmd: 'vCancelScan' })" style="font-size:9px;padding:1px 6px;" data-tip="Stop scanning (the takes done so far stay; ⟳ carries on later)">✕ CANCEL</button>` : (crVItems.length ? crVItems.length + ' vocal takes' + (crSt.vScanPaused ? ' · scan stopped' : '') : ''); if (s._h !== html) { s._h = html; s.innerHTML = html; } }
+    }
     function crNext(v = crVisible()) {
       const sel = v[crSel]; if (sel && sel.p !== crSt.path && document.activeElement && document.activeElement.closest && document.activeElement.closest('#crList')) return sel;
       const c = crCandidates(v); return c.length ? c[Math.min(crNextIdx, c.length - 1)] : undefined;
@@ -7540,7 +7615,7 @@
       { const si = document.getElementById('crSongInfo'), ab = document.getElementById('crArrBtn');
         if (si) si.textContent = crSt.songBars ? `learned ${crSt.songBars} bars${crSt.vocalHook >= 0 ? ' · your hook at bar ' + (crSt.vocalHook + 1) : ''}${crSt.vocalSwing ? ' · swing ' + Math.round(crSt.vocalSwing * 100) + '%' : ''}` : 'play your song through once and The Crate learns it';
         if (ab) { ab.classList.toggle('active', !!crSt.arranged); ab.textContent = crSt.arranged ? '▦ ARRANGED ✓' : '▦ ARRANGE TO MY SONG'; }
-        crShowNudge(false); crShowMix();
+        crShowNudge(false); crShowMix(); crShowStems();
         const au = document.getElementById('crAutoBtn'); if (au) { au.classList.toggle('active', !!crSt.autoAlign); au.textContent = crSt.autoAlign ? '◎ AUTO-ALIGN ON' : '◎ AUTO-ALIGN'; }
         const dr = document.getElementById('crDrift'); if (dr) { const off = Math.abs(crSt.driftMs || 0) >= 12 && (crSt.alignConf || 0) > 0.35 && !!crSt.path; dr.style.display = off ? '' : 'none'; if (off) dr.innerHTML = `BEAT <b>${Math.abs(crSt.driftMs)} ms ${crSt.driftMs > 0 ? 'early' : 'late'}</b> · FIX`; }
         const vb = document.getElementById('crVocalBtn'); if (vb) { vb.classList.toggle('active', !!crSt.dropPending); vb.textContent = crSt.dropPending ? `🎤 FINDING ${crSt.dropName || 'VOCAL'}… press play (${Math.floor(crSt.liveSec || 0)}s)` : crSt.takeName ? '🎤 LOAD ANOTHER…' : /^file/.test(crSt.songSource || '') ? '🎤 learned ' + (crSt.songSource || '').slice(6) + ' ✓' : '🎤 LOAD VOCAL…'; }
@@ -7701,6 +7776,37 @@
         m.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b && b._held && !b._syn) { e.stopImmediatePropagation(); e.preventDefault(); b._held = false; } }, true);
       }
     }
+    // ---- stems (stage 7): levels for drums / bass / vocal / music of the playing beat
+    const CR_STEMS = ['crate_stem_drums', 'crate_stem_bass', 'crate_stem_vocal', 'crate_stem_music'];
+    const crStemMem = {};
+    function crStemsToggle(on) {
+      const v = on === undefined ? !(state.crate_stems > 0.5) : !!on; crSetParam('crate_stems', v ? 1 : 0);
+      flashHint(v ? '◫ Stems on: splitting the playing beat (a few seconds), then the four levels apply' : '◫ Stems off: the beat plays as it is'); crShowStems();
+    }
+    function crStemMute(id, solo) {
+      if (!(state.crate_stems > 0.5)) crStemsToggle(true);
+      if (solo) { CR_STEMS.forEach(k => { if (k !== id) { if ((state[k] ?? 0) > -59.9) crStemMem[k] = state[k] ?? 0; crSetParam(k, -60); } else if ((state[k] ?? 0) <= -59.9) crSetParam(k, crStemMem[k] ?? 0); }); flashHint('Solo: ' + id.slice(11)); }
+      else if ((state[id] ?? 0) <= -59.9) { crSetParam(id, crStemMem[id] ?? 0); flashHint(id.slice(11) + ' on'); }
+      else { crStemMem[id] = state[id] ?? 0; crSetParam(id, -60); flashHint(id.slice(11) + ' off'); }
+      crShowStems();
+    }
+    function crInstrumental() {
+      if (!(state.crate_stems > 0.5)) crStemsToggle(true);
+      const off = (state.crate_stem_vocal ?? 0) <= -59.9; crStemMute('crate_stem_vocal', false);
+      flashHint(off ? 'Vocal stem back on' : 'Instrumental: vocal stem off' + (crSt.stemsMono ? ' (this file is mono - there is no centre vocal to take out)' : ''));
+    }
+    function crStemsReset() { CR_STEMS.forEach(k => crSetParam(k, 0)); crShowStems(); flashHint('Stems back to 0 dB'); }
+    function crShowStems() {
+      const on = state.crate_stems > 0.5, b = document.getElementById('crStemBtn'); if (!b) return;
+      b.classList.toggle('active', on); b.textContent = on ? '◫ STEMS: ON' : '◫ STEMS: OFF';
+      document.getElementById('crStemCtl').style.display = on ? 'inline-flex' : 'none';
+      const info = document.getElementById('crStemInfo'), txt = !on ? '' : !crSt.path ? 'play a beat' : crSt.stemsBusy ? `splitting… ${crSt.stemsProgress || 0}%` : crSt.stemsReady ? (crSt.stemsMono ? '✓ ready · mono file: no vocal stem' : '✓ ready') : 'waiting…';
+      info.style.display = txt ? '' : 'none'; if (info.textContent !== txt) info.textContent = txt;
+      const f = (v) => (v <= -59.9 ? 'OFF' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v || 0).toFixed(1) + ' dB');
+      CR_STEMS.forEach(k => { const v = state[k] ?? 0, t = document.querySelector(`[data-stv="${k}"]`); if (t) t.textContent = f(v);
+        const mb = document.querySelector(`[data-stm="${k}"]`); if (mb) mb.classList.toggle('muted', v <= -59.9); });
+    }
+    document.querySelectorAll('#crStemRow .cr-stm').forEach(b => b.onclick = (ev) => crStemMute(b.dataset.stm, ev.altKey));
     function crShowMix() {
       const f = (v) => (v <= -59.9 ? '−∞' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v || 0).toFixed(1)) + ' dB';
       const b = document.getElementById('crMixBeat'), v = document.getElementById('crMixVocal');
@@ -8271,6 +8377,14 @@
       if (!inSearch && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyA' && crLayout !== 'dj') { e.preventDefault(); if (e.shiftKey) crAlignNow(); else crAutoAlign(!crSt.autoAlign); return true; }
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); crBack(); return true; }
       if (e.ctrlKey || e.metaKey || e.altKey) return false;
+      if (!inSearch && !e.shiftKey && e.code === 'KeyS' && crLayout !== 'dj') { e.preventDefault(); crStemsToggle(); return true; }
+      if (!inSearch && !e.shiftKey && e.code === 'KeyI' && crLayout !== 'dj') { e.preventDefault(); crInstrumental(); return true; }
+      if (!inSearch && !e.shiftKey && e.code === 'KeyB' && crLayout !== 'dj') { e.preventDefault(); crSetBrowse(crBrowse === 'vocals' ? 'beats' : 'vocals'); return true; }
+      if (crBrowse === 'vocals' && crLayout !== 'dj') {
+        const vv = crVVisible();
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); crVSel = Math.max(0, Math.min(vv.length - 1, crVSel + (e.key === 'ArrowDown' ? 1 : -1))); crRender(); document.querySelector('#crList .cr-row.sel')?.scrollIntoView({ block: 'nearest' }); return true; }
+        if (e.key === 'Enter') { e.preventDefault(); crVLoad(vv[crVSel]); return true; }
+      }
       const v = crVisible();
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); crSel = Math.max(0, Math.min(v.length - 1, crSel + (e.key === 'ArrowDown' ? 1 : -1))); crRender(); document.querySelector('#crList .cr-row.sel')?.scrollIntoView({ block: 'nearest' }); return true; }
       if (e.key === 'Enter') { e.preventDefault(); crPlay(v[crSel] && v[crSel].p !== crSt.path ? v[crSel] : crNext(v), e.shiftKey); return true; }
@@ -8297,6 +8411,7 @@
     }
     if (window.__JUCE__ && window.__JUCE__.backend) {
       window.__JUCE__.backend.addEventListener('crateList', (m) => { crItems = m.items || []; crFoldersList = m.folders || []; if (crOpen) crRender(); });
+      window.__JUCE__.backend.addEventListener('crateVocalList', (m) => { crVItems = m.items || []; crVFolders = m.folders || []; if (crOpen && crBrowse === 'vocals') crRender(); });
       window.__JUCE__.backend.addEventListener('crateError', (m) => flashHint(String(m).startsWith('OK:') ? '✓ ' + String(m).slice(3) : '▤ ' + m));
       window.__JUCE__.backend.addEventListener('hostTransportResult', (m) => { if (m) flashHint('▶ ' + m); });
       window.__JUCE__.backend.addEventListener('telemetry', (t) => { if (t.crate) crOnStatus(t.crate); });

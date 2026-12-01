@@ -13,6 +13,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "CrateAnalysis.h"
+#include "CrateStems.h"
 #include <signalsmith-stretch/signalsmith-stretch.h>
 #include <atomic>
 #include <memory>
@@ -25,6 +26,10 @@ namespace SolutionDSP { namespace Crate {
         double sampleRate = 44100.0;
         Analysis a;
         juce::String path, name;
+        // Stems (stage 7): split on a worker after the beat loads, then published here. The message thread keeps
+        // `stemsKeep` alive for as long as the beat lives; the audio thread only reads the raw pointer.
+        mutable std::shared_ptr<const StemSet> stemsKeep;
+        mutable std::atomic<const StemSet*> stems { nullptr };
     };
     using BeatPtr = std::shared_ptr<const Beat>;
 
@@ -32,20 +37,34 @@ namespace SolutionDSP { namespace Crate {
     struct SourceView
     {
         const Beat* b = nullptr; juce::int64 start = 0, loopStart = 0, loopLen = 0;
+        // Stem levels: when set, every sample read is the file with each stem moved by (its gain - the music gain);
+        // the gains glide from g0 (at index 0) to g1 (at index rampLen) so a change never clicks.
+        const StemSet* stems = nullptr; std::array<float, 4> g0 { 1, 1, 1, 1 }, g1 { 1, 1, 1, 1 }; int rampLen = 0;
         struct Channel
         {
             const float* p; juce::int64 len, start, loopStart, loopLen;
+            const StemSet* st; int ch; const std::array<float, 4>* g0; const std::array<float, 4>* g1; int rampLen;
             float operator[] (int i) const
             {
                 juce::int64 k = start + i;
                 if (loopLen > 0 && k >= loopStart + loopLen) k = loopStart + (k - loopStart) % loopLen;
-                return (k >= 0 && k < len) ? p[k] : 0.0f;
+                if (k < 0 || k >= len) return 0.0f;
+                float v = p[k];
+                if (st != nullptr && k < st->length)
+                {
+                    const float a = rampLen > 0 ? juce::jlimit (0.0f, 1.0f, (float) i / (float) rampLen) : 1.0f;
+                    auto gain = [&] (int s) { return (*g0)[(size_t) s] + ((*g1)[(size_t) s] - (*g0)[(size_t) s]) * a; };
+                    const float gm = gain (StemSet::music);
+                    v *= gm;
+                    for (int s = 0; s < StemSet::numStored; ++s) v += (gain (s) - gm) * st->get (s, ch, k);
+                }
+                return v;
             }
         };
         Channel operator[] (int c) const
         {
             const int ch = juce::jmin (c, b->audio.getNumChannels() - 1);
-            return { b->audio.getReadPointer (ch), (juce::int64) b->audio.getNumSamples(), start, loopStart, loopLen };
+            return { b->audio.getReadPointer (ch), (juce::int64) b->audio.getNumSamples(), start, loopStart, loopLen, stems, ch, &g0, &g1, rampLen };
         }
     };
 
@@ -69,6 +88,7 @@ namespace SolutionDSP { namespace Crate {
             bool loudMatch = false; double targetLufs = -16.0;   // every beat at the same loudness
             double pocket = 0.0;              // swing to add to the beat's off-beat 8ths (fraction of a beat): follows the singer's pocket
             const std::int16_t* barMap = nullptr; int barMapLen = 0;   // auto-arrange: song bar -> beat bar (-1 = straight through)
+            bool stemsOn = false; std::array<float, 4> stemGain { 1, 1, 1, 1 };   // drums, bass, vocal, music (used once a beat's stems are ready)
         };
         static constexpr int maxBars = 1024;
         struct Transport { bool playing = false; double ppq = 0.0, bpm = 120.0, beatsPerBar = 4.0; };
@@ -156,7 +176,7 @@ namespace SolutionDSP { namespace Crate {
 
     private:
         using Stretch = signalsmith::stretch::SignalsmithStretch<float>;
-        struct Deck { Stretch st { 0x5017 }; const Beat* beat = nullptr; juce::int64 feedPos = 0; bool primed = false; };   // fixed seed: bounces repeat exactly
+        struct Deck { Stretch st { 0x5017 }; const Beat* beat = nullptr; juce::int64 feedPos = 0; bool primed = false; std::array<float, 4> g { 1, 1, 1, 1 }, nextG { 1, 1, 1, 1 }; };   // fixed seed: bounces repeat exactly
 
         double sr = 48000.0; int maxN = 512;
         std::array<Deck, 2> decks;
@@ -326,7 +346,7 @@ namespace SolutionDSP { namespace Crate {
             if (switchCountdown >= 0 && t.bpm > 0) barsLeft.store (switchCountdown / sr * t.bpm / 60.0 / juce::jmax (1.0, t.beatsPerBar)); else barsLeft.store (0.0);
         }
 
-        void startDeck (int k, const Beat* b) { auto& d = decks[(size_t) k]; d.beat = b; d.primed = false; }
+        void startDeck (int k, const Beat* b) { auto& d = decks[(size_t) k]; d.beat = b; d.primed = false; d.g = d.nextG = { 1, 1, 1, 1 }; }
         void beginSwitch (juce::int64 inSamples, const Params& p)
         {
             switchCountdown = juce::jmax ((juce::int64) 0, inSamples); fadePos = 0;
@@ -365,6 +385,14 @@ namespace SolutionDSP { namespace Crate {
             d.st.setTransposeFactor ((float) (std::pow (2.0, semis / 12.0) * fileSr / sr));
 
             SourceView v { &b, 0, 0, 0 };
+            {   // stems: the levels this block glides to (back to the file as it is when stems are off)
+                const StemSet* any = b.stems.load (std::memory_order_acquire);
+                const std::array<float, 4> want = p.stemsOn && any != nullptr ? p.stemGain : std::array<float, 4> { 1, 1, 1, 1 };
+                if (any == nullptr) d.g = want;
+                if (any == nullptr || (StemSeparator::neutral (d.g) && StemSeparator::neutral (want))) v.stems = nullptr;     // bit-exact file
+                else { v.stems = any; v.g0 = d.g; v.g1 = want; }
+                d.nextG = want;
+            }
             if (p.loop && b.a.bpm > 0)
             {
                 const double barSec = 4.0 * 60.0 / effBpm, start = b.a.downbeatSec;
@@ -381,14 +409,17 @@ namespace SolutionDSP { namespace Crate {
             {
                 const int len = d.st.seekLength();
                 v.start = (juce::int64) std::floor (seekEnd) - len;
+                const auto g0 = v.g0; v.g0 = v.g1; v.rampLen = 0;          // a jump: no glide
                 d.st.seek (v, len, rate);
+                v.g0 = g0;
                 d.feedPos = (juce::int64) std::floor (seekEnd); d.primed = true;
             }
             const int nIn = (int) juce::jlimit ((juce::int64) 0, (juce::int64) (expected * 2 + 64), (juce::int64) std::floor (target) - d.feedPos);
-            v.start = d.feedPos;
+            v.start = d.feedPos; v.rampLen = nIn;
             float* o[2] = { out.getWritePointer (0), out.getWritePointer (1) };
             d.st.process (v, nIn, o, n);
             d.feedPos += nIn;
+            d.g = d.nextG;
             posSec.store (srcAt (qEnd) / fileSr);
             return rate;
         }

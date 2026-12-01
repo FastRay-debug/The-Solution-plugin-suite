@@ -1,0 +1,16 @@
+Thank you, The Stage, The Loft, The Orbit, The Bridge, The Aether and Innerspace parts are good. Four plugins need fixing, and The Void parts are missing. Do all five in one go, in the order below, without asking me anything. After each zip, go straight on to the next one until all five are done.
+
+Keep the same five parts as before for each one: <id>_part_top.png, <id>_part_faceplate.png, <id>_part_meters.png, <id>_part_boards.png, <id>_part_enclosure.png. Every part must come from that plugin's final left view in this chat (<id>_left.png), at exactly the same camera angle, lighting, materials and colours as that left view. The faceplate part must have exactly the same knobs, switches, windows and badge in exactly the same places as on the left view, so it looks like it was lifted straight off that unit.
+
+1. THE VOID: id void, zip the_void_parts.zip. Make all five parts from its left view.
+2. THE ANCHOR: id anchor, zip the_anchor_parts.zip. Your parts turned into a flat panel and a square rack box, which is not my unit. Redo all five from its left view: the 1959 finned-car body in mirror chrome and turquoise-teal with the tail fins and round taillights. The enclosure is that car-shaped body, opened up and empty. The faceplate is its curved chrome-and-teal dash panel with the round window in the middle and the knobs, switches and meters where they are on the left view.
+3. THE MOSAIC: id mosaic, zip the_mosaic_parts.zip. The faceplate has the window on the wrong side. On the unit, the square window with the ornate frame is at the top left and the two meters are at the top right, with the knobs and switches below. Redo the faceplate exactly like that, and make the top, meters, boards and enclosure match the unit's travertine stone and bronze.
+4. THE LAND: id land, zip the_land_parts.zip. The faceplate layout does not match the unit. Redo the faceplate exactly like the left view: the big round window in the middle with the carved stone face, the knobs and meters where they are on the unit, and the same sloped shape and brass edge trim.
+5. THE SCOPE: id scope, zip the_scope_parts.zip. The enclosure has wood on it, but the unit is brushed silver steel with no wood. Redo the enclosure in brushed silver steel with the same sloped shape as the unit. Redo the faceplate exactly like the left view: the wide black screen at the top right, THE SCOPE badge at the top left, the arc gauge on the left, the three small meters in the middle, and the row of knobs and switches along the bottom.
+
+THE SAME RULES AS BEFORE
+- Photorealistic 3D product render, crisp and sharp, 16:9, about 1376 x 768.
+- Background: solid flat pure green #00FF00, completely even. No shadow, no floor, no reflections on the background.
+- Meters show their face and scale but NO needle. Windows, screens and the XY pad are plain black glass with nothing on them. No cables.
+- The only writing: the badge name once, and one small plate reading BILLET AUDIO WORKS. No labels, no numbers, no car-maker or audio brand names or logos, no watermarks.
+- Count before you save: the faceplate has exactly 9 knobs and exactly 6 toggle switches. If not, fix it and count again.

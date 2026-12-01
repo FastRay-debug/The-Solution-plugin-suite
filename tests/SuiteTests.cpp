@@ -2813,6 +2813,98 @@ static void testCrateLibrary()
 }
 
 
+static void testCrateStems()
+{
+    using namespace CrateTest;
+    std::printf ("The Crate stems...\n");
+    const double sr = 44100.0; const int len = (int) (sr * 8.0);
+    const double pi2 = 2.0 * juce::MathConstants<double>::pi;
+    // drums: noise hits on every beat (centre) · bass: 55 Hz (centre) · vocal: 440 Hz + harmonics (centre) · music: 660 Hz left, 990 Hz right
+    juce::AudioBuffer<float> a (2, len); a.clear();
+    std::mt19937 rng (11); std::uniform_real_distribution<float> u (-1.0f, 1.0f);
+    for (int hit = 0; hit < 16; ++hit)
+        for (int i = 0; i < (int) (0.08 * sr); ++i)
+        {   const int k = (int) (hit * 0.5 * sr) + i; const float v = 0.5f * u (rng) * std::exp (-(float) i / (float) (0.015 * sr)); a.addSample (0, k, v); a.addSample (1, k, v); }
+    for (int i = 0; i < len; ++i)
+    {
+        const float bass = (float) (0.3 * std::sin (pi2 * 55.0 * i / sr));
+        const float voc = (float) (0.2 * std::sin (pi2 * 440.0 * i / sr) + 0.08 * std::sin (pi2 * 880.0 * i / sr) + 0.04 * std::sin (pi2 * 1320.0 * i / sr));
+        a.addSample (0, i, bass + voc + (float) (0.2 * std::sin (pi2 * 660.0 * i / sr)));
+        a.addSample (1, i, bass + voc + (float) (0.2 * std::sin (pi2 * 990.0 * i / sr)));
+    }
+    auto ss = StemSeparator::split (a, sr);
+    EXPECT (ss != nullptr && ss->length == len && ss->channels == 2, "stems: split a stereo beat");
+    if (ss == nullptr) return;
+    auto stem = [&] (int which, int ch, int i) -> float { return which == StemSet::music ? a.getSample (ch, i) - ss->get (0, ch, i) - ss->get (1, ch, i) - ss->get (2, ch, i) : ss->get (which, ch, i); };
+    auto tone = [&] (auto x, double f)
+    {   // amplitude of f over the middle of the file (Goertzel)
+        const int i0 = (int) (sr * 1.5), i1 = (int) (sr * 6.5); double re = 0, im = 0;
+        for (int i = i0; i < i1; ++i) { const double v = x (i); re += v * std::cos (pi2 * f * i / sr); im -= v * std::sin (pi2 * f * i / sr); }
+        return 2.0 * std::sqrt (re * re + im * im) / (i1 - i0);
+    };
+    auto share = [&] (int which, int ch, double f) { return tone ([&] (int i) { return stem (which, ch, i); }, f) / tone ([&] (int i) { return a.getSample (ch, i); }, f); };
+    EXPECT (share (StemSet::bass, 0, 55.0) > 0.8, "stems: the 55 Hz bass lands in BASS (%.2f)", share (StemSet::bass, 0, 55.0));
+    EXPECT (share (StemSet::vocal, 0, 440.0) > 0.7 && share (StemSet::vocal, 1, 880.0) > 0.6, "stems: the centre voice lands in VOCAL (%.2f, %.2f)", share (StemSet::vocal, 0, 440.0), share (StemSet::vocal, 1, 880.0));
+    EXPECT (share (StemSet::music, 0, 660.0) > 0.8 && share (StemSet::vocal, 0, 660.0) < 0.15, "stems: the side keys stay in MUSIC (%.2f), not VOCAL (%.2f)", share (StemSet::music, 0, 660.0), share (StemSet::vocal, 0, 660.0));
+    {   // drums: the high end (2nd difference) of the hits goes to DRUMS
+        double eo = 0, ed = 0;
+        for (int i = 2; i < len; ++i) { const double o = a.getSample (0, i) - 2 * a.getSample (0, i - 1) + a.getSample (0, i - 2); const double d = stem (0, 0, i) - 2 * stem (0, 0, i - 1) + stem (0, 0, i - 2); eo += o * o; ed += d * d; }
+        EXPECT (ed / eo > 0.6, "stems: the hits land in DRUMS (%.2f of the top end)", ed / eo);
+    }
+    {   // a mono file has no centre to find: the vocal stem stays empty
+        juce::AudioBuffer<float> m (1, len); m.copyFrom (0, 0, a, 0, 0, len);
+        auto ms = StemSeparator::split (m, sr); double e = 0;
+        if (ms != nullptr) for (int i = 0; i < len; ++i) e += std::abs (ms->get (StemSet::vocal, 0, i));
+        EXPECT (ms != nullptr && ms->channels == 1 && e == 0.0, "stems: mono file -> empty vocal stem");
+    }
+    {   // cancel stops it
+        auto c = StemSeparator::split (a, sr, nullptr, [] { return true; });
+        EXPECT (c == nullptr, "stems: a split can be cancelled");
+    }
+    {   // playback: stems on at 0 dB = the file exactly; vocal off takes the voice out and leaves the rest
+        auto beat = makeBeat (a, sr, false); beat->a.bpm = 120.0; beat->a.downbeatSec = 0.0; beat->a.lengthSec = len / sr;
+        auto play = [&] (bool on, std::array<float, 4> g, bool withStems)
+        {
+            beat->stems.store (withStems ? ss.get() : nullptr);
+            CrateCore core; core.prepare (sr, 512); core.requestBeat (beat.get(), true);
+            CrateCore::Params p; p.loudMatch = false; p.loop = false; p.stemsOn = on; p.stemGain = g;
+            return render (core, sr, 120.0, 7.0, 512, p);
+        };
+        auto plain = play (false, { 1, 1, 1, 1 }, true), neutral = play (true, { 1, 1, 1, 1 }, true);
+        bool same = true; for (int c = 0; c < 2; ++c) for (int i = 0; i < plain.getNumSamples(); ++i) if (plain.getSample (c, i) != neutral.getSample (c, i)) same = false;
+        EXPECT (same, "stems: on at 0 dB plays the beat bit-exact");
+        auto inst = play (true, { 1, 1, 0, 1 }, true);
+        auto amp = [&] (const juce::AudioBuffer<float>& b, int ch, double f) { return tone ([&] (int i) { return b.getSample (ch, i); }, f); };
+        const double vDrop = 20 * std::log10 (amp (inst, 0, 440.0) / amp (plain, 0, 440.0)), mDiff = 20 * std::log10 (amp (inst, 0, 660.0) / amp (plain, 0, 660.0));
+        const double bDiff = 20 * std::log10 (amp (inst, 0, 55.0) / amp (plain, 0, 55.0));
+        EXPECT (vDrop < -10.0 && std::abs (mDiff) < 1.5 && std::abs (bDiff) < 1.5, "stems: instrumental takes the voice out (%.1f dB) and keeps keys (%.1f dB) and bass (%.1f dB)", vDrop, mDiff, bDiff);
+        auto noDrums = play (true, { 0, 1, 1, 1 }, true); double eo = 0, ed = 0;
+        for (int i = (int) sr; i < (int) (6 * sr); ++i) { const double o = plain.getSample (0, i) - plain.getSample (0, i - 1), d = noDrums.getSample (0, i) - noDrums.getSample (0, i - 1); eo += o * o; ed += d * d; }
+        EXPECT (ed / eo < 0.4, "stems: drums off takes the hits out (%.2f of the top end left)", ed / eo);
+        auto notReady = play (true, { 0, 0, 0, 0 }, false);
+        bool same2 = true; for (int i = 0; i < plain.getNumSamples(); ++i) if (plain.getSample (0, i) != notReady.getSample (0, i)) same2 = false;
+        EXPECT (same2, "stems: until the split is ready the beat plays as it is");
+        beat->stems.store (nullptr);
+    }
+    {   // the vocal library is its own crate: separate index, separate folders
+        auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("crate_vox_" + juce::String (juce::Random::getSystemRandom().nextInt()));
+        dir.getChildFile ("Song 1").createDirectory();
+        juce::WavAudioFormat wav;
+        { std::unique_ptr<juce::OutputStream> os (dir.getChildFile ("Song 1").getChildFile ("Verse take 3.wav").createOutputStream());
+          std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), 44100.0, 2, 16, {}, 0));
+          if (w != nullptr) { os.release(); w->writeFromAudioSampleBuffer (a, 0, a.getNumSamples()); } }
+        Library beats (dir.getChildFile ("index.json")), vox (dir.getChildFile ("vocals_index.json"));
+        vox.addFolder (dir);
+        for (int i = 0; i < 400 && (vox.isScanning() || vox.entries().empty()); ++i) juce::Thread::sleep (50);
+        EXPECT (vox.entries().size() == 1 && vox.entries()[0].name == "Verse take 3" && beats.getFolders().isEmpty() && beats.entries().empty(),
+                "vocal library: finds takes in sub-folders, keeps its own index (beat crate untouched)");
+        vox.setStars (vox.entries()[0].path, 5);
+        Library vox2 (dir.getChildFile ("vocals_index.json"));
+        EXPECT (vox2.entries().size() == 1 && vox2.entries()[0].stars == 5, "vocal library: stars kept in its own index");
+        dir.deleteRecursively();
+    }
+}
+
 static void testCrateStructure()
 {
     using namespace CrateTest;
@@ -3242,6 +3334,7 @@ int main()
     testDiagnostics();
     testCrate();
     testCrateLibrary();
+    testCrateStems();
     testCrateStructure();
     testCrateVersions();
     testCrateDj();

@@ -224,9 +224,10 @@ switch between all the looks at any time:
 - [x] BEAT / VOCAL faders + beat meter on the Crate screen
 - [x] 🎤 LOAD VOCAL: The Crate plays a vocal stem locked to the song (Standalone / sessions without the vocal), learns from it, saved with the session
 - [x] Nudge meter: where the beat sits (whole beats + fine ms) at a glance
-- [ ] Vocal library (folders of vocal takes, organised like the beat crate) - asked for, not built yet
-- [ ] ARA (read the vocal clip straight from the session) - check LUNA's ARA support first
-- [ ] Stems (Crate stage 7)
+- [x] Vocal library (folders of vocal takes, organised like the beat crate): 🎤 VOCALS switch (B), own index Crate/vocals_index.json, folder chips, search (name / folder / notes), stars, notes, sortable columns, double-click / Enter loads the take (plays + learns), the loaded take marked; tests (suite + tests/ui_crate_live.py)
+- [x] Stems (Crate stage 7): ◫ STEMS (S) splits the playing beat on a worker into drums (HPSS percussive) / bass (sustained < 120-220 Hz) / vocal (phase-coherent centre 150 Hz-12 kHz, stereo only) / music (the rest, so the four always add back to the file); four levels (0 dB = bit-exact beat), mute / Alt-solo, INSTRUMENTAL (I) = vocal stem off; levels glide (no clicks); the Versions Pack renders with the same levels; params crate_stems + crate_stem_* (v35, off / 0 dB by default); tests
+  - not in this stage: an AI model download for cleaner stems, Flip, stems on the DJ decks
+- [ ] ARA (read the vocal clip straight from the session). Checked 1 Dec 2026: LUNA 2.0 and later host ARA VST3 plug-ins (on the track's WARP button -> ARA menu, like Melodyne); UA says most major ARA plug-ins work from 2.0.4. So an ARA version of The Crate can work in LUNA. It needs the free Celemony ARA SDK and a separate ARA build of The Crate (it would sit in the vocal track's WARP slot, read the whole vocal clip, and play the beats there). Not started - waiting on Fast Ray's go.
 - [ ] Not yet verified in LUNA: everything above
 
 ## Own faces (29 Nov 2026, from the 13-module PDF)

@@ -396,6 +396,21 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
   A WAV bounced from your DAW starts where it was bounced from (its time stamp); otherwise at bar 1, and **⇤** moves it to the
   playhead. **▶ PLAYING / ■ LEARN ONLY** switches it: if this track already has your vocal, The Crate only learns from the file.
   **✕** unloads it. It comes back with your session (file, start, on/off).
+- **🎤 VOCALS (your vocal library, B):** the switch next to the search box flips the list between your **beats** and your
+  **vocal takes**. Add folders of vocal takes with **＋ FOLDER** (sub-folders too, so one folder per song or per artist works
+  well); each take is checked once for tempo and key, just like beats. Folder chips filter, the search finds names, folders and
+  notes, ★ stars your favourite takes, right-click adds a note, and the columns sort (name, folder, tempo, key, last used, date).
+  **Double-click a take (or Enter)** to load it: it plays under every beat and teaches The Crate your song, exactly like
+  🎤 LOAD VOCAL. The take playing now is marked 🎤. The vocal library has its own index
+  (*Crate/vocals_index.json*), so your beat crate is never mixed with your vocals.
+- **◫ STEMS (S):** splits the playing beat into **DRUMS, BASS, VOCAL and MUSIC** and gives each one a level. Click a name to
+  turn that stem off or on, **Alt+click** to solo it, double-click a fader for 0 dB, **⟲** for all four at 0 dB.
+  **INSTRUMENTAL (I)** turns the vocal stem off: a full song (or a beat with a loud producer tag in the middle) becomes a beat
+  you can swap under your song. How it works: the split is done right here on your computer with signal processing (no AI
+  model, no download) in a few seconds per beat; the chip shows the progress, and until it's done the beat plays as it is. With
+  all four at 0 dB the beat is untouched. The vocal stem is whatever is sung or played in the centre of a stereo file, so a
+  lead synth in the middle can land there too, and a mono file has no vocal stem. The Versions Pack renders with the same stem
+  levels. (The DJ decks always play the full track.)
 - **Drag a vocal file onto the Crate screen** to teach it your song only: a DAW-bounced WAV lands where it was bounced from; any
   other file is found in your song the moment you press play. The first time you open The Crate, a card suggests this and
   auto-align; turn either off any time.
@@ -580,6 +595,8 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 | , · . | Previous · next candidate in Next Up |
 | A · Shift+A | Auto-align on/off · align now |
 | V | Load your vocal |
+| B | Switch the list: beats · vocal library |
+| S · I | Stems on/off · instrumental (vocal stem off/on) |
 | Space | Play / stop the DAW |
 | Esc | Back (DJ view → beat swapping; otherwise close) |
 
