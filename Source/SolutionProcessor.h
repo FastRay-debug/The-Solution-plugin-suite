@@ -269,7 +269,10 @@ public:
     juce::String crateLoadVocalFile (const juce::File& f, const juce::String& placeAt, int play = -1);   // play: -1 auto, 0 learn only, 1 play it
     // A loaded vocal (stem / bounce) that The Crate plays itself, locked to the song: for the Standalone app, or a session
     // without the vocal in it. Saved with the session (the file path, where it starts, on/off).
-    struct VocalTake { juce::AudioBuffer<float> audio; double sampleRate = 44100.0; juce::String name, path; };
+    struct VocalTake { juce::AudioBuffer<float> audio; double sampleRate = 44100.0; juce::String name, path; std::vector<float> peaks; };
+    // Slide the loaded vocal: its start, in quarter notes from the top of the song (the UI snaps it to the chosen nudge size)
+    void crateTakeSetPpq (double ppq);
+    juce::var crateTakePeaks() const;
     void crateTakeSetOn (bool on) { crateTakeOn.store (on); apvts.state.setProperty ("crateVocalOn", on, nullptr); }
     void crateTakeToPlayhead();
     void crateTakeUnload();

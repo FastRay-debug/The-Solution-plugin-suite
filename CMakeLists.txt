@@ -146,6 +146,61 @@ if(BUNDLE_SKINS)
         UI/modules/hw_scope_scene.webp
         UI/modules/hw_stage_front.webp
         UI/modules/hw_stage_left.webp
+        UI/modules/hw_stage_xp_top.webp
+        UI/modules/hw_stage_xp_faceplate.webp
+        UI/modules/hw_stage_xp_meters.webp
+        UI/modules/hw_stage_xp_boards.webp
+        UI/modules/hw_stage_xp_enclosure.webp
+        UI/modules/hw_land_xp_top.webp
+        UI/modules/hw_land_xp_faceplate.webp
+        UI/modules/hw_land_xp_meters.webp
+        UI/modules/hw_land_xp_boards.webp
+        UI/modules/hw_land_xp_enclosure.webp
+        UI/modules/hw_loft_xp_top.webp
+        UI/modules/hw_loft_xp_faceplate.webp
+        UI/modules/hw_loft_xp_meters.webp
+        UI/modules/hw_loft_xp_boards.webp
+        UI/modules/hw_loft_xp_enclosure.webp
+        UI/modules/hw_orbit_xp_top.webp
+        UI/modules/hw_orbit_xp_faceplate.webp
+        UI/modules/hw_orbit_xp_meters.webp
+        UI/modules/hw_orbit_xp_boards.webp
+        UI/modules/hw_orbit_xp_enclosure.webp
+        UI/modules/hw_bridge_xp_top.webp
+        UI/modules/hw_bridge_xp_faceplate.webp
+        UI/modules/hw_bridge_xp_meters.webp
+        UI/modules/hw_bridge_xp_boards.webp
+        UI/modules/hw_bridge_xp_enclosure.webp
+        UI/modules/hw_void_xp_top.webp
+        UI/modules/hw_void_xp_faceplate.webp
+        UI/modules/hw_void_xp_meters.webp
+        UI/modules/hw_void_xp_boards.webp
+        UI/modules/hw_void_xp_enclosure.webp
+        UI/modules/hw_anchor_xp_top.webp
+        UI/modules/hw_anchor_xp_faceplate.webp
+        UI/modules/hw_anchor_xp_meters.webp
+        UI/modules/hw_anchor_xp_boards.webp
+        UI/modules/hw_anchor_xp_enclosure.webp
+        UI/modules/hw_aether_xp_top.webp
+        UI/modules/hw_aether_xp_faceplate.webp
+        UI/modules/hw_aether_xp_meters.webp
+        UI/modules/hw_aether_xp_boards.webp
+        UI/modules/hw_aether_xp_enclosure.webp
+        UI/modules/hw_mosaic_xp_top.webp
+        UI/modules/hw_mosaic_xp_faceplate.webp
+        UI/modules/hw_mosaic_xp_meters.webp
+        UI/modules/hw_mosaic_xp_boards.webp
+        UI/modules/hw_mosaic_xp_enclosure.webp
+        UI/modules/hw_innerspace_xp_top.webp
+        UI/modules/hw_innerspace_xp_faceplate.webp
+        UI/modules/hw_innerspace_xp_meters.webp
+        UI/modules/hw_innerspace_xp_boards.webp
+        UI/modules/hw_innerspace_xp_enclosure.webp
+        UI/modules/hw_scope_xp_top.webp
+        UI/modules/hw_scope_xp_faceplate.webp
+        UI/modules/hw_scope_xp_meters.webp
+        UI/modules/hw_scope_xp_boards.webp
+        UI/modules/hw_scope_xp_enclosure.webp
         UI/modules/hw_stage_right.webp
         UI/modules/hw_stage_scene.webp
         UI/modules/hw_void_front.webp
@@ -258,6 +313,61 @@ else()
         UI/modules/hw_scope_scene.webp
         UI/modules/hw_stage_front.webp
         UI/modules/hw_stage_left.webp
+        UI/modules/hw_stage_xp_top.webp
+        UI/modules/hw_stage_xp_faceplate.webp
+        UI/modules/hw_stage_xp_meters.webp
+        UI/modules/hw_stage_xp_boards.webp
+        UI/modules/hw_stage_xp_enclosure.webp
+        UI/modules/hw_land_xp_top.webp
+        UI/modules/hw_land_xp_faceplate.webp
+        UI/modules/hw_land_xp_meters.webp
+        UI/modules/hw_land_xp_boards.webp
+        UI/modules/hw_land_xp_enclosure.webp
+        UI/modules/hw_loft_xp_top.webp
+        UI/modules/hw_loft_xp_faceplate.webp
+        UI/modules/hw_loft_xp_meters.webp
+        UI/modules/hw_loft_xp_boards.webp
+        UI/modules/hw_loft_xp_enclosure.webp
+        UI/modules/hw_orbit_xp_top.webp
+        UI/modules/hw_orbit_xp_faceplate.webp
+        UI/modules/hw_orbit_xp_meters.webp
+        UI/modules/hw_orbit_xp_boards.webp
+        UI/modules/hw_orbit_xp_enclosure.webp
+        UI/modules/hw_bridge_xp_top.webp
+        UI/modules/hw_bridge_xp_faceplate.webp
+        UI/modules/hw_bridge_xp_meters.webp
+        UI/modules/hw_bridge_xp_boards.webp
+        UI/modules/hw_bridge_xp_enclosure.webp
+        UI/modules/hw_void_xp_top.webp
+        UI/modules/hw_void_xp_faceplate.webp
+        UI/modules/hw_void_xp_meters.webp
+        UI/modules/hw_void_xp_boards.webp
+        UI/modules/hw_void_xp_enclosure.webp
+        UI/modules/hw_anchor_xp_top.webp
+        UI/modules/hw_anchor_xp_faceplate.webp
+        UI/modules/hw_anchor_xp_meters.webp
+        UI/modules/hw_anchor_xp_boards.webp
+        UI/modules/hw_anchor_xp_enclosure.webp
+        UI/modules/hw_aether_xp_top.webp
+        UI/modules/hw_aether_xp_faceplate.webp
+        UI/modules/hw_aether_xp_meters.webp
+        UI/modules/hw_aether_xp_boards.webp
+        UI/modules/hw_aether_xp_enclosure.webp
+        UI/modules/hw_mosaic_xp_top.webp
+        UI/modules/hw_mosaic_xp_faceplate.webp
+        UI/modules/hw_mosaic_xp_meters.webp
+        UI/modules/hw_mosaic_xp_boards.webp
+        UI/modules/hw_mosaic_xp_enclosure.webp
+        UI/modules/hw_innerspace_xp_top.webp
+        UI/modules/hw_innerspace_xp_faceplate.webp
+        UI/modules/hw_innerspace_xp_meters.webp
+        UI/modules/hw_innerspace_xp_boards.webp
+        UI/modules/hw_innerspace_xp_enclosure.webp
+        UI/modules/hw_scope_xp_top.webp
+        UI/modules/hw_scope_xp_faceplate.webp
+        UI/modules/hw_scope_xp_meters.webp
+        UI/modules/hw_scope_xp_boards.webp
+        UI/modules/hw_scope_xp_enclosure.webp
         UI/modules/hw_stage_right.webp
         UI/modules/hw_stage_scene.webp
         UI/modules/hw_void_front.webp

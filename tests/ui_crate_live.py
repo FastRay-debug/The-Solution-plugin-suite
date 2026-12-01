@@ -91,6 +91,35 @@ async def main():
             if any(v != 0 for v in await pg.evaluate("[state.crate_stem_drums, state.crate_stem_bass, state.crate_stem_vocal, state.crate_stem_music]")): fails.append("⟲ did not reset the stems")
             if not await pg.evaluate("__sent.some(x => JSON.stringify(x).includes('crate_stem_vocal'))"): fails.append("stem levels were not sent to the plugin")
 
+            # ---- sliding the beat and the vocal, snapped to SNAP
+            await pg.evaluate("__push('crateList', {folders: ['E:/Beats'], items: [{p: 'E:/Beats/b1.wav', n: 'b1', ok: true, bpm: 92, k: 0, len: 120, lufs: -9, st: 0, th: Array(160).fill(0.5), db: 0}]})")
+            await pg.evaluate("__push('telemetry', {crate: {path: 'E:/Beats/b1.wav', running: true, bpmHost: 92, beatsPerBar: 4, ppq: 8, takeName: 'Full vocal', takePath: 'E:/Vocals/Song B/Full vocal.wav', takeOn: true, takeSec: 60, takePpq: 0}})")
+            await pg.evaluate("__push('crateTakePeaks', {path: 'E:/Vocals/Song B/Full vocal.wav', peaks: Array(600).fill(0).map((_, i) => Math.abs(Math.sin(i / 9)))})"); await pg.wait_for_timeout(300)
+            async def drag(sel, dx, mods=None):
+                r = await pg.evaluate(f"(() => {{ const b = document.querySelector('{sel}').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }})()")
+                if mods: await pg.keyboard.down(mods)
+                await pg.mouse.move(*r); await pg.mouse.down(); await pg.mouse.move(r[0] + dx, r[1], steps=10); await pg.mouse.up()
+                if mods: await pg.keyboard.up(mods)
+                await pg.wait_for_timeout(120)
+            await pg.evaluate("crSetParam('crate_offset_beats', 0); crSetParam('crate_offset_ms', 0); crSetSnap('b:1', true)")
+            await drag('#crWave', 60)
+            ob = await pg.evaluate("state.crate_offset_beats")
+            if not (ob and ob > 0 and abs(ob - round(ob)) < 1e-9): fails.append(f"beat slide right with 1-beat snap gave {ob} (want a whole number of beats later)")
+            await pg.evaluate("crSetParam('crate_offset_beats', 0); crSetSnap('ms:5', true)")
+            await drag('#crWave', -3)
+            om = await pg.evaluate("state.crate_offset_ms")
+            if not (om and om > 0 and abs(om / 5 - round(om / 5)) < 1e-6): fails.append(f"beat slide left with 5 ms snap gave offset {om} ms (want a positive multiple of 5 = earlier)")
+            if await pg.evaluate("state.crate_offset_beats") != 0: fails.append("ms slide moved whole beats")
+            await pg.evaluate("crSetSnap('b:4', true); window.__sent.length = 0")
+            if await pg.evaluate("getComputedStyle(document.getElementById('crTakeWave')).display") == 'none': fails.append("vocal strip not shown with a take loaded")
+            await drag('#crTakeWave', 300)
+            pq = await pg.evaluate("__sent.filter(x => x[1] && x[1].cmd === 'takeSetPpq').map(x => x[1].ppq)")
+            if not pq or not all(abs(v / 4 - round(v / 4)) < 1e-9 for v in pq) or pq[-1] <= 0: fails.append(f"vocal slide with 1-bar snap sent {pq[-3:] if pq else pq}")
+            await pg.evaluate("document.getElementById('crList').focus()"); await pg.keyboard.press("Shift+G")
+            if await pg.evaluate("crSnap") != 'ms:1': fails.append("Shift+G did not step the snap size")
+            if not await pg.evaluate("__sent.some(x => x[0] === 'setUiProp' && x[1].key === 'crateSnap')"): fails.append("snap size not saved")
+            if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, "crate_slide.png"))
+
             # ---- nothing overlaps in the now-playing deck
             ov = await pg.evaluate("""(() => { const els = [...document.querySelectorAll('#crDecks .cr-btns > *, #crStemCtl > *')].filter(e => e.offsetParent && e.getBoundingClientRect().width > 0);
               const r = els.map(e => [e, e.getBoundingClientRect()]); const out = [];
@@ -103,6 +132,6 @@ async def main():
         srv.terminate()
     if fails:
         print("FAIL\n  " + "\n  ".join(fails)); sys.exit(1)
-    print("OK: vocal library and stems work in the Crate UI")
+    print("OK: vocal library, stems and sliding work in the Crate UI")
 
 asyncio.run(main())

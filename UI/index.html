@@ -963,13 +963,13 @@
     /* Billet hardware explode (E): the faceplate lifts away and the unit's real parts fan out, each one labelled */
     #hwXp { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
     #hwXp .xp { position: absolute; transform: translate(-50%, -50%) scale(.55) translateY(40px); opacity: 0; transition: transform .7s cubic-bezier(.2,.8,.2,1), opacity .5s; transition-delay: var(--d, 0s); pointer-events: none; text-align: center; }
-    #hwXp .xp img { width: 100%; max-height: 34vh; object-fit: contain; display: block; filter: drop-shadow(0 12px 16px rgba(0,0,0,.65)); }
+    #hwXp .xp img { width: 100%; max-height: 24vh; object-fit: contain; display: block; filter: drop-shadow(0 12px 16px rgba(0,0,0,.65)); }
     #hwXp .xp span { display: inline-block; margin-top: 4px; font: 700 10px system-ui, sans-serif; letter-spacing: .12em; color: #fff; background: rgba(28,29,34,.85); border: 1px solid var(--accent); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
     #hwXp .xp.mid span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }
     html.hwxp-on #hwXp .xp { opacity: 1; transform: translate(-50%, -50%); pointer-events: auto; }
     html.hwxp-on #hwXp .xp:hover img { filter: drop-shadow(0 0 10px var(--accent)) drop-shadow(0 12px 16px rgba(0,0,0,.65)); }
     #plate { transition: transform .7s cubic-bezier(.2,.8,.2,1); }
-    html.hwxp-on #plate { transform: translateY(-26%) scale(.52); }
+    html.hwxp-on #plate { opacity: 0 !important; transform: scale(.85) !important; pointer-events: none; transition: opacity .45s, transform .6s cubic-bezier(.2,.8,.2,1) !important; }
     #plate { transform: perspective(1700px) rotateX(calc(var(--py, 0) * -1.8deg)) rotateY(calc(var(--px, 0) * 2.4deg)); transition: transform 0.25s ease-out; }
     #plate .pslot { transform: translate(calc(-50% + var(--px, 0) * 3px), calc(-50% + var(--py, 0) * 3px)); }
     #plate .pslot[data-win] { transform: translate(calc(-50% + var(--px, 0) * 8px), calc(-50% + var(--py, 0) * 8px)); }
@@ -2262,7 +2262,8 @@
             <h5>NOW PLAYING</h5>
             <div style="display:flex;align-items:center;gap:5px;min-width:0;"><button onclick="crStep(-1)" style="font-size:11px;padding:1px 8px;flex:none;" data-tip="Play the previous track in the list (from the next bar) · Ctrl+Alt+[">◀</button><div class="cr-name" id="crNowName" style="flex:1;min-width:0;">Pick a beat below</div><button onclick="crStep(1)" style="font-size:11px;padding:1px 8px;flex:none;" data-tip="Play the next track in the list (from the next bar) · Ctrl+Alt+]">▶</button></div>
             <div class="cr-meta" id="crNowMeta"></div>
-            <canvas id="crWave" width="600" height="46" style="width:100%;height:46px;border:1px solid var(--bezel);border-radius:4px;background:#05070a;"></canvas>
+            <canvas id="crWave" width="600" height="46" style="width:100%;height:46px;border:1px solid var(--bezel);border-radius:4px;background:#05070a;cursor:ew-resize;" data-tip="The beat: drag left / right to slide it against your song - it snaps to the SNAP size (Ctrl+drag = finer). Alt+drag = jump to the spot you point at (the old scrub)."></canvas>
+            <canvas id="crTakeWave" width="600" height="30" style="display:none;width:100%;height:30px;border:1px solid var(--bezel);border-radius:4px;background:#05070a;cursor:ew-resize;" data-tip="Your loaded vocal: drag left / right to slide it against the song - it snaps to the SNAP size (Ctrl+drag = finer). Saved with the session."></canvas>
             <div class="cr-btns">
               <span style="color:var(--mute);font-size:8px;letter-spacing:.1em;">CUES</span>
               <button class="cr-cue" data-cue="0" data-tip="Hot cue 1: click = jump the beat there (from the next bar) · Shift+click = set it at the current spot · keys 1-4 / Shift+1-4">1</button><button class="cr-cue" data-cue="1">2</button><button class="cr-cue" data-cue="2">3</button><button class="cr-cue" data-cue="3">4</button>
@@ -2271,6 +2272,7 @@
               <span style="width:8px"></span>
               <button data-hold onclick="crNudgeMs(-5)" data-tip="Nudge the beat 5 ms earlier · hold to keep going · Shift = 1 ms (Shift+, = 1 ms)">−5 ms</button><span id="crNudgeRead" class="cr-read" data-tip="Where this beat sits: its nudge in ms and in beats (saved for this beat). Double-click to reset." ondblclick="crSetParam('crate_offset_ms', 0); crSetParam('crate_offset_beats', 0); flashHint('Nudge reset for this beat');">0 ms</span><canvas id="crNudgeMeter" width="150" height="20" style="width:150px;height:20px;flex:none;cursor:pointer;" ondblclick="crSetParam('crate_offset_ms', 0); crSetParam('crate_offset_beats', 0); flashHint('Nudge reset for this beat');" data-tip="How far this beat is moved from where it started: the gold mark is whole beats (each tick = 1 beat, the long ticks are bars, ±8 shown), the small arrow is the fine nudge in ms. Centre = untouched. Double-click to reset."></canvas><button data-hold onclick="crNudgeMs(5)" data-tip="Nudge the beat 5 ms later · hold to keep going · Shift = 1 ms (Shift+. = 1 ms)">+5 ms</button>
               <button data-hold onclick="crBar1(-8)" data-tip="Move the beat 8 beats (2 bars) earlier against your song (Alt+[)">−8</button><button data-hold onclick="crBar1(-4)" data-tip="Move the beat 4 beats (1 bar) earlier against your song (Shift+[)">−4</button><button data-hold onclick="crBar1(-1)" data-tip="Move the beat one beat earlier against your song ([)">−1 beat</button><button data-hold onclick="crBar1(1)" data-tip="Move the beat one beat later against your song (])">+1 beat</button><button data-hold onclick="crBar1(4)" data-tip="Move the beat 4 beats (1 bar) later against your song (Shift+])">+4</button><button data-hold onclick="crBar1(8)" data-tip="Move the beat 8 beats (2 bars) later against your song (Alt+])">+8</button>
+              <label style="display:inline-flex;align-items:center;gap:3px;font-size:8px;letter-spacing:.1em;color:var(--mute);" data-tip="SNAP: the step that sliding the beat or your vocal (drag their waveforms) snaps to (Shift+G steps through the sizes)">SNAP <select id="crSnap" onchange="crSetSnap(this.value)" style="font-size:9px;"><option value="ms:1">1 ms</option><option value="ms:5">5 ms</option><option value="ms:10">10 ms</option><option value="ms:25">25 ms</option><option value="b:0.25">¼ beat</option><option value="b:0.5">½ beat</option><option value="b:1" selected>1 beat</option><option value="b:4">1 bar</option></select></label>
               <span style="width:8px"></span>
               <button onclick="crSimilar()" data-tip="Find more like this: sorts the list by how much each beat sounds like this one (M)">≈ MORE LIKE THIS</button>
               <button onclick="crKeep()" data-tip="Keep: add this beat to the shortlist (K)">♥ KEEP</button>
@@ -3262,17 +3264,30 @@
     function placeTbar() { const map = plateFor(), pl = document.getElementById('plate'), d = pl && pl.querySelector('[data-tbar]'); if (!map || !map.tbar || !d) return;
       const f = map.tbar, k = parseFloat(pl.style.getPropertyValue('--s')) || 1, [x0, y0, x1, y1] = f.box, off = f.img ? 1 - hwTbarVal : 0;
       Object.assign(d.style, { left: (x0 + f.d[0] * off) * k + 'px', top: (y0 + f.d[1] * off) * k + 'px', width: (x1 - x0) * k + 'px', height: (y1 - y0) * k + 'px' }); }
-    // Look-inside (E) for these units waits for their own part pictures (the earlier parts belonged to the old units).
-    const HW_XP = {};
+    // Look-inside (E): each unit comes apart into its own 5 parts (top, faceplate, meter bridge, boards, enclosure), made for these units.
+    // [title, [[tip, label] x5]] in the order top, faceplate, meters, boards, enclosure
+    const HW_XP = {
+      stage: ['THE STAGE', [['The walnut top with the glowing tube window', 'WALNUT TOP · TUBES'], ['The control face: every knob and switch you play', 'CONTROL FACE'], ['The meter bridge with the two VU meters', 'METER BRIDGE'], ['Spatial positioning, Haas delay, mid/side and room-matcher boards', 'SOUND-STAGE BOARDS'], ['Walnut and gunmetal enclosure', 'WALNUT ENCLOSURE']]],
+      land: ['THE LAND', [['The carved obsidian top', 'CARVED TOP'], ['The control face with the round window', 'CONTROL FACE'], ['The carved meter bridge', 'METER BRIDGE'], ['Ground-reflection, air-absorption, wind and ambisonic encoder boards', 'OUTDOOR BOARDS'], ['Obsidian and antique-gold enclosure', 'OBSIDIAN ENCLOSURE']]],
+      loft: ['THE LOFT', [['The ebony top and the warm-gold air-band tubes', 'TOP · AIR TUBES'], ['The control face with the brass-ringed window', 'CONTROL FACE'], ['The meter bridge', 'METER BRIDGE'], ['Elevation, air-band tube and ceiling-reflection boards', 'CEILING BOARDS'], ['Ebony lacquer enclosure', 'EBONY ENCLOSURE']]],
+      orbit: ['THE ORBIT', [['The vented tube cage with the triodes that drive the tone', 'TUBE CAGE'], ['The control face with the crimson orbit gauge', 'CONTROL FACE'], ['The meter bridge', 'METER BRIDGE'], ['Triode tube, bucket-brigade delay and motion-panner boards', 'ORBIT BOARDS'], ['Jet-black anodised enclosure', 'BLACK ENCLOSURE']]],
+      bridge: ['THE BRIDGE', [['The hood with the shaker scoop', 'SCOOP HOOD'], ['The control face with the chrome T-bar shifter (DRY / WET)', 'CONTROL FACE · T-BAR'], ['The meter bridge', 'METER BRIDGE'], ['Four plugin daughterboards and the CV board', 'HOST & CV BOARDS'], ['Grabber-blue enclosure', 'BLUE ENCLOSURE']]],
+      void: ['THE VOID', [['The glass tube rack with the violet glow', 'TUBE RACK'], ['The sandstone control face', 'CONTROL FACE'], ['The meter bridge', 'METER BRIDGE'], ['Reflection, 8-line tail, warp and phase-scrambler boards', 'ROOM BOARDS'], ['Sandstone and obsidian enclosure', 'STONE ENCLOSURE']]],
+      anchor: ['THE ANCHOR', [['The chrome and teal top trim', 'TOP TRIM'], ['The curved chrome dash with the round window', 'DASH · CONTROLS'], ['The chrome grille with the meters', 'GRILLE · METERS'], ['Four clipper band boards and the limiter board', 'CLIPPER BOARDS'], ['Chrome and turquoise body', 'TEAL BODY']]],
+      aether: ['THE AETHER', [['The copper top with the tape reels and tubes (the reels turn while sound plays)', 'TOP · TAPE REELS'], ['The control face', 'CONTROL FACE'], ['The meter bridge', 'METER BRIDGE'], ['Granular cloud, delay, tape-saturation and ducking boards', 'CLOUD & TAPE BOARDS'], ['Copper and bronze enclosure', 'COPPER ENCLOSURE']]],
+      mosaic: ['THE MOSAIC', [['The travertine frame and the glass morph tubes', 'FRAME · TUBES'], ['The control face with the XY morph pad', 'CONTROL FACE · XY PAD'], ['The meter block', 'METER BLOCK'], ['Two spectral analysis boards, the morph board and the resynthesis board', 'SPECTRAL BOARDS'], ['Travertine and bronze enclosure', 'TRAVERTINE ENCLOSURE']]],
+      innerspace: ['INNERSPACE', [['The marble top', 'MARBLE TOP'], ['The titanium control face', 'CONTROL FACE'], ['The meter bridge', 'METER BRIDGE'], ['Binaural, head-tracking and room impulse boards', 'BINAURAL BOARDS'], ['Marble and titanium enclosure', 'MARBLE ENCLOSURE']]],
+      scope: ['THE SCOPE', [['The cooling core under the top: heat pipes and the old CPU', 'COOLING CORE'], ['The control face with the screen and the arc gauge', 'CONTROL FACE · SCREEN'], ['The meter bridge', 'METER BRIDGE'], ['Loudness, spectrum and thermal boards', 'DIAGNOSTIC BOARDS'], ['Brushed steel enclosure', 'STEEL ENCLOSURE']]] };
     window.hwExploded = false;
     function hwExplode(on) {
       const map = plateFor(), main = document.querySelector('.main'); if (!map || !map.hw || !HW_XP[map.hw] || !plateOn) return false;
       const id = map.hw, [title, parts] = HW_XP[id]; let box = document.getElementById('hwXp');
       if (!box || box.dataset.id !== id) { if (box) box.remove(); box = document.createElement('div'); box.id = 'hwXp'; box.dataset.id = id; main.appendChild(box);
-        const pos = [['boards', 17, 73, 31], ['signature', 84, 72, 24], ['enclosure', 51, 81, 30, 'mid']];
-        pos.forEach(([f, x, y, w, cls], i) => { const [tip, name] = parts[i], d = document.createElement('div'); d.className = 'xp' + (cls ? ' ' + cls : '');
+        // laid out like an exploded drawing: top and face up high, the meters in the middle, boards and enclosure below
+        const pos = [['top', 25, 22, 27], ['faceplate', 73, 23, 31], ['meters', 49, 47, 25], ['boards', 26, 75, 28], ['enclosure', 73, 75, 28]];
+        pos.forEach(([f, x, y, w], i) => { const [tip, name] = parts[i], d = document.createElement('div'); d.className = 'xp';
           Object.assign(d.style, { left: x + '%', top: y + '%', width: w + '%' }); d.style.setProperty('--d', (0.07 * i) + 's'); d.dataset.tip = name + ': ' + tip;
-          d.innerHTML = `<img src="/modules/hw_${id}_${f}.webp" alt="" draggable="false"><span>${name}</span>`; box.appendChild(d); }); }
+          d.innerHTML = `<img src="/modules/hw_${id}_xp_${f}.webp" alt="" draggable="false"><span>${name}</span>`; box.appendChild(d); }); }
       window.hwExploded = on === undefined ? !window.hwExploded : !!on;
       document.documentElement.classList.toggle('hwxp-on', window.hwExploded); fxClunk();
       flashHint(window.hwExploded ? 'Inside ' + title + ' (E or Esc puts it back)' : title); return true;
@@ -4728,6 +4743,7 @@
         if (m.ui && m.ui.basicStyle) bxStyle = m.ui.basicStyle;
         if (m.ui && m.ui.crateLook && typeof crSetLook === 'function') crSetLook(m.ui.crateLook, true);
         if (m.ui && m.ui.crateShortList) crShortlist = m.ui.crateShortList.split('\n').filter(Boolean);
+        if (m.ui && typeof m.ui.crateSnap === 'string') crSetSnap(m.ui.crateSnap, true);
         if (m.ui && typeof m.ui.crateFolderFilter === 'string') crFolderOn = new Set(m.ui.crateFolderFilter.split('\n').filter(Boolean));
         if (m.ui && m.ui.crateAutopilot !== undefined) { const n = +m.ui.crateAutopilot; crAp = [4, 8, 16].includes(n) ? n : 0; }
         if (m.ui && m.ui.crateApRandom !== undefined) crApRandom = m.ui.crateApRandom === '1';
@@ -5819,6 +5835,7 @@
       ['crateAutoAlign', 'A', 'The Crate (open): auto-align on/off', () => crAutoAlign(!crSt.autoAlign)],
       ['crateAlignNow', 'Shift+A', 'The Crate (open): line this beat up with your vocals now', () => crAlignNow()],
       ['crateVocal', 'V', 'The Crate (open): load your vocal (plays it and learns your song from it)', () => crVocalBrowse()],
+      ['crateSnap', 'Shift+G', 'The Crate (open): snap size for sliding the beat / your vocal (1, 5, 10, 25 ms · ¼, ½, 1 beat · 1 bar)', () => crSetSnap(CR_SNAPS[(CR_SNAPS.indexOf(crSnap) + 1) % CR_SNAPS.length])],
       ['crateStems', 'S', 'The Crate (open): stems on / off (split the playing beat into drums, bass, vocal and music, each with its own level)', () => crStemsToggle()],
       ['crateInstrumental', 'I', 'The Crate (open): instrumental - vocal stem off / on (turns a full song into a beat)', () => crInstrumental()],
       ['crateVocalLib', 'B', 'The Crate (open): switch the list between your beats and your vocal library (folders of vocal takes)', () => crSetBrowse(crBrowse === 'vocals' ? 'beats' : 'vocals')],
@@ -7656,7 +7673,7 @@
     }
     function crFrame() {
       if (!crOpen) return;
-      crDrawRecord(); crDrawWave(document.getElementById('crWave'), crNowItem(), crSt.pos ?? -1);
+      crDrawRecord(); crDrawWave(document.getElementById('crWave'), crNowItem(), crSt.pos ?? -1); crDrawTake();
       requestAnimationFrame(crFrame);
     }
     function crPlay(e, now) {
@@ -8377,6 +8394,7 @@
       if (!inSearch && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyA' && crLayout !== 'dj') { e.preventDefault(); if (e.shiftKey) crAlignNow(); else crAutoAlign(!crSt.autoAlign); return true; }
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); crBack(); return true; }
       if (e.ctrlKey || e.metaKey || e.altKey) return false;
+      if (!inSearch && e.shiftKey && e.code === 'KeyG' && crLayout !== 'dj') { e.preventDefault(); crSetSnap(CR_SNAPS[(CR_SNAPS.indexOf(crSnap) + 1) % CR_SNAPS.length]); return true; }
       if (!inSearch && !e.shiftKey && e.code === 'KeyS' && crLayout !== 'dj') { e.preventDefault(); crStemsToggle(); return true; }
       if (!inSearch && !e.shiftKey && e.code === 'KeyI' && crLayout !== 'dj') { e.preventDefault(); crInstrumental(); return true; }
       if (!inSearch && !e.shiftKey && e.code === 'KeyB' && crLayout !== 'dj') { e.preventDefault(); crSetBrowse(crBrowse === 'vocals' ? 'beats' : 'vocals'); return true; }
@@ -8402,15 +8420,72 @@
       return false;
     }
     document.querySelectorAll('#crateModal .cr-cue').forEach(b => b.onclick = (ev) => crCue(+b.dataset.cue, ev.shiftKey));
-    {   // scrub: drag across the waveform to move where the beat sits against the song
-      const wv = document.getElementById('crWave'); let drag = false;
+    // ---- sliding: drag the beat's waveform (or your loaded vocal's) left / right; every move snaps to the SNAP size
+    let crSnap = 'b:1';
+    const CR_SNAPS = ['ms:1', 'ms:5', 'ms:10', 'ms:25', 'b:0.25', 'b:0.5', 'b:1', 'b:4'];
+    const crSnapName = (v) => ({ 'ms:1': '1 ms', 'ms:5': '5 ms', 'ms:10': '10 ms', 'ms:25': '25 ms', 'b:0.25': '¼ beat', 'b:0.5': '½ beat', 'b:1': '1 beat', 'b:4': '1 bar' })[v] || v;
+    function crSetSnap(v, quiet) { if (!CR_SNAPS.includes(v)) return; crSnap = v; const sel = document.getElementById('crSnap'); if (sel) sel.value = v; if (!quiet) { emit('setUiProp', { key: 'crateSnap', value: v }); flashHint('Snap: ' + crSnapName(v)); } }
+    function crSnapStep() { const [u, n] = crSnap.split(':'); return { ms: u === 'ms', size: u === 'b' && +n === 4 ? (crSt.beatsPerBar || 4) : +n }; }
+    // a drag of dx pixels, on a strip where pxPerSec pixels = 1 second of the song -> the snapped amount: { ms } or { beats }.
+    // Big steps follow the picture; small ones never get jumpier than one step per 4 pixels (Ctrl = 10x finer).
+    function crSnapMove(dx, pxPerSec, fine) {
+      const st = crSnapStep(), stepSec = st.ms ? st.size / 1000 : st.size * 60 / crHostBpm();
+      const pxPerStep = Math.max(4, stepSec * pxPerSec) * (fine ? 10 : 1), n = Math.round(dx / pxPerStep);
+      return st.ms ? { ms: n * st.size } : { beats: n * st.size };
+    }
+    {   // the beat: dragging right = the beat plays later (like sliding a clip); Alt+drag = jump to the spot (old scrub)
+      const wv = document.getElementById('crWave'); let drag = null;
       const scrub = (ev) => { const e = crNowItem(); if (!e || !e.len) return; const r = wv.getBoundingClientRect(), sec = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * e.len;
         const eff = e.bpm * crFold(e.bpm); if (!(eff > 0)) return; const ppq = crSt.ppq || 0;
         crSetParam('crate_offset_beats', Math.max(-1024, Math.min(1024, Math.round((ppq - (sec - (e.db || 0)) * eff / 60) * 4) / 4))); };
-      if (wv) { wv.addEventListener('mousedown', (ev) => { drag = true; scrub(ev); }); window.addEventListener('mousemove', (ev) => { if (drag) scrub(ev); }); window.addEventListener('mouseup', () => drag = false); }
+      const slide = (ev) => {
+        const e = crNowItem(); if (!e || !e.len || !drag) return; const eff = e.bpm * crFold(e.bpm); if (!(eff > 0)) return;
+        const r = wv.getBoundingClientRect(), songLen = e.len * eff / crHostBpm();   // the beat, stretched to the song tempo, fills the strip
+        const m = crSnapMove(ev.clientX - drag.x, r.width / songLen, ev.ctrlKey || ev.metaKey);
+        if (m.ms !== undefined) crSetParam('crate_offset_ms', Math.max(-250, Math.min(250, drag.ms - m.ms * crHostBpm() / eff)));   // heard ms -> file ms; later = less
+        else crSetParam('crate_offset_beats', Math.max(-1024, Math.min(1024, drag.beats + m.beats)));
+        crShowNudge(false);
+      };
+      if (wv) {
+        wv.addEventListener('mousedown', (ev) => { if (ev.altKey) { drag = { scrub: true }; scrub(ev); return; }
+          drag = { x: ev.clientX, ms: state.crate_offset_ms || 0, beats: state.crate_offset_beats || 0 }; ev.preventDefault(); });
+        window.addEventListener('mousemove', (ev) => { if (!drag) return; if (drag.scrub) scrub(ev); else slide(ev); });
+        window.addEventListener('mouseup', () => { if (drag && !drag.scrub && ((state.crate_offset_ms || 0) !== drag.ms || (state.crate_offset_beats || 0) !== drag.beats)) flashHint('Beat slid: ' + crNudgeText() + ' · saved for this beat'); drag = null; });
+      }
+    }
+    // your loaded vocal: its picture (peaks) comes once per take; dragging moves where it starts in the song
+    let crTakePeaks = [], crTakePeaksPath = '';
+    function crDrawTake() {
+      const cv = document.getElementById('crTakeWave'); if (!cv) return;
+      const on = !!crSt.takeName; cv.style.display = on ? '' : 'none'; if (!on) return;
+      if (crSt.takePath && crSt.takePath !== crTakePeaksPath) { crTakePeaksPath = crSt.takePath; emit('crate', { cmd: 'takePeaks' }); }
+      const w = cv.clientWidth | 0; if (w > 0 && cv.width !== w) cv.width = w;
+      const c = cv.getContext('2d'), W = cv.width, H = cv.height, n = crTakePeaks.length; c.clearRect(0, 0, W, H);
+      c.fillStyle = crSt.takeOn ? 'rgba(56,189,248,.75)' : 'rgba(148,163,184,.45)';
+      for (let x = 0; x < W && n; x++) { const v = crTakePeaks[Math.min(n - 1, Math.floor(x / W * n))] || 0, h = Math.max(1, v * (H - 4)); c.fillRect(x, (H - h) / 2, 1, h); }
+      const bpm = crHostBpm(), len = crSt.takeSec || 0, at = ((crSt.ppq || 0) - (crSt.takePpq || 0)) * 60 / bpm;
+      if (len > 0 && at >= 0 && at <= len) { c.fillStyle = '#fbbf24'; c.fillRect(Math.round(at / len * W), 0, 2, H); }
+      const bar = (crSt.takePpq || 0) / (crSt.beatsPerBar || 4) + 1;
+      c.font = '9px ui-monospace, Consolas, monospace'; c.textBaseline = 'top';
+      const lab = 'VOCAL · ' + (crSt.takeName || '') + ' · starts bar ' + bar.toFixed(2) + ' · drag to slide (snap ' + crSnapName(crSnap) + ')';
+      const tw = Math.min(W - 4, c.measureText(lab).width + 8); c.fillStyle = 'rgba(5,7,10,.8)'; c.fillRect(2, 2, tw, 13); c.fillStyle = '#e5e7eb'; c.fillText(lab, 6, 4, W - 12);
+    }
+    {
+      const tv = document.getElementById('crTakeWave'); let drag = null;
+      if (tv) {
+        tv.addEventListener('mousedown', (ev) => { if (!crSt.takeName) return; drag = { x: ev.clientX, ppq: crSt.takePpq || 0 }; ev.preventDefault(); });
+        window.addEventListener('mousemove', (ev) => {
+          if (!drag) return; const len = crSt.takeSec || 0; if (!(len > 0)) return;
+          const m = crSnapMove(ev.clientX - drag.x, tv.getBoundingClientRect().width / len, ev.ctrlKey || ev.metaKey), q = m.ms !== undefined ? m.ms / 1000 * crHostBpm() / 60 : m.beats;
+          const ppq = drag.ppq + q; if (Math.abs(ppq - (crSt.takePpq || 0)) < 1e-9) return;
+          crSt.takePpq = ppq; emit('crate', { cmd: 'takeSetPpq', ppq }); crDrawTake();
+        });
+        window.addEventListener('mouseup', () => { if (drag && Math.abs((crSt.takePpq || 0) - drag.ppq) > 1e-9) flashHint('Vocal slid: it now starts at bar ' + ((crSt.takePpq || 0) / (crSt.beatsPerBar || 4) + 1).toFixed(2)); drag = null; });
+      }
     }
     if (window.__JUCE__ && window.__JUCE__.backend) {
       window.__JUCE__.backend.addEventListener('crateList', (m) => { crItems = m.items || []; crFoldersList = m.folders || []; if (crOpen) crRender(); });
+      window.__JUCE__.backend.addEventListener('crateTakePeaks', (m) => { crTakePeaks = (m && m.peaks) || []; crDrawTake(); });
       window.__JUCE__.backend.addEventListener('crateVocalList', (m) => { crVItems = m.items || []; crVFolders = m.folders || []; if (crOpen && crBrowse === 'vocals') crRender(); });
       window.__JUCE__.backend.addEventListener('crateError', (m) => flashHint(String(m).startsWith('OK:') ? '✓ ' + String(m).slice(3) : '▤ ' + m));
       window.__JUCE__.backend.addEventListener('hostTransportResult', (m) => { if (m) flashHint('▶ ' + m); });

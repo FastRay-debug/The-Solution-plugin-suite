@@ -227,6 +227,7 @@ switch between all the looks at any time:
 - [x] Vocal library (folders of vocal takes, organised like the beat crate): 🎤 VOCALS switch (B), own index Crate/vocals_index.json, folder chips, search (name / folder / notes), stars, notes, sortable columns, double-click / Enter loads the take (plays + learns), the loaded take marked; tests (suite + tests/ui_crate_live.py)
 - [x] Stems (Crate stage 7): ◫ STEMS (S) splits the playing beat on a worker into drums (HPSS percussive) / bass (sustained < 120-220 Hz) / vocal (phase-coherent centre 150 Hz-12 kHz, stereo only) / music (the rest, so the four always add back to the file); four levels (0 dB = bit-exact beat), mute / Alt-solo, INSTRUMENTAL (I) = vocal stem off; levels glide (no clicks); the Versions Pack renders with the same levels; params crate_stems + crate_stem_* (v35, off / 0 dB by default); tests
   - not in this stage: an AI model download for cleaner stems, Flip, stems on the DJ decks
+- [x] Slide the beat (drag its waveform) and the loaded vocal (drag the VOCAL strip), snapping to the chosen SNAP size (1/5/10/25 ms, ¼/½/1 beat, 1 bar; Shift+G; remembered); at least 4 px per step, Ctrl = 10x finer; Alt+drag keeps the old scrub; vocal start saved with the session; tests in tests/ui_crate_live.py
 - [ ] ARA (read the vocal clip straight from the session). Checked 1 Dec 2026: LUNA 2.0 and later host ARA VST3 plug-ins (on the track's WARP button -> ARA menu, like Melodyne); UA says most major ARA plug-ins work from 2.0.4. So an ARA version of The Crate can work in LUNA. It needs the free Celemony ARA SDK and a separate ARA build of The Crate (it would sit in the vocal track's WARP slot, read the whole vocal clip, and play the beats there). Not started - waiting on Fast Ray's go.
 - [ ] Not yet verified in LUNA: everything above
 
@@ -306,3 +307,9 @@ switch between all the looks at any time:
   three names. The installer installs to Program Files\Billet Audio Works and removes the old Standalone / Utility copies.
 - DAWs list the plugins under the new company after a plugin rescan.
 - Left as art: the spray-paint "BILLET AUDIO" graffiti on The Crate's turntable photo and the code-drawn turntable.
+
+## Look-inside for the 11 Billet units (1 Dec 2026)
+- [x] Gemini parts pack (5 parts per unit: top, faceplate, meters, boards, enclosure); The Void, The Anchor, The Mosaic, The Land and The Scope redone to match their units
+- [x] Keyed to transparent, cropped: UI/modules/hw_<id>_xp_<part>.webp (55 files, 2.6 MB), listed in CMakeLists
+- [x] E on each unit: the face fades and the 5 parts fan out like an exploded drawing, each labelled with what it is for that plugin; E / Esc puts it back
+- [x] tests/ui_text_overlap.py: explode labels checked on all 11 (a faded faceplate doesn't count as an obstacle)

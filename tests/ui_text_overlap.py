@@ -44,7 +44,7 @@ XPROBE = r"""() => {   // explode labels: not on another label, not under anothe
   const R = (e) => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
   const bad = [], face = document.getElementById('mtxPh') || document.getElementById('plate');
   ls.forEach((l, i) => { const r = R(l);
-    if (face && hit(r, R(face))) bad.push(`"${l.textContent}" is on the lifted faceplate`);
+    if (face && +getComputedStyle(face).opacity > 0.05 && hit(r, R(face))) bad.push(`"${l.textContent}" is on the lifted faceplate`);
     ls.forEach((m, j) => { if (j > i && hit(r, R(m))) bad.push(`"${l.textContent}" overlaps "${m.textContent}"`); });
     imgs.forEach(im => { if (im.parentNode !== l.parentNode && +getComputedStyle(im.parentNode).zIndex >= 0 && hit(r, R(im))) {
       // only a problem if the picture is drawn on top of the label

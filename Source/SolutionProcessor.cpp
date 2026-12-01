@@ -2751,7 +2751,8 @@ juce::var SolutionAudioProcessor::crateStatus() const
     {
         o->setProperty ("takeName", crateTake->name); o->setProperty ("takeOn", crateTakeOn.load()); o->setProperty ("takePath", crateTake->path);
         o->setProperty ("takeBar", std::round ((crateTakePpq.load() / juce::jmax (1.0, crateHostBar.load()) + 1.0) * 10.0) / 10.0);
-        o->setProperty ("takeSec", std::round (crateTake->audio.getNumSamples() / crateTake->sampleRate));
+        o->setProperty ("takeSec", std::round (crateTake->audio.getNumSamples() / crateTake->sampleRate * 1000.0) / 1000.0);
+        o->setProperty ("takePpq", crateTakePpq.load());
     }
     o->setProperty ("dropPending", crateDropPending); o->setProperty ("dropName", crateDropName);
     o->setProperty ("liveSec", crateDropPending ? (double) crateDropLive.size() / juce::jmax (1.0, crateCore.vocalFs()) : 0.0);
@@ -2928,6 +2929,10 @@ juce::String SolutionAudioProcessor::crateLoadVocalFile (const juce::File& f, co
     tk->sampleRate = r->sampleRate; tk->name = f.getFileNameWithoutExtension(); tk->path = f.getFullPathName();
     std::vector<float> mono ((size_t) tk->audio.getNumSamples());
     for (int i = 0; i < tk->audio.getNumSamples(); ++i) { float m = 0; for (int c = 0; c < tk->audio.getNumChannels(); ++c) m += tk->audio.getSample (c, i); mono[(size_t) i] = m / (float) tk->audio.getNumChannels(); }
+    {   // a picture of the take for sliding it on the Crate screen: 600 peaks
+        const int np = 600, n = (int) mono.size(); tk->peaks.assign ((size_t) np, 0.0f);
+        for (int i = 0; i < n; ++i) { auto& pk = tk->peaks[(size_t) juce::jmin (np - 1, (int) ((juce::int64) i * np / juce::jmax (1, n)))]; pk = juce::jmax (pk, std::abs (mono[(size_t) i])); }
+    }
     const double bwf = SolutionDSP::Crate::Align::bwfSeconds (r->metadataValues, r->sampleRate);
     // play it? auto: yes, unless your vocal is already playing in this track (then it only teaches The Crate the song)
     const bool on = play > 0 || (play < 0 && crateSongSource != "live");
@@ -2958,6 +2963,23 @@ void SolutionAudioProcessor::crateTakeToPlayhead()
     if (crateTake == nullptr) return;
     crateTakePpq.store (crateHostPpq.load());
     crateTakeSave();
+}
+
+void SolutionAudioProcessor::crateTakeSetPpq (double ppq)
+{
+    if (crateTake == nullptr) return;
+    const double lenQ = crateTake->audio.getNumSamples() / crateTake->sampleRate * juce::jmax (1.0, crateHostBpm.load()) / 60.0;
+    crateTakePpq.store (juce::jlimit (-lenQ, 100000.0, ppq));
+    crateTakeSave();
+}
+
+juce::var SolutionAudioProcessor::crateTakePeaks() const
+{
+    auto* o = new juce::DynamicObject();
+    juce::Array<juce::var> pk;
+    if (crateTake != nullptr) { for (auto v : crateTake->peaks) pk.add (std::round (v * 1000.0f) / 1000.0f); o->setProperty ("path", crateTake->path); }
+    o->setProperty ("peaks", pk);
+    return juce::var (o);
 }
 
 void SolutionAudioProcessor::crateTakeUnload()

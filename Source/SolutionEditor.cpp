@@ -1126,6 +1126,8 @@ void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
     else if (cmd == "takeOn") audioProcessor.crateTakeSetOn ((bool) obj->getProperty ("on"));
     else if (cmd == "takePlayhead") { audioProcessor.crateTakeToPlayhead(); emitToViews ("crateError", juce::var ("OK:Your vocal now starts at the playhead")); }
     else if (cmd == "takeUnload") audioProcessor.crateTakeUnload();
+    else if (cmd == "takeSetPpq") audioProcessor.crateTakeSetPpq ((double) obj->getProperty ("ppq"));
+    else if (cmd == "takePeaks") emitToViews ("crateTakePeaks", audioProcessor.crateTakePeaks());
     else if (cmd == "vocalBrowse")
     {
         const auto placeAt = obj->getProperty ("placeAt").toString();

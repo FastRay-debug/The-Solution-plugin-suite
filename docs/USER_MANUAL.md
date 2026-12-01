@@ -122,7 +122,10 @@ unit (below) and The Crate its turntable rig.
   double-click for 100%. It slides in the straight-on and right views; in the left view it stays put while you drag and shows
   the value.
 - **The Aether:** both tape reels turn while sound plays and stop when it's quiet.
-- **E** (look inside) is on The Bunker and The Matrix now; these units get it when their part pictures are made.
+- **E (look inside):** the unit comes apart into its own five parts, each labelled: the **top** (tubes, reels or trim), the
+  **control face**, the **meter bridge**, the **circuit boards** (named for what that plugin really does, like OUTDOOR BOARDS on
+  The Land or CLIPPER BOARDS on The Anchor) and the **enclosure**. Point at a part to read what it is. **E** or **Esc** puts it
+  back together.
 - The older photo skins are still in the Skin menu (pick one to swap the hardware for a flat faceplate; **Hardware (3D)** brings
   it back). A saved session keeps whichever look it had.
 
@@ -396,6 +399,12 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
   A WAV bounced from your DAW starts where it was bounced from (its time stamp); otherwise at bar 1, and **⇤** moves it to the
   playhead. **▶ PLAYING / ■ LEARN ONLY** switches it: if this track already has your vocal, The Crate only learns from the file.
   **✕** unloads it. It comes back with your session (file, start, on/off).
+- **Slide the beat or your vocal (SNAP):** drag the beat's waveform left or right to slide it against your song, like moving a
+  clip; drag the blue **VOCAL** strip under it (shown when a vocal is loaded) to slide your vocal. Both snap to the **SNAP** size
+  next to the nudge buttons: **1, 5, 10 or 25 ms, ¼ or ½ beat, 1 beat or 1 bar** (Shift+G steps through them; your choice is
+  remembered). Big snaps follow the picture; small ones move one step every few pixels. **Ctrl+drag** is ten times finer.
+  **Alt+drag** on the beat jumps it to the spot you point at (the old scrub). The beat's slide is saved for that beat, the
+  vocal's start with the session; the vocal strip shows the bar it starts on.
 - **🎤 VOCALS (your vocal library, B):** the switch next to the search box flips the list between your **beats** and your
   **vocal takes**. Add folders of vocal takes with **＋ FOLDER** (sub-folders too, so one folder per song or per artist works
   well); each take is checked once for tempo and key, just like beats. Folder chips filter, the search finds names, folders and
@@ -492,7 +501,7 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 
 | Key | Action |
 |---|---|
-| E | Exploded view: look inside the hardware (every module with a hardware face) |
+| E | Exploded view: look inside the hardware (every module with a hardware face; the 11 Billet units come apart into 5 parts) |
 | Ctrl+Alt+← / → | Turn the 3D face |
 | Ctrl+Alt+0 | Basic view |
 | O | Next look: Custom / Classic / Vanilla |
@@ -596,6 +605,7 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 | A · Shift+A | Auto-align on/off · align now |
 | V | Load your vocal |
 | B | Switch the list: beats · vocal library |
+| Shift+G | Snap size for sliding (1 / 5 / 10 / 25 ms · ¼ / ½ / 1 beat · 1 bar) |
 | S · I | Stems on/off · instrumental (vocal stem off/on) |
 | Space | Play / stop the DAW |
 | Esc | Back (DJ view → beat swapping; otherwise close) |
