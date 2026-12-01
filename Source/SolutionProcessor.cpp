@@ -957,6 +957,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout SolutionAudioProcessor::crea
                           juce::StringArray { "1/4 bar", "1/2 bar", "1 bar", "2 bars", "4 bars", "8 bars", "16 bars" }, 4));
     // --- v12: Safe Bounce - monitoring tools switch themselves off during offline bounces
     params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "safe_bounce", 12 }, "Safe Bounce (auto-bypass monitoring tools)", true));
+    // v36: sleep when silent. Neutral by design: it only skips the DSP once input and output have both been silent for 1 s.
+    params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "idle_sleep", 36 }, "Sleep When Silent", true));
     // --- v11: Auto-Align (time + polarity between mics on the same source)
     params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "align_role", 11 }, "Auto-Align Role",
                           juce::StringArray { "Off", "Reference", "Align to reference" }, 0));
@@ -1150,12 +1152,55 @@ void SolutionAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     SolutionDSP::SpatialRenderer::downmix (buffer, inSet, stereoBus, len);
     juce::AudioBuffer<float> st (stereoBus.getArrayOfWritePointers(), 2, len);
     processStereoCore (st, midiMessages);
+    if (sleeping.load (std::memory_order_relaxed))                                       // asleep: silence on every speaker
+    { for (int ch = 0; ch < buffer.getNumChannels(); ++ch) juce::FloatVectorOperations::clear (buffer.getWritePointer (ch), len); return; }
     const bool moving = pv ("motion_on") > 0.5f;
     const float az = moving ? animAz.load() : pv ("stage_azimuth"), el = moving ? animEl.load() : pv ("stage_elevation");
     spatial.render (st.getReadPointer (0), st.getReadPointer (1), buffer, len, az, el, pv ("stage_width"), pv ("spatial_lfe"));
 }
 
+bool SolutionAudioProcessor::canSleep (const juce::MidiBuffer& midi)
+{
+    using M = SolutionDSP::ModuleId;
+    if (pv ("idle_sleep") < 0.5f || isNonRealtime() || ! midi.isEmpty()) return false;     // bounces always run the full chain
+    if (moduleId == M::Crate || moduleId == M::Bridge || moduleId == M::Matrix) return false;   // they can play without input
+    if (pv ("sc_send") > 0.5f || isRoomCapturing() || offloadActive.load()) return false;    // others read our sidechain; a sweep plays
+    if (apvts.getRawParameterValue ("tape_cal_tone")->load() > 0.5f) return false;          // the calibration tone plays by itself
+    if (auto* f = apvts.getRawParameterValue ("aether_foley")) if (f->load() > 0.0f) return false;   // foley from picture
+    return true;
+}
+
 void SolutionAudioProcessor::processStereoCore (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
+{
+    constexpr float quiet = 1.0e-7f;                                   // -140 dBFS
+    const int n = buffer.getNumSamples();
+    auto peak = [&buffer, n]
+    {
+        float m = 0.0f;
+        for (int ch = 0; ch < juce::jmin (2, buffer.getNumChannels()); ++ch) m = juce::jmax (m, buffer.getMagnitude (ch, 0, n));
+        return m;
+    };
+    const float inPeak = peak();
+    const bool may = canSleep (midiMessages);
+    // 10 s of silence in and out: longer than any echo the suite can make (a 1-bar delay at 30 BPM is 8 s)
+    if (may && inPeak < quiet && quietSamples >= (juce::int64) (preparedSampleRate * 10.0))
+    {
+        // zero the samples themselves: AudioBuffer::clear() only sets a flag on a buffer already marked clear, and the
+        // write pointers below drop that flag, which would let old memory through
+        for (int ch = 0; ch < buffer.getNumChannels(); ++ch) juce::FloatVectorOperations::clear (buffer.getWritePointer (ch), n);
+        sleeping.store (true, std::memory_order_relaxed);
+        stageAct[0].store (0.0f, std::memory_order_relaxed);
+        loudness.process (buffer.getWritePointer (0), buffer.getWritePointer (1), n);   // meters fall as they would
+        ownLoadSmoothed *= 0.9f; dqsOwnLoad.store (ownLoadSmoothed, std::memory_order_relaxed);
+        if (rackSlot >= 0) rackLinkBus->slots[(size_t) rackSlot].cpuLoad.store (ownLoadSmoothed, std::memory_order_relaxed);
+        return;
+    }
+    sleeping.store (false, std::memory_order_relaxed);
+    processStereoCoreAwake (buffer, midiMessages);
+    quietSamples = (may && inPeak < quiet && peak() < quiet) ? quietSamples + n : 0;
+}
+
+void SolutionAudioProcessor::processStereoCoreAwake (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
     juce::ScopedNoDenormals noDenormals;
     stageAct[0].store (juce::jmax (buffer.getRMSLevel (0, 0, buffer.getNumSamples()), buffer.getNumChannels() > 1 ? buffer.getRMSLevel (1, 0, buffer.getNumSamples()) : 0.0f), std::memory_order_relaxed);

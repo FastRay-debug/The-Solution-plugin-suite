@@ -472,6 +472,18 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 - **Graphics Auto / Low** (✨ FX), or use the **Basic view**, when you need every bit of CPU and GPU.
 - **Diagnostics (J):** per-core load, GPU, VU, heat, a 60-second history and an error log. It can also run as the standalone
   Solution Utility app.
+- **Sleep when silent (on by default, PRO panel / automation: *Sleep When Silent*):** when nothing has come in and nothing has
+  come out for 10 seconds, the plugin stops processing until the next sound. It wakes on the very first sample, so nothing is
+  cut: the 10 seconds is longer than any echo the suite makes. Bounces always run the full chain. The Crate, The Bridge and
+  The Matrix never sleep (they can make sound without input), and neither does a plugin that is sending a sidechain, playing the
+  calibration tone, measuring a room or playing foley.
+- **CPU readout:** **CPU** in the meter strip (top right) is how much of the real-time budget this plugin uses; **💤** means it's
+  asleep. (Hidden on narrow windows; Diagnostics always shows it.)
+- **Light on the graphics:** the screen draws at full speed while you work or sound plays, and slows to about 9 frames a second
+  when nothing moves. While the window is hidden it doesn't draw at all, and a sleeping or hidden plugin sends the screen 10
+  updates a second instead of 60. All plugin windows in a DAW share one web engine.
+- **LAN DSP (AudioGridder-style):** Solution Utility can run a DSP Node on this PC or another one on your network; a plugin can
+  offload its processing there (with a latency you choose, reported to the DAW) and falls back to local processing by itself.
 
 ---
 

@@ -961,6 +961,7 @@
     #plate .pbadge { position: absolute; pointer-events: none; }
     #plate .preel { position: absolute; z-index: 2; background-size: 100% 100%; pointer-events: none; will-change: transform; border-radius: 50%; transform-origin: 50% 50%; }
     /* Billet hardware explode (E): the faceplate lifts away and the unit's real parts fan out, each one labelled */
+    @media (max-width: 1150px) { #m-cpuWrap { display: none; } }
     #hwXp { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
     #hwXp .xp { position: absolute; transform: translate(-50%, -50%) scale(.55) translateY(40px); opacity: 0; transition: transform .7s cubic-bezier(.2,.8,.2,1), opacity .5s; transition-delay: var(--d, 0s); pointer-events: none; text-align: center; }
     #hwXp .xp img { width: 100%; max-height: 24vh; object-fit: contain; display: block; filter: drop-shadow(0 12px 16px rgba(0,0,0,.65)); }
@@ -1310,6 +1311,7 @@
       <span data-tip="True peak (dBTP) - what streaming services measure">TP <b id="m-peak" style="color:var(--accent)">-60.0</b></span>
       <span>LUFS <b id="m-lufs" style="color:#10B981">-60.0</b></span>
       <span onclick="openRack()" style="cursor:pointer" data-tip="Rack Link: every Solution module in this session">LK <b id="m-links" style="color:var(--accent2)">1</b></span>
+      <span id="m-cpuWrap" data-tip="CPU: how much of the real-time budget this plugin uses right now. 💤 = asleep: nothing is coming in, so it isn't processing at all (it wakes on the first sound).">CPU <b id="m-cpu" style="color:var(--accent2)">0%</b></span>
     </div>
   </div>
   <div id="monBanner" style="display:none;position:relative;z-index:40;margin:0 8px;padding:5px 10px;border:1px solid #EF4444;border-radius:4px;background:rgba(127,29,29,0.92);color:#fff;font-size:11px;align-items:center;gap:10px;">
@@ -2671,6 +2673,32 @@
   </div>
 
   <script>
+    // ===== Frame governor: full speed while you work or sound plays; ~9 frames a second when nothing moves (saves the GPU
+    // and CPU for the audio); the browser stops drawing altogether while the window is hidden. Every animation loop
+    // (meters, 3D stage, faces) goes through requestAnimationFrame, so all of them follow it.
+    (() => {
+      const raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window);
+      let lastInput = performance.now(), lastLoud = 0, seq = 0; const waiting = new Map();
+      const poke = () => { lastInput = performance.now(); };
+      ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'resize', 'focus', 'visibilitychange'].forEach(e => addEventListener(e, poke, { passive: true, capture: true }));
+      if (window.__JUCE__ && window.__JUCE__.backend) ['paramState', 'plateMaps', 'applySkin'].forEach(n => window.__JUCE__.backend.addEventListener(n, poke));   // the face is being set up: draw at full speed
+      const busy = () => {
+        const now = performance.now(), l = window._lvl;
+        if (l && Math.max(+l.l || -99, +l.r || -99) > -70) lastLoud = now;
+        return now - lastInput < 4000 || now - lastLoud < 2000 || window.uiForceFull === true;
+      };
+      window.uiPoke = poke; window.uiFrameMode = () => busy() ? 'full' : 'idle';
+      window.requestAnimationFrame = (cb) => {
+        if (busy()) return raf(cb);
+        const id = -(++seq); waiting.set(id, setTimeout(() => { waiting.set(id, { raf: raf((t) => { waiting.delete(id); cb(t); }) }); }, 110));
+        return id;
+      };
+      window.cancelAnimationFrame = (id) => {
+        if (id >= 0) return caf(id);
+        const w = waiting.get(id); if (w === undefined) return; waiting.delete(id);
+        if (typeof w === 'object') caf(w.raf); else clearTimeout(w);
+      };
+    })();
     const SKINS = {
       lincoln69:   { img:true,  bg:'#07090C', accent:'#F59E0B', accent2:'#38BDF8', bezel:'#2E3542' , plate:'lincoln69' },
       camaro71:    { img:true,  bg:'#120D0A', accent:'#FF5E1A', accent2:'#FBBF24', bezel:'#9CA3AF' , plate:'camaro71' },
@@ -4860,6 +4888,7 @@
             t.streaming.map(x => `<tr><td>${escapeHtml(x.name)}</td><td>${x.target} LUFS</td><td>${Math.abs(x.gain) < 0.05 ? 'leave it' : (x.gain < 0 ? 'turn it DOWN ' + (-x.gain).toFixed(1) + ' dB' : 'turn it UP ' + x.gain.toFixed(1) + ' dB')}</td></tr>`).join('');
         }
         if (t.monitorMask !== undefined) updateMonitorBanner(t.monitorMask, t.sessionMonitors || 0);
+        { const c = document.getElementById('m-cpu'); if (c && t.dqsOwnLoad !== undefined) { const txt = t.sleeping ? '💤' : Math.round(t.dqsOwnLoad * 100) + '%'; if (c.textContent !== txt) c.textContent = txt; } }
         if (t.dqsLevel !== undefined) document.getElementById('dqsStatus').textContent = ['4x', '2x', '1x'][t.dqsLevel] + ' · suite CPU ' + Math.round(t.dqsSuiteLoad * 100) + '% (this module ' + Math.round(t.dqsOwnLoad * 100) + '%)';
         if (t.notchAuto !== undefined) {
           const led = document.getElementById('notchLed'), mode = document.querySelector('[data-sync="mode_notch"]').value;

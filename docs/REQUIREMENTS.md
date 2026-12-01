@@ -313,3 +313,13 @@ switch between all the looks at any time:
 - [x] Keyed to transparent, cropped: UI/modules/hw_<id>_xp_<part>.webp (55 files, 2.6 MB), listed in CMakeLists
 - [x] E on each unit: the face fades and the 5 parts fan out like an exploded drawing, each labelled with what it is for that plugin; E / Esc puts it back
 - [x] tests/ui_text_overlap.py: explode labels checked on all 11 (a faded faceplate doesn't count as an obstacle)
+
+## Speed and efficiency (1 Dec 2026)
+- [x] Checked: NetOffload.h is the LAN / local DSP node (AudioGridder-style) - already built (Solution Utility runs the node; plugins offload with reported latency and fall back to local)
+- [x] Sleep when silent (idle_sleep, v36, on; audibly neutral): after 10 s of input and output below -140 dBFS the DSP is skipped and the output is exact silence; wakes on the first sample; never in bounces, The Crate / Bridge / Matrix, sidechain send, cal tone, room measuring or foley
+- [x] CPU readout in the meter strip (💤 when asleep)
+- [x] Editor sends 10 updates a second instead of 60 while asleep or hidden
+- [x] UI frame governor: full speed while there is input or sound (and while the face is set up), ~9 fps when idle; the browser stops drawing when hidden
+- [x] One shared engine: already the case - every plugin window uses the same WebView2 user data folder, so they share one browser process
+- [x] Tests: every module wakes on the first sound and is silent while asleep; generators never sleep; switch off = never sleeps; a 2 s echo isn't cut; all 14 modules on one core at 48 kHz / 128 must stay under 75% (measured ~37%, ~2.5% each)
+- [ ] Later if needed: SIMD for the heaviest DSP (each module already averages ~2.5% of one core)

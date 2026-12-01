@@ -2905,6 +2905,77 @@ static void testCrateStems()
     }
 }
 
+static void testSleepAndLoad()
+{
+    std::printf ("Sleep when silent + suite load...\n");
+    const double fs = 48000.0; const int bs = 256;
+    const char* keys[] = { "TheBunker", "TheStage", "TheLand", "TheLoft", "TheOrbit", "TheBridge", "TheVoid", "TheAnchor", "TheAether",
+                           "TheMosaic", "Innerspace", "TheMatrix", "TheScope", "TheCrate" };
+    std::mt19937 rng (5); std::uniform_real_distribution<float> u (-0.3f, 0.3f);
+    auto noise = [&] (juce::AudioBuffer<float>& b) { for (int c = 0; c < 2; ++c) for (int i = 0; i < b.getNumSamples(); ++i) b.setSample (c, i, u (rng)); };
+    juce::MidiBuffer midi; int slept = 0; juce::StringArray who;
+    for (auto* k : keys)
+    {
+        SolutionAudioProcessor p (k, true);
+        p.prepareToPlay (fs, bs);
+        juce::AudioBuffer<float> b (2, bs);
+        for (int i = 0; i < (int) (fs / bs); ++i) { noise (b); p.processBlock (b, midi); }       // 1 s of sound
+        bool sleptHere = false, loudWhileAsleep = false;
+        for (int i = 0; i < (int) (14 * fs / bs); ++i)                                            // 14 s of silence
+        {
+            b.clear(); p.processBlock (b, midi);
+            if (p.sleeping.load()) { sleptHere = true; if (b.getMagnitude (0, 0, bs) + b.getMagnitude (1, 0, bs) != 0.0f) loudWhileAsleep = true; }
+        }
+        const bool generator = juce::String (k) == "TheCrate" || juce::String (k) == "TheBridge" || juce::String (k) == "TheMatrix";
+        EXPECT (! loudWhileAsleep, "sleep: %s output something while asleep", k);
+        if (generator) EXPECT (! sleptHere, "sleep: %s can play without input, so it must never sleep", k);
+        if (sleptHere) { ++slept; who.add (k); }
+        // it wakes on the first sound: not asleep in that block, and sound comes out within a few blocks
+        float out = 0.0f;
+        for (int i = 0; i < 24; ++i) { noise (b); p.processBlock (b, midi); if (i == 0) EXPECT (! p.sleeping.load(), "sleep: %s did not wake on the first sound", k); out = juce::jmax (out, b.getMagnitude (0, 0, bs)); }
+        EXPECT (out > 1.0e-4f, "sleep: %s stayed quiet after waking (%g)", k, (double) out);
+    }
+    std::printf ("  asleep after 14 s of silence: %s\n", who.joinIntoString (", ").toRawUTF8());
+    EXPECT (slept >= 8, "sleep: only %d modules went to sleep in silence", slept);
+    {   // the switch: off = never sleeps
+        SolutionAudioProcessor p ("TheStage", true); setParam (p, "idle_sleep", 0.0f); p.prepareToPlay (fs, bs);
+        juce::AudioBuffer<float> b (2, bs); bool any = false;
+        for (int i = 0; i < (int) (12 * fs / bs); ++i) { b.clear(); p.processBlock (b, midi); any |= p.sleeping.load(); }
+        EXPECT (! any, "sleep: Sleep When Silent off still slept");
+    }
+    {   // an echo that comes back after a long silent gap is never cut: a 2 s free delay with feedback on The Aether
+        SolutionAudioProcessor p ("TheAether", true); p.prepareToPlay (fs, bs);
+        setParam (p, "aether_dly_time", 7.0f); setParam (p, "aether_dly_ms", 2000.0f);
+        juce::AudioBuffer<float> b (2, bs); bool asleep = false;
+        for (int i = 0; i < 8; ++i) { noise (b); p.processBlock (b, midi); }
+        for (int i = 0; i < (int) (6 * fs / bs); ++i) { b.clear(); p.processBlock (b, midi); asleep |= p.sleeping.load(); }
+        EXPECT (! asleep, "sleep: fell asleep within 6 s of sound (the window is 10 s)");
+    }
+    {   // load: every module on one core at 48 kHz / 128, 5 s of audio, like a heavy session on a slow machine
+        const int n = 128; std::vector<std::unique_ptr<SolutionAudioProcessor>> ps;
+        for (auto* k : keys) { ps.push_back (std::make_unique<SolutionAudioProcessor> (k, true)); ps.back()->prepareToPlay (fs, n); }
+        juce::AudioBuffer<float> b (2, n); double worst = 0.0, total = 0.0; const int blocks = (int) (5 * fs / n);
+        std::vector<double> modAvg (ps.size(), 0.0), modWorst (ps.size(), 0.0);
+        for (int i = 0; i < blocks; ++i)
+        {
+            const auto t0 = juce::Time::getHighResolutionTicks();
+            for (size_t m = 0; m < ps.size(); ++m)
+            {
+                noise (b); const auto m0 = juce::Time::getHighResolutionTicks();
+                ps[m]->processBlock (b, midi);
+                const double u = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - m0) / (n / fs);
+                modAvg[m] += u / blocks; if (i > 20) modWorst[m] = std::max (modWorst[m], u);
+            }
+            const double used = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0) / (n / fs);
+            if (i > 20) worst = std::max (worst, used);
+            total += used;
+        }
+        for (size_t m = 0; m < ps.size(); ++m) std::printf ("    %-11s avg %5.1f%%  worst block %6.1f%%\n", keys[m], 100.0 * modAvg[m], 100.0 * modWorst[m]);
+        std::printf ("  all 14 modules on one core: %.0f%% of real time on average, worst block %.0f%%\n", 100.0 * total / blocks, 100.0 * worst);
+        EXPECT (total / blocks < 0.75, "load: the 14 modules together use %.0f%% of one core", 100.0 * total / blocks);
+    }
+}
+
 static void testCrateStructure()
 {
     using namespace CrateTest;
@@ -3335,6 +3406,7 @@ int main()
     testCrate();
     testCrateLibrary();
     testCrateStems();
+    testSleepAndLoad();
     testCrateStructure();
     testCrateVersions();
     testCrateDj();

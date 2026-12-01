@@ -1451,6 +1451,9 @@ void SolutionAudioProcessorEditor::timerCallback()
     if (systemMonitor != nullptr && frameCounter % 30 == 0) sendDiagnostics();
     if (++frameCounter % 6 == 0)      // 10 times a second (the 3D stage follows every track)
         sendRackState();
+    // Nothing playing (the plugin is asleep) or the window hidden: 10 updates a second instead of 60.
+    const bool quietUi = audioProcessor.sleeping.load (std::memory_order_relaxed) || ! isShowing();
+    if (quietUi && frameCounter % 6 != 0) return;
     if (frameCounter % 2 == 0)        // real scopes at 30 fps
         sendScope();
 
@@ -1547,6 +1550,7 @@ void SolutionAudioProcessorEditor::timerCallback()
     payload->setProperty ("dqsLevel",      audioProcessor.dqsLevel.load());
     payload->setProperty ("dqsSuiteLoad",  audioProcessor.dqsSuiteLoad.load());
     payload->setProperty ("dqsOwnLoad",    audioProcessor.dqsOwnLoad.load());
+    payload->setProperty ("sleeping",      audioProcessor.sleeping.load());
     payload->setProperty ("sessionMonitors", audioProcessor.getSessionMonitorCount());
     payload->setProperty ("abMatch",       audioProcessor.abMatchDb.load());
     payload->setProperty ("smoothDb",      audioProcessor.smoothDb.load());
