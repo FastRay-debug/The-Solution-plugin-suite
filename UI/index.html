@@ -4952,6 +4952,7 @@
         if (m.ui && m.ui.ribbonLabels !== undefined) { const on = m.ui.ribbonLabels !== '0'; document.body.classList.toggle('no-labels', !on); const c = document.getElementById('labelsChk'); if (c) c.checked = on; }
         if (m.ui && m.ui.basicStyle) bxStyle = m.ui.basicStyle;
         if (m.ui && m.ui.crateLook && typeof crSetLook === 'function') crSetLook(m.ui.crateLook, true);
+        if (m.ui && m.ui.crateName && window.crateRig && crateRig.setName) crateRig.setName(m.ui.crateName);
         if (m.ui && m.ui.crateShortList) crShortlist = m.ui.crateShortList.split('\n').filter(Boolean);
         if (m.ui && typeof m.ui.crateSnap === 'string') crSetSnap(m.ui.crateSnap, true);
         if (m.ui && typeof m.ui.crateView === 'string') crSetView(m.ui.crateView, true);
@@ -8364,16 +8365,26 @@
 
     // ===================== THE CRATE: 80s graffiti turntable rig (3D) =====================
     let crFaceRig = null, crMiniRig = null, djRig = null, djScratch = [null, null];
+    // Your name on the rig: slipmats, mixer sticker, black deck (BILLET AUDIO WORKS stays). Remembered for new copies.
+    function crAskName() {
+      if (!window.crateRig || !crateRig.setName) return;
+      const n = prompt('Your name on the rig (slipmats, mixer sticker, black deck):', crateRig.getName());
+      if (n === null) return;
+      const v = crateRig.setName(n.trim() || crateRig.defaultName);
+      (window._uiProps = window._uiProps || {}).crateName = v; emit('setUiProp', { key: 'crateName', value: v });
+      if (crLook === 'photo') crSetLook('3d'); flashHint('Name on the rig: ' + v);
+    }
     const crRigOk = () => window.crateRig && !(typeof gfxLowNow === 'function' && gfxLowNow());
     function crRigSetup() {
       if (crIsModule) document.getElementById('crDj')?.classList.add('rig-on');
       if (!crIsModule || !crRigOk()) return;
+      if (crateRig.setName && (window._uiProps || {}).crateName) crateRig.setName(window._uiProps.crateName);   // saved name, even if it arrived before the 3D code
       // the Crate's main face: the whole setup on a graffiti wall
       if (!crFaceRig) {
         const main = document.querySelector('.main'); if (!main) return;
         const f = document.createElement('div'); f.id = 'crateFace';
         f.innerHTML = `<canvas id="crFaceCv"></canvas><canvas id="crFaceLbl" style="pointer-events:none"></canvas><div class="cf-now" id="cfNow"></div>
-          <div class="cf-bar"><button class="cf-open" onclick="openCrate()" data-tip="Open The Crate (Ctrl+Alt+R)">▤ OPEN THE CRATE</button><button onclick="crFaceExplode()" data-tip="Blow the setup apart (E)">⊕ EXPLODE</button><button onclick="crFaceRig && crFaceRig.resetView()" data-tip="Back to the front view (or double-click the background)">⟲ VIEW</button><button onclick="crSetLayout('dj'); openCrate()" data-tip="Open the DJ decks">🎧 DJ</button></div>`;
+          <div class="cf-bar"><button class="cf-open" onclick="openCrate()" data-tip="Open The Crate (Ctrl+Alt+R)">▤ OPEN THE CRATE</button><button onclick="crFaceExplode()" data-tip="Blow the setup apart (E)">⊕ EXPLODE</button><button onclick="crFaceRig && crFaceRig.resetView()" data-tip="Back to the front view (or double-click the background)">⟲ VIEW</button><button onclick="crSetLayout('dj'); openCrate()" data-tip="Open the DJ decks">🎧 DJ</button><button onclick="crAskName()" data-tip="Put your name on the slipmats, the mixer sticker and the black deck">✎ NAME</button></div>`;
         main.appendChild(f);
         crFaceRig = crateRig.create(document.getElementById('crFaceCv'), document.getElementById('crFaceLbl'), 'face');
         if (crFaceRig) {
@@ -8523,7 +8534,7 @@
         document.documentElement.classList.add('crate-rig');
         if (!f.querySelector('.cf-bar')) f.insertAdjacentHTML('beforeend', `<div class="cf-now" id="cfNow"></div><div class="cf-bar"><button class="cf-open" onclick="openCrate()" data-tip="Open The Crate (Ctrl+Alt+R)">▤ OPEN THE CRATE</button><button onclick="crFaceExplode()" data-tip="Blow the rig apart (E)">⊕ EXPLODE</button><button onclick="crSetLayout('dj'); openCrate()" data-tip="Open the DJ decks">🎧 DJ</button></div>`);
         const bar = f.querySelector('.cf-bar');
-        if (bar && !document.getElementById('cfLookBtn')) bar.insertAdjacentHTML('beforeend', `<button id="cfLookBtn" onclick="crSetLook(crLook === 'photo' ? '3d' : 'photo')" data-tip="Compare looks: the photoreal rig or the code-built 3D one">◐ 3D LOOK</button>`);
+        if (bar && !document.getElementById('cfLookBtn')) bar.insertAdjacentHTML('beforeend', `<button id="cfLookBtn" onclick="crSetLook(crLook === 'photo' ? '3d' : 'photo')" data-tip="Compare looks: the photo rig or the 3D rig (turn it, explode it, your name on it)">◐ 3D LOOK</button>`);
         const cv = document.getElementById('cfCv'); let drag = null;
         cv.addEventListener('pointerdown', (ev) => { const h = crPhotoHit(CR_PHOTO.scene, ph, ev); if (!h) return;
           if (h.kind === 'rec') { if (h.k === 0) openCrate(); else crDrop(); return; }
@@ -8575,7 +8586,7 @@
       if (photo && !document.getElementById('crMiniWrap')?.offsetParent && document.getElementById('crMiniWrap')) document.getElementById('crMiniWrap').style.display = '';
       if (photo) document.getElementById('crRecord') && (document.getElementById('crRecord').style.display = 'none');
       if (crFaceRig) crFaceRig.paused = photo || crOpen; if (crMiniRig) crMiniRig.paused = photo; if (djRig) djRig.paused = photo;
-      if (!silent) { emit('setUiProp', { key: 'crateLook', value: crLook }); flashHint(photo ? 'Photoreal rig' : 'Code-built 3D rig'); }
+      if (!silent) { emit('setUiProp', { key: 'crateLook', value: crLook }); flashHint(photo ? 'Photo rig' : '3D rig'); }
     }
     // E on the main face: the rig comes apart into its real parts, with labels
     function crFaceExplode() {
