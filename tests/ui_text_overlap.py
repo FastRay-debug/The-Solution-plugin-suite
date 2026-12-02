@@ -52,6 +52,18 @@ XPROBE = r"""() => {   // explode labels: not on another label, not under anothe
   return bad;
 }"""
 
+SNAP = r"""() => [...document.querySelectorAll('.main .knob-lbl, .main .knob-val, .main .knob-wrap, #plate .ptog, #plate .pslot')]
+  .map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width); }).join(';')"""
+
+async def settle(pg, most=6000):
+    """Wait until nothing on the face moves any more (layout and label placement done), at most `most` ms.
+    A real overlap is still there after that, so this only stops measuring a face that is still being laid out."""
+    last, t = None, 0
+    while t < most:
+        now = await pg.evaluate(SNAP)
+        if now == last: return
+        last = now; await pg.wait_for_timeout(300); t += 300
+
 async def main():
     os.makedirs(OUT, exist_ok=True)
     srv = subprocess.Popen([sys.executable, "-m", "http.server", "8765"], cwd=UI, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
@@ -65,6 +77,7 @@ async def main():
                     await pg.goto("http://localhost:8765/index.html?module=" + mod.replace(' ', '%20') + "&skins=1"); await pg.wait_for_timeout(1200)
                     await pg.evaluate("__push('paramState', {ui:{}, values:{}})"); await pg.wait_for_timeout(1500)
                     await pg.evaluate("document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open')); if (typeof closeCrate === 'function') closeCrate()"); await pg.wait_for_timeout(400)
+                    await settle(pg)
                     bad = sorted(set(await pg.evaluate(PROBE)))
                     if bad:
                         fails += 1; await pg.screenshot(path=os.path.join(OUT, f"{mod.replace(' ', '_')}_{w}.png"))

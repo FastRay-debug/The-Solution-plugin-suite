@@ -168,7 +168,7 @@ async def main():
               window.__clipBytes = 0; window.__clipHead = '';
               be.emitEvent = (name, data) => { orig(name, data);
                 if (name === 'crate' && data.cmd === 'clipRender') setTimeout(() => __push('crateClipAudio', { url, error: '' }), 50);
-                if (name === 'crate' && data.cmd === 'clipData') { const bin = atob(data.data); window.__clipBytes += bin.length; if (data.part === 0) window.__clipHead = [...bin.slice(0, 4)].map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join(''); window.__clipExt = data.ext;
+                if (name === 'crate' && data.cmd === 'clipData') { const bin = atob(data.data); window.__clipBytes += bin.length; (window.__clipAll = data.part === 0 ? [] : (window.__clipAll || [])).push(data.data); if (data.part === 0) window.__clipHead = [...bin.slice(0, 4)].map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join(''); window.__clipExt = data.ext;
                   if (data.part === data.parts - 1) setTimeout(() => __push('crateClipSaved', { ok: true, file: data.name + '.' + data.ext }), 50); } };
             })()""")
             await pg.evaluate("crClipOpen()"); await pg.wait_for_timeout(200)
@@ -182,7 +182,24 @@ async def main():
             if not st.startswith('✓ Saved'): fails.append(f"promo clip did not finish: {st!r}")
             nb, head, ext = await pg.evaluate("[window.__clipBytes, window.__clipHead, window.__clipExt]")
             if nb < 20000 or not (head == '1a45dfa3' or ext == 'mp4'): fails.append(f"promo clip file looks wrong: {nb} bytes, starts {head}, .{ext}")
-            print(f"  promo clip: {nb} bytes .{ext}")
+            print(f"  promo clip: {nb} bytes .{ext} · {st}")
+            if 'faster than real time' not in st: fails.append(f"promo clip was not made faster than real time: {st!r}")
+            import base64, json as _j, subprocess as _sp, tempfile
+            parts = await pg.evaluate("window.__clipAll || []")
+            data = b''.join(base64.b64decode(x) for x in parts)
+            cf = os.path.join(SHOTS or tempfile.gettempdir(), "crate_clip." + ext); open(cf, 'wb').write(data)
+            try:
+                pr = _j.loads(_sp.run(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", cf], capture_output=True, text=True, timeout=60).stdout or '{}')
+                kinds = sorted(x.get('codec_type') for x in pr.get('streams', []))
+                dur = float(pr.get('format', {}).get('duration', 0))
+                v = next((x for x in pr.get('streams', []) if x.get('codec_type') == 'video'), {})
+                print(f"  ffprobe: {kinds} {v.get('codec_name')} {v.get('width')}x{v.get('height')} {dur:.2f} s, frames {v.get('nb_frames')}")
+                if kinds != ['audio', 'video']: fails.append(f"promo clip file should have sound and picture, has {kinds}")
+                if abs(dur - 3.0) > 0.25: fails.append(f"promo clip should be 3 s long, is {dur:.2f} s")
+                if v.get('width') != 1080 or v.get('height') != 1920: fails.append(f"promo clip should be 1080x1920, is {v.get('width')}x{v.get('height')}")
+                dec = _sp.run(["ffmpeg", "-v", "error", "-i", cf, "-f", "null", "-"], capture_output=True, text=True, timeout=120)
+                if dec.returncode != 0 or dec.stderr.strip(): fails.append(f"promo clip doesn't decode cleanly: {dec.stderr.strip()[:300]}")
+            except FileNotFoundError: print("  (no ffprobe here: file check skipped)")
             if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, "crate_video.png"))
             await pg.evaluate("document.getElementById('crClipModal').classList.remove('open')")
 

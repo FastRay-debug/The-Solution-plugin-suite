@@ -128,8 +128,8 @@ async def main():
                 if abs((await pg.evaluate("window.unit3d.state()"))['az'] - b4 - 30) > 0.01: fails.append(f"{mod}: ← didn't turn it")
                 await pg.keyboard.press("Escape"); await pg.wait_for_timeout(150)
                 if await pg.evaluate("!!document.getElementById('unit3dHost') || window.unit3d.state().open"): fails.append(f"{mod}: Esc didn't close it")
-                await pg.click("#u3dBtn"); await pg.wait_for_timeout(300)
-                if not await pg.evaluate("!!document.getElementById('unit3dHost')"): fails.append(f"{mod}: the ◆ MODEL button didn't open it")
+                await pg.evaluate("ACTIONS.find(a => a[0] === 'unit3d')[3]()"); await pg.wait_for_timeout(300)   # what the search (Ctrl+P) runs
+                if not await pg.evaluate("!!document.getElementById('unit3dHost')"): fails.append(f"{mod}: the search entry didn't open it")
                 if await pg.evaluate("!!document.getElementById('unit3dHost')"): await pg.click("#unit3dHost .u3d-bar button:last-child"); await pg.wait_for_timeout(150)
                 if await pg.evaluate("!!document.getElementById('unit3dHost')"): fails.append(f"{mod}: ✕ didn't close it")
                 if mod == "The Stage":

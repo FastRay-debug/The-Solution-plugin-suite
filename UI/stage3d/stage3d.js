@@ -10,6 +10,7 @@ import './robohand.js';
 import './galaxy.js';
 import './turntable.js';
 import './unit3d.js';
+import './clipenc.js';
 
 const api = window.stageApi;
 const glCanvas = document.getElementById('glCanvas');

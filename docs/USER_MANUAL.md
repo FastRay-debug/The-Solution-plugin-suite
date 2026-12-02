@@ -176,7 +176,7 @@ A theme applies to the whole session; tick **Only here** to keep it to one insta
 
 **Floating 3D console (Ctrl+Alt+3, ⬢ 3D).** Raises the faceplate into a floating chassis with thickness and underglow.
 
-**The unit in real 3D (Ctrl+Alt+4, ◆ MODEL, or View > 3D model).** Every plugin's unit as a real 3D model, made from its
+**The unit in real 3D (Ctrl+Alt+4, View > 3D model, or search "3D model" with Ctrl+P).** Every plugin's unit as a real 3D model, made from its
 photoreal picture. **Drag** to turn it all the way round (Shift = slow), **wheel** or pinch to zoom, **double-click** to put it
 back, **← →** turn it 30°, **⟳** turns it slowly by itself (on until you grab it), **Esc** or **✕** goes back to the faceplate.
 It opens at the same angle as the faceplate photo. **The knobs and switches work on the model** (every unit with a photo
@@ -441,8 +441,11 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
   - **Tag sound:** your producer tag (PICK… once, it's remembered). It plays about 2.5 s in, and again 8 s before the end on
     clips of 20 s or more, at the level you set.
   - **Text on screen:** your tag name; and the beat's name, BPM and key at the top.
-  The sound is made first, then the clip records in real time (a 30 s clip takes about 30 s; keep the window open while it
-  records). It's saved as an MP4 in *Documents/Billet Audio Works/Crate Clips* (WebM if this computer can't make MP4);
+  The sound is made first, then every frame is drawn and encoded **faster than real time** with the computer's own H.264
+  encoder (the graphics card's when it has one); the status shows how many times faster, and **■ STOP** or **Esc** stops it.
+  Over your own video it goes as fast as the video can be stepped through. On a computer without that encoder it records in
+  real time instead (a 30 s clip takes about 30 s). It's saved as an MP4 in *Documents/Billet Audio Works/Crate Clips*
+  (WebM if this computer can't make MP4);
   📂 SHOW IT opens the folder. Use footage you own or have the rights to.
 - **Slide the beat or your vocal (SNAP):** drag the beat's waveform left or right to slide it against your song, like moving a
   clip; drag the blue **VOCAL** strip under it (shown when a vocal is loaded) to slide your vocal. Both snap to the **SNAP** size

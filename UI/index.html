@@ -1732,7 +1732,6 @@
       <button id="fxBtn" onclick="openFxPop(this)" data-tip="Faceplate FX: glow, power-up, VU needles, parallax, night mode, knob ticks, globe scenes, snapshot, map your own faceplate" style="font-size:9px;">✨ FX</button>
       <button id="plateBtn" class="active" onclick="togglePlateFit()" data-tip="Faceplate fit: the knobs, meter and 3D stage sit in the skin's own sockets (Ctrl+Alt+B). Off = every panel" style="font-size:9px;">▣ FIT</button>
       <button id="c3dBtn" onclick="toggleConsole3d()" data-tip="Floating 3D console look (Ctrl+Alt+3)" style="font-size:9px;">⬢ 3D</button>
-      <button id="u3dBtn" onclick="toggleUnit3d()" data-tip="This unit's real 3D model (Ctrl+Alt+4): drag to turn it all the way round, wheel to zoom, double-click to reset, Esc to go back" style="font-size:9px;">◆ MODEL</button>
       <select id="skinSelect" onchange="pickSkin(this.value)" title="Select from 50 /cars & /places skins">
         <option value="__hw" id="hwOpt" hidden>⬢ Hardware (3D) - this module's own unit</option>
         <option value="__basic">▤ Basic (2D, no graphics)</option>
@@ -2493,6 +2492,7 @@
         <button id="clOpenFolder" onclick="emit('crate', { cmd: 'openClips' })" style="display:none">📂 SHOW IT</button>
         <button onclick="if (!crClipBusy) document.getElementById('crClipModal').classList.remove('open')">CLOSE</button>
         <button id="clGo" onclick="crClipMake()" style="color:var(--gold)">MAKE CLIP</button>
+        <button id="clStop" onclick="crClipCancel = true" style="display:none" data-tip="Stop making this clip (Esc)">■ STOP</button>
       </div>
     </div>
   </div>
@@ -4325,6 +4325,7 @@
       const tag = (document.activeElement && document.activeElement.tagName) || '';
       const typing = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
       const mod = e.ctrlKey || e.metaKey;                 // Ctrl on Windows, Cmd on Mac
+      if (crClipBusy && e.key === 'Escape') { e.preventDefault(); crClipCancel = true; crClipStatus('Stopping…'); return; }
       if (unit3dOn && !mod && !e.altKey && e.key === 'Escape') { e.preventDefault(); toggleUnit3d(false); return; }
       if (unit3dOn && !mod && !e.altKey && !e.shiftKey && !typing && keyLetter(e) === 'c') { e.preventDefault(); toggleUnit3dControls(); return; }
       if (unit3dOn && !mod && !e.altKey && !typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); window.unit3d.turn(e.key === 'ArrowLeft' ? 30 : -30); return; }
@@ -7895,23 +7896,24 @@
       const shape = document.getElementById('clShape').value, text = document.getElementById('clText').value.trim(), tagDb = +document.getElementById('clTagDb').value;
       const withVocal = document.getElementById('clVocal').checked, info = document.getElementById('clInfo').checked, name = document.getElementById('clName').value.trim() || e.n + ' promo';
       emit('crate', { cmd: 'clipSet', values: { text, len: lenSel === 'custom' ? sec : +lenSel, shape, tagDb } });
-      crClipBusy = true; document.getElementById('clGo').disabled = true; window.uiForceFull = true;
+      crClipBusy = true; document.getElementById('clGo').disabled = true; window.uiForceFull = true; crClipCancel = false; document.getElementById('clStop').style.display = '';
       try {
         crClipStatus('Making the sound…');
         const wait = crClipAudioOnce(); emit('crate', { cmd: 'clipRender', startPpq, sec, vocal: withVocal, tagGain: Math.pow(10, tagDb / 20), bpm: ownTempo ? e.bpm : 0 });
         const r = await wait; if (r.error || !r.url) throw new Error(r.error || 'The sound could not be made');
         const ab = await (await fetch(r.url)).arrayBuffer();
         const key = Math.round(state.crate_key_mode || 0) === 1 && crVocalKey() >= 0 ? crVocalKey() : e.k;   // moved to your key = that key
-        const blob = await crClipRecord(ab, { sec, shape, text, info, beat: e, startPpq, name, bpm: clipBpm, key });
+        const co = { sec, shape, text, info, beat: e, startPpq, name, bpm: clipBpm, key };
+        const blob = await crClipRecord(ab, co);
         crClipStatus('Saving…');
         const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm', bytes = new Uint8Array(await blob.arrayBuffer()), id = Date.now() + '_' + Math.random().toString(36).slice(2), piece = 393216, parts = Math.max(1, Math.ceil(bytes.length / piece));
         const saved = new Promise((res) => { const off = window.__JUCE__.backend.addEventListener('crateClipSaved', (m) => { try { window.__JUCE__.backend.removeEventListener(off); } catch (_) {} res(m || {}); }); });
         for (let i = 0; i < parts; i++) { let bin = ''; const sl = bytes.subarray(i * piece, (i + 1) * piece); for (let k = 0; k < sl.length; k += 32768) bin += String.fromCharCode.apply(null, sl.subarray(k, k + 32768)); emit('crate', { cmd: 'clipData', id, part: i, parts, ext, name, data: btoa(bin) }); }
         const m = await saved;
-        crClipStatus(m.ok ? '✓ Saved ' + m.file + ' in Documents / Crate Clips' : 'Couldn\'t save the clip'); document.getElementById('clOpenFolder').style.display = m.ok ? '' : 'none';
+        crClipStatus(m.ok ? '✓ Saved ' + m.file + ' in Documents / Crate Clips' + (co.speed ? ' · made ' + co.speed.toFixed(1) + '× faster than real time' : '') : 'Couldn\'t save the clip'); document.getElementById('clOpenFolder').style.display = m.ok ? '' : 'none';
         if (m.ok) flashHint('✓ Promo clip saved: ' + m.file);
       } catch (err) { crClipStatus('▤ ' + (err && err.message || err)); }
-      finally { crClipBusy = false; document.getElementById('clGo').disabled = false; window.uiForceFull = false; }
+      finally { crClipBusy = false; document.getElementById('clGo').disabled = false; window.uiForceFull = false; document.getElementById('clStop').style.display = 'none'; }
     }
     // draws one frame of the clip: the video cut to the shape (or a visualizer), then the beat's name, BPM / key and your tag text
     function crClipDraw(g, W, H, o, v, an, freq, tSec) {
@@ -7936,7 +7938,52 @@
       if (o.text) { g.fillStyle = 'rgba(212,175,55,.95)'; g.font = `800 ${Math.round(fs * 0.8)}px system-ui, sans-serif`; g.fillText(o.text, W / 2, H * 0.9, W * 0.9); }
       g.shadowBlur = 0;
     }
+    // The analyser's spectrum (fftSize 512, Blackman window, smoothing 0.8, -100..-30 dB) worked out from the clip's own sound at
+    // any moment, so a clip made faster than real time moves exactly like one recorded live.
+    function crSpectrum(buf) {
+      const N = 512, half = N / 2, sr = buf.sampleRate, L = buf.getChannelData(0), R = buf.getChannelData(Math.min(1, buf.numberOfChannels - 1));
+      const win = new Float32Array(N); for (let i = 0; i < N; i++) win[i] = 0.42 - 0.5 * Math.cos(2 * Math.PI * i / N) + 0.08 * Math.cos(4 * Math.PI * i / N);
+      const re = new Float32Array(N), im = new Float32Array(N), sm = new Float32Array(half), out = new Uint8Array(half);
+      const bits = Math.log2(N), rev = new Uint16Array(N); for (let i = 0; i < N; i++) { let r = 0; for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b); rev[i] = r; }
+      return {
+        at(t) {
+          const end = Math.min(L.length, Math.max(0, Math.round(t * sr)));
+          for (let i = 0; i < N; i++) { const k = end - N + i, x = k >= 0 ? 0.5 * (L[k] + R[k]) : 0; re[rev[i]] = x * win[i]; im[rev[i]] = 0; }
+          for (let size = 2; size <= N; size <<= 1) { const h = size >> 1, step = -2 * Math.PI / size;
+            for (let s = 0; s < N; s += size) for (let j = 0; j < h; j++) { const c = Math.cos(step * j), d = Math.sin(step * j), a = s + j, b = a + h;
+              const tr = re[b] * c - im[b] * d, ti = re[b] * d + im[b] * c; re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti; } }
+          for (let k = 0; k < half; k++) { sm[k] = 0.8 * sm[k] + 0.2 * Math.hypot(re[k], im[k]) / N; const db = 20 * Math.log10(sm[k] + 1e-12);
+            out[k] = Math.max(0, Math.min(255, Math.round(255 * (db + 100) / 70))); }
+        },
+        getByteFrequencyData(a) { a.set(out.subarray(0, a.length)); },
+      };
+    }
+    let crClipCancel = false;
+    // Faster than real time (UI/stage3d/clipenc.js): each frame drawn and encoded as fast as the computer can. null = not here.
+    async function crClipRecordFast(wavBytes, o) {
+      if (!window.clipEnc) return null;
+      const [W, H] = o.shape === '16:9' ? [1920, 1080] : o.shape === '1:1' ? [1080, 1080] : [1080, 1920];
+      const caps = await window.clipEnc.supported(W, H); if (!caps.ok) return null;
+      const buf = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(wavBytes.slice(0));
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+      const spec = crSpectrum(buf), freq = new Uint8Array(256), v = crVidEl();
+      o.vidT0 = crVidUrl ? (o.startPpq - crVidStartPpq) * 60 / (o.bpm || crHostBpm()) : 0; o.vidT = crVidUrl ? o.vidT0 : null;
+      if (crVidUrl) { v.pause(); v.muted = true; }
+      const seek = (t) => new Promise((res) => { if (Math.abs(v.currentTime - t) < 0.002 && v.readyState >= 2) return res();
+        const d = () => { v.removeEventListener('seeked', d); clearTimeout(to); res(); }, to = setTimeout(d, 800); v.addEventListener('seeked', d); v.currentTime = t; });
+      const t0 = performance.now(); crClipCancel = false;
+      const blob = await window.clipEnc.render({ W, H, fps: 30, sec: o.sec, audio: buf,
+        draw: async (t) => { if (crVidUrl && t + o.vidT0 >= 0 && t + o.vidT0 < (v.duration || 0)) await seek(t + o.vidT0); spec.at(t); crClipDraw(g, W, H, o, v, spec, freq, t); return cv; },
+        progress: (f, n) => { const done = f / 30, took = (performance.now() - t0) / 1000;
+          crClipStatus('Making ' + Math.floor(done) + ' / ' + o.sec + ' s…' + (took > 0.5 && done > 0 ? ' (' + (done / took).toFixed(1) + '× real time)' : '')); },
+        cancelled: () => crClipCancel });
+      crVidVolume(+document.getElementById('crVidVol').value);
+      o.speed = o.sec / Math.max(0.001, (performance.now() - t0) / 1000);
+      return blob;
+    }
     async function crClipRecord(wavBytes, o) {
+      try { const fast = await crClipRecordFast(wavBytes, o); if (fast) return fast; }
+      catch (e) { if (crClipCancel) throw new Error('Stopped'); console.warn('fast clip failed, recording live instead', e); }
       const [W, H] = o.shape === '16:9' ? [1920, 1080] : o.shape === '1:1' ? [1080, 1080] : [1080, 1920];
       const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
       const ac = new AudioContext({ sampleRate: 48000 }), buf = await ac.decodeAudioData(wavBytes);
