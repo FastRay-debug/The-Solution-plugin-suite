@@ -19,14 +19,14 @@ async function maskOf(url) {
   for (let i = 0; i < W * H; i++) m[i] = Math.min(d[4*i], d[4*i+1], d[4*i+2]) < 232 ? 1 : 0;
   return m;
 }
-window.fitUnit = async (unit, knobs, toggles) => {
-  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('w/' + unit + '.glb');
+window.fitUnit = async (unit, knobs, toggles, model, pic) => {
+  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('w/' + (model || unit) + '.glb');
   const scene = new THREE.Scene(), sil = new THREE.Scene(); scene.add(g.scene);
   const white = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
   g.scene.updateMatrixWorld(true);
   g.scene.traverse(o => { if (o.isMesh) { const m = new THREE.Mesh(o.geometry, white); m.matrixAutoUpdate = false; m.matrix.copy(o.matrixWorld); sil.add(m); } });
   const box = new THREE.Box3().setFromObject(g.scene), center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length();
-  const photo = await maskOf('pics/billet_' + unit + '_left.png');
+  const photo = await maskOf('pics/' + (pic || 'billet_' + unit + '_left.png'));
   r.setClearColor(0x000000, 1);
   let evals = 0;
   const score = (p) => {
