@@ -398,10 +398,17 @@
 
     /* Full-Bleed Photorealistic 3D Hardware Faceplate */
     #unit3dHost { position: absolute; inset: 0; z-index: 40; background: radial-gradient(ellipse at 50% 60%, rgba(255,255,255,0.05), rgba(0,0,0,0) 65%), var(--bg, #0b0d10); }
+    #unit3dHost.u3d-full { position: fixed; z-index: 9000; }
     #unit3dHost .u3d-bar { position: absolute; left: 8px; right: 8px; top: 6px; z-index: 2; display: flex; gap: 8px; align-items: center; font-size: 9px; color: var(--mute); pointer-events: none; }
     #unit3dHost .u3d-bar b { color: var(--accent); letter-spacing: .08em; white-space: nowrap; }
     #unit3dHost .u3d-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #unit3dHost .u3d-bar button { pointer-events: auto; font-size: 10px; padding: 1px 7px; }
+    #unit3dHost .u3d-k { border-radius: 50%; cursor: ns-resize; touch-action: none; }
+    #unit3dHost .u3d-k svg { width: 100%; height: 100%; filter: drop-shadow(0 0 3px rgba(0,0,0,.8)); }
+    #unit3dHost .u3d-k:hover, #unit3dHost .u3d-k.turning { box-shadow: 0 0 0 2px var(--accent), 0 0 14px var(--accent); }
+    #unit3dHost .u3d-t { border-radius: 50%; cursor: pointer; border: 2px solid rgba(255,255,255,.35); background: rgba(0,0,0,.25); box-shadow: 0 0 4px rgba(0,0,0,.7); }
+    #unit3dHost .u3d-t.on { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 35%, rgba(0,0,0,.2) 60%); box-shadow: 0 0 10px var(--accent); }
+    #unit3dHost .u3d-t:hover { border-color: #fff; }
     #unit3dHost .u3d-load { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 10px; color: var(--mute); letter-spacing: .1em; }
     .main {
       flex: 1; display: grid; grid-template-columns: 210px 1fr 210px; gap: 10px;
@@ -3017,6 +3024,28 @@
     let unit3dOn = false;
     const UNIT3D_NAMES = { stage: 'The Stage', land: 'The Land', loft: 'The Loft', orbit: 'The Orbit', bridge: 'The Bridge', void: 'The Void', anchor: 'The Anchor',
       aether: 'The Aether', mosaic: 'The Mosaic', innerspace: 'Innerspace', scope: 'The Scope', bunker: 'The Bunker', crate: 'The Crate', matrix: 'The Matrix' };
+    // The faceplate's own knobs and switches, in socket order (knob i on the model = knob i on the faceplate)
+    let unit3dCtlOn = true;
+    function unit3dControls() {
+      const map = plateFor() || {};
+      let cells = plateOn ? [...document.querySelectorAll('#plate .pslot[data-k]')].sort((a, b) => a.dataset.k - b.dataset.k).map(s => s.firstChild) : plateMoves();
+      const knobs = cells.slice(0, 9).map(cell => {
+        const w = cell && cell.querySelector('.knob-wrap'); if (!w) return null;
+        const id = w.dataset.param, min = parseFloat(w.dataset.min), max = parseFloat(w.dataset.max), def = parseFloat(w.dataset.val), unit = w.dataset.unit || '', mult = parseFloat(w.dataset.mult || '1');
+        const label = ((cell.querySelector('.knob-lbl') || {}).textContent || id).trim();
+        const cur = () => (state[id] !== undefined ? +state[id] : def);
+        const put = (v) => { v = Math.max(min, Math.min(max, v)); if (knobRegistry[id]) knobRegistry[id].set(v); bind(id, v, unit, mult); };
+        return { label, param: id, get: () => (cur() - min) / (max - min || 1), setNorm: (n) => put(min + n * (max - min)), reset: () => put(def), text: () => fmtVal(id, cur()) };
+      });
+      const toggles = (map.toggles || []).map((t, i) => { const el = () => document.querySelector(`#plate .ptog[data-t="${i}"]`);
+        return el() ? { label: t[2], on: () => { const e = el(); return !!e && e.classList.contains('on'); }, click: () => { const e = el(); if (e) e.click(); } } : null; });
+      return { knobs, toggles };
+    }
+    function toggleUnit3dControls() {
+      if (!unit3dOn) return; unit3dCtlOn = !unit3dCtlOn; window.unit3d.showControls(unit3dCtlOn);
+      const b = document.getElementById('u3dCtlBtn'); if (b) b.classList.toggle('active', unit3dCtlOn);
+      flashHint(unit3dCtlOn ? '◆ Knobs and switches on the model' : '◆ Just the model (C brings the controls back)');
+    }
     async function toggleUnit3d(on) {
       const want = on === undefined ? !unit3dOn : !!on, main = document.querySelector('.main');
       const vs = document.getElementById('viewSel'), btn = document.getElementById('u3dBtn');
@@ -3032,12 +3061,17 @@
       if (!name || !window.unit3d) { flashHint('◆ No 3D model for this plugin'); if (vs && vs.value === '3d') vs.value = isoView; return; }
       unit3dOn = true; if (btn) btn.classList.add('active'); if (vs) vs.value = '3d';
       const host = document.createElement('div'); host.id = 'unit3dHost';
-      host.innerHTML = `<div class="u3d-bar"><b>◆ ${name}</b><span>drag to turn · wheel to zoom · double-click to reset · ← → · Esc to go back</span>`
+      host.innerHTML = `<div class="u3d-bar"><b>◆ ${name}</b><span>${window.unit3d.hasControls(xKey) ? 'turn the knobs on it · ' : ''}drag to turn · wheel to zoom · double-click to reset · ← → · Esc to go back</span>`
+        + (window.unit3d.hasControls(xKey) ? `<button id="u3dCtlBtn" class="${unit3dCtlOn ? 'active' : ''}" onclick="toggleUnit3dControls()" data-tip="The knobs and switches on the model, on / off (C)">◉</button>` : '')
         + `<button onclick="window.unit3d.setSpin(!window.unit3d.state().spin)" data-tip="Turn by itself when left alone, on / off">⟳</button><button onclick="toggleUnit3d(false)" data-tip="Back to the faceplate (Esc)">✕</button></div>`
         + `<div class="u3d-load">loading the 3D model…</div>`;
       main.appendChild(host);
+      { const r = host.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);   // something full-screen on top (The Scope's
+        if (!top || !host.contains(top)) { host.classList.add('u3d-full'); document.body.appendChild(host); } }                // diagnostics page): use the whole window
       const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-      const r = await window.unit3d.open(host, '/unit3d/' + xKey + '.glb', { accent: accent || '#88aaff', lowQuality: typeof gfxLowNow === 'function' && gfxLowNow() });
+      const r = await window.unit3d.open(host, '/unit3d/' + xKey + '.glb', { accent: accent || '#88aaff', lowQuality: typeof gfxLowNow === 'function' && gfxLowNow(),
+                                                                           unit: xKey, controls: unit3dControls() });
+      if (r.ok) window.unit3d.showControls(unit3dCtlOn);
       if (!unit3dOn) return;
       const ld = host.querySelector('.u3d-load'); if (ld) ld.remove();
       if (!r.ok) {
@@ -4292,6 +4326,7 @@
       const typing = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
       const mod = e.ctrlKey || e.metaKey;                 // Ctrl on Windows, Cmd on Mac
       if (unit3dOn && !mod && !e.altKey && e.key === 'Escape') { e.preventDefault(); toggleUnit3d(false); return; }
+      if (unit3dOn && !mod && !e.altKey && !e.shiftKey && !typing && keyLetter(e) === 'c') { e.preventDefault(); toggleUnit3dControls(); return; }
       if (unit3dOn && !mod && !e.altKey && !typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); window.unit3d.turn(e.key === 'ArrowLeft' ? 30 : -30); return; }
       if (typeof crKey === 'function' && crKey(e)) return;
       if (e.code === 'Escape' && helpOn) { toggleHelpMode(false); return; }
@@ -5988,6 +6023,7 @@
       ['globePin', 'Ctrl+Alt+E', 'Globe: pin it large', () => toggleGlobePin()],
       ['plateFit', 'Ctrl+Alt+B', 'Faceplate: fit / fill the window', () => togglePlateFit()],
       ['console3d', 'Ctrl+Alt+3', 'Floating 3D console look', () => toggleConsole3d()],
+      ['unit3dControls', 'C', 'The 3D model (open): its knobs and switches on / off', () => toggleUnit3dControls()],
       ['unit3d', 'Ctrl+Alt+4', "This unit's real 3D model: drag to turn, wheel to zoom, double-click to reset, ← → to turn, Esc to go back", () => toggleUnit3d()],
       ['paintFinish', 'Ctrl+Alt+P', 'Paint: next finish (gloss, pearl, satin, flat ...)', () => cyclePaintFinish()],
       ['paintColour', 'Ctrl+Alt+C', 'Paint: pick a colour', () => document.getElementById('paintColor').click()],

@@ -179,7 +179,11 @@ A theme applies to the whole session; tick **Only here** to keep it to one insta
 **The unit in real 3D (Ctrl+Alt+4, ◆ MODEL, or View > 3D model).** Every plugin's unit as a real 3D model, made from its
 photoreal picture. **Drag** to turn it all the way round (Shift = slow), **wheel** or pinch to zoom, **double-click** to put it
 back, **← →** turn it 30°, **⟳** turns it slowly by itself (on until you grab it), **Esc** or **✕** goes back to the faceplate.
-The knobs stay on the faceplate; the 3D view is for looking. The models come with the installer part **"3D models of every
+It opens at the same angle as the faceplate photo. **The knobs and switches work on the model** (every unit with a photo
+faceplate: The Stage, Land, Loft, Orbit, Bridge, Void, Anchor, Aether, Mosaic, Innerspace, Scope): a ring sits on each knob -
+drag it up / down (Shift = fine), use the wheel, double-click for its default; a light sits on each switch - click it. They are
+the same controls as the faceplate and follow the model as it turns, hiding when they face away. **C** (or **◉**) hides / shows
+them. The Bunker, The Crate and The Matrix are look-only in 3D for now. The models come with the installer part **"3D models of every
 unit"** (about 42 MB, not ticked unless you choose it); without it the button says how to get them.
 
 **✨ FX menu**
@@ -571,6 +575,7 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 | Ctrl+Alt+B | Fit / fill |
 | Ctrl+Alt+3 | Floating 3D console |
 | Ctrl+Alt+4 | The unit in real 3D (drag to turn, Esc back) |
+| C | (3D model open) its knobs and switches on / off |
 | Ctrl+Alt+P | Next paint finish |
 | Ctrl+Alt+C | Paint colour |
 | Ctrl+Alt+N | Night / day |

@@ -81,8 +81,40 @@ async def main():
                 drawn = sum(1 for v in im.resize((200, 120)).tobytes() if abs(v - bg) > 25)
                 if drawn < 300: fails.append(f"{mod}: the model isn't drawn ({drawn} pixels)")
                 if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, f"unit3d_{mod.replace(' ', '_')}.png"))
+                # the live knobs and switches on the model (units with a photo socket map)
+                st = await pg.evaluate("window.unit3d.state()")
+                if mod in ("The Stage", "Innerspace") and st.get('controls') != 15: fails.append(f"{mod}: {st.get('controls')} controls on the model, want 15 (9 knobs, 6 switches)")
+                if mod == "The Crate" and st.get('controls'): fails.append("The Crate: has no socket map, so no controls on its model")
+                if REAL and mod in ("The Stage", "Innerspace"):
+                    if st.get('shown', 0) < 12: fails.append(f"{mod}: only {st.get('shown')} of 15 controls show from the front")
+                    k = await pg.evaluate("""(() => { const e = [...document.querySelectorAll('#unit3dHost .u3d-k')].find(x => x.style.display !== 'none'); if (!e) return null;
+                        const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, +e.dataset.i]; })()""")
+                    if not k: fails.append(f"{mod}: no knob to turn on the model")
+                    else:
+                        az = (await pg.evaluate("window.unit3d.state()"))['az']
+                        await pg.evaluate("window.__sent.length = 0")
+                        await pg.mouse.move(k[0], k[1]); await pg.mouse.down(); await pg.mouse.move(k[0], k[1] - 60, steps=6); await pg.mouse.up(); await pg.wait_for_timeout(100)
+                        sent = await pg.evaluate("__sent.filter(x => x[0] === 'setParam').length")
+                        if not sent: fails.append(f"{mod}: turning a knob on the model didn't change the setting")
+                        if abs((await pg.evaluate("window.unit3d.state()"))['az'] - az) > 0.01: fails.append(f"{mod}: turning a knob also turned the model")
+                    tg = await pg.evaluate("""(() => { const e = [...document.querySelectorAll('#unit3dHost .u3d-t')].find(x => x.style.display !== 'none'); if (!e) return null;
+                        const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, +e.dataset.i, e.classList.contains('on')]; })()""")
+                    if tg:
+                        await pg.mouse.click(tg[0], tg[1]); await pg.wait_for_timeout(700)
+                        now = await pg.evaluate(f"document.querySelector('#unit3dHost .u3d-t[data-i=\"{tg[2]}\"]').classList.contains('on')")
+                        if now == tg[3]: fails.append(f"{mod}: clicking a switch on the model didn't flip it")
+                        await pg.mouse.click(tg[0], tg[1]); await pg.wait_for_timeout(400)
+                    else: fails.append(f"{mod}: no switch to click on the model")
+                    await pg.keyboard.press("c"); await pg.wait_for_timeout(150)
+                    if (await pg.evaluate("window.unit3d.state()"))['shown'] != 0: fails.append(f"{mod}: C didn't hide the controls")
+                    await pg.keyboard.press("c"); await pg.wait_for_timeout(150)
+                    if (await pg.evaluate("window.unit3d.state()"))['shown'] < 12: fails.append(f"{mod}: C didn't bring the controls back")
+                    if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, f"unit3d_{mod.replace(' ', '_')}_controls.png"))
+                    await pg.evaluate("window.unit3d.turn(180)"); await pg.wait_for_timeout(600)
+                    if (await pg.evaluate("window.unit3d.state()"))['shown'] > 2: fails.append(f"{mod}: controls still show from behind")
+                    await pg.evaluate("window.unit3d.reset()"); await pg.wait_for_timeout(300)
                 a0 = (await pg.evaluate("window.unit3d.state()"))['az']
-                box = await pg.evaluate("(() => { const r = document.querySelector('#unit3dHost canvas').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+                box = await pg.evaluate("(() => { const r = document.querySelector('#unit3dHost canvas').getBoundingClientRect(); return [r.x + 60, r.y + r.height - 60]; })()")   # an empty corner, not a knob
                 await pg.mouse.move(*box); await pg.mouse.down(); await pg.mouse.move(box[0] + 150, box[1] + 40, steps=8); await pg.mouse.up(); await pg.wait_for_timeout(100)
                 s1 = await pg.evaluate("window.unit3d.state()")
                 if abs(s1['az'] - a0) < 20: fails.append(f"{mod}: dragging didn't turn it ({a0} -> {s1['az']})")
