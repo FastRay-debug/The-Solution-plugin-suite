@@ -116,6 +116,10 @@ jobs:
         shell: bash
         run: packaging/fetch_facetracking.sh "The Solution/FaceTracking"
 
+      - name: 3D models of the units
+        shell: bash
+        run: mkdir -p "The Solution/3D" && cp packaging/3d/models/*.glb "The Solution/3D/" && ls "The Solution/3D" | wc -l
+
       - name: Build installer
         shell: pwsh
         run: |

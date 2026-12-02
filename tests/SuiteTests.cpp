@@ -16,6 +16,7 @@
 #include "../Source/VoiceCommands.h"
 #include "../Source/CrateLibrary.h"
 #include "../Source/CrateDj.h"
+#include "../Source/Unit3D.h"
 #include <atomic>
 #include <thread>
 #include <complex>
@@ -3202,6 +3203,28 @@ open(a.log, 'a').write('fake helper ok\n')
     dir.deleteRecursively();
 }
 
+// Each unit's 3D model: /unit3d/<unit>.glb finds the installed file; anything else finds nothing
+static void testUnit3D()
+{
+    std::printf ("Unit 3D models...\n");
+    auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("unit3d_" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+    dir.createDirectory(); dir.getChildFile ("stage.glb").replaceWithText ("glTF");
+    setenv ("BILLET_3D_DIR", dir.getFullPathName().toRawUTF8(), 1);
+    EXPECT (Unit3D::find ("/unit3d/stage.glb") == dir.getChildFile ("stage.glb"), "3D: an installed model is found");
+    EXPECT (Unit3D::find ("/unit3d/crate.glb") == juce::File(), "3D: a model that isn't installed isn't found");
+    EXPECT (Unit3D::find ("/unit3d/../x.glb") == juce::File() && Unit3D::find ("/unit3d/st..age.glb") == juce::File() && Unit3D::find ("/unit3d/stage.txt") == juce::File(),
+            "3D: only plain unit names are looked up");
+    unsetenv ("BILLET_3D_DIR"); dir.deleteRecursively();
+    const auto models = juce::File (__FILE__).getParentDirectory().getParentDirectory().getChildFile ("packaging/3d/models");
+    if (models.isDirectory())
+    {
+        const char* units[] = { "stage", "land", "loft", "orbit", "bridge", "void", "anchor", "aether", "mosaic", "innerspace", "scope", "bunker", "crate", "matrix" };
+        int ok = 0; for (auto u : units) { auto f = models.getChildFile (juce::String (u) + ".glb"); juce::MemoryBlock mb;
+                                           if (f.loadFileAsData (mb) && mb.getSize() > 100000 && std::memcmp (mb.getData(), "glTF", 4) == 0) ++ok; }
+        EXPECT (ok == 14, "3D: all 14 unit models are in packaging/3d/models (%d)", ok);
+    }
+}
+
 static void testCrateClipAudio()
 {
     using namespace CrateTest;
@@ -3571,6 +3594,7 @@ int main()
     testCrateLibrary();
     testCrateStems();
     testCrateAIStems();
+    testUnit3D();
     testSleepAndLoad();
     testCrateStructure();
     testCrateVersions();

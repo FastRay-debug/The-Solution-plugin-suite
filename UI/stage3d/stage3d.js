@@ -9,6 +9,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import './robohand.js';
 import './galaxy.js';
 import './turntable.js';
+import './unit3d.js';
 
 const api = window.stageApi;
 const glCanvas = document.getElementById('glCanvas');

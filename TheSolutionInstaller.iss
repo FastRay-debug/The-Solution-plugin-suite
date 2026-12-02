@@ -55,6 +55,7 @@ Name: "formats\standalone"; Description: "Standalone apps + Start Menu shortcuts
 Name: "utility";            Description: "Solution Utility (diagnostics: CPU cores, GPU, every Solution plugin)"; Types: full custom
 Name: "skins";              Description: "Default skin (more skins + the Skin Editor: separate Skins installer)"; Types: full custom
 Name: "facetrack";          Description: "Webcam head tracking (offline face model, about 23 MB)"; Types: full custom
+Name: "models3d";           Description: "3D models of every unit (drag to turn them all the way round, about 42 MB)"
 Name: "aistems";            Description: "AI stems for The Crate (CLEAN) - small setup; the free AI model downloads when you run it (about 3 GB)"
 Name: "modules";            Description: "Modules";                             Types: full custom
 Name: "modules\bunker"; Description: "The Bunker"; Types: full custom
@@ -214,6 +215,8 @@ Source: "{#Src}\Standalone\The Crate.exe"; DestDir: "{app}\Standalone"; Componen
 ; Shared skins
 Source: "{#Src}\Skins\lincoln69.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: skins; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#Src}\FaceTracking\*"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\FaceTracking"; Components: facetrack; Flags: ignoreversion skipifsourcedoesntexist
+; Each unit's real 3D model (off unless ticked), read by the plugins from here
+Source: "{#Src}\3D\*.glb"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\3D"; Components: models3d; Flags: ignoreversion skipifsourcedoesntexist
 ; AI stems (off unless ticked): the setup, its cleanup and the helper script. The model itself is fetched by the setup.
 Source: "packaging\ai-stems\*"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\AI Stems"; Components: aistems; Flags: ignoreversion
 

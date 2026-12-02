@@ -397,6 +397,12 @@
     }
 
     /* Full-Bleed Photorealistic 3D Hardware Faceplate */
+    #unit3dHost { position: absolute; inset: 0; z-index: 40; background: radial-gradient(ellipse at 50% 60%, rgba(255,255,255,0.05), rgba(0,0,0,0) 65%), var(--bg, #0b0d10); }
+    #unit3dHost .u3d-bar { position: absolute; left: 8px; right: 8px; top: 6px; z-index: 2; display: flex; gap: 8px; align-items: center; font-size: 9px; color: var(--mute); pointer-events: none; }
+    #unit3dHost .u3d-bar b { color: var(--accent); letter-spacing: .08em; white-space: nowrap; }
+    #unit3dHost .u3d-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #unit3dHost .u3d-bar button { pointer-events: auto; font-size: 10px; padding: 1px 7px; }
+    #unit3dHost .u3d-load { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 10px; color: var(--mute); letter-spacing: .1em; }
     .main {
       flex: 1; display: grid; grid-template-columns: 210px 1fr 210px; gap: 10px;
       background-image:
@@ -1170,7 +1176,7 @@
     <label><input type="checkbox" data-fx="ticks"> Knob ticks &amp; switch clunks</label>
     <label>Globe scene <select id="sceneSel" onchange="setGlobeScene(this.value)" style="margin-left:auto;font-size:10px;">
       <option value="glass">Deep ocean</option><option value="wire">Wireframe</option><option value="stars">Starfield</option><option value="fire">Fire</option><option value="lava">Lava lamp</option><option value="rain">Rain</option></select></label>
-    <label>View <select id="viewSel" onchange="setIsoView(this.value)" style="margin-left:auto;font-size:10px;"><option value="left">From the left</option><option value="front">Straight on</option><option value="right">From the right</option></select></label>
+    <label>View <select id="viewSel" onchange="if (this.value === '3d') toggleUnit3d(true); else { toggleUnit3d(false); setIsoView(this.value); }" style="margin-left:auto;font-size:10px;"><option value="left">From the left</option><option value="front">Straight on</option><option value="right">From the right</option><option value="3d">◆ 3D model (drag to turn)</option></select></label>
     <label>Room <select id="envSel" onchange="setEnv(this.value)" style="margin-left:auto;font-size:10px;"><option value="studio">Studio desk at night</option><option value="garage">Midnight garage</option><option value="showroom">Showroom</option><option value="void">Dark-glass void</option><option value="none">None</option></select></label>
     <label><input type="checkbox" data-viz="underglow" checked> Underglow breathes with the kick</label>
     <label><input type="checkbox" data-viz="rise" checked> Globe rises on loud parts</label>
@@ -1719,6 +1725,7 @@
       <button id="fxBtn" onclick="openFxPop(this)" data-tip="Faceplate FX: glow, power-up, VU needles, parallax, night mode, knob ticks, globe scenes, snapshot, map your own faceplate" style="font-size:9px;">✨ FX</button>
       <button id="plateBtn" class="active" onclick="togglePlateFit()" data-tip="Faceplate fit: the knobs, meter and 3D stage sit in the skin's own sockets (Ctrl+Alt+B). Off = every panel" style="font-size:9px;">▣ FIT</button>
       <button id="c3dBtn" onclick="toggleConsole3d()" data-tip="Floating 3D console look (Ctrl+Alt+3)" style="font-size:9px;">⬢ 3D</button>
+      <button id="u3dBtn" onclick="toggleUnit3d()" data-tip="This unit's real 3D model (Ctrl+Alt+4): drag to turn it all the way round, wheel to zoom, double-click to reset, Esc to go back" style="font-size:9px;">◆ MODEL</button>
       <select id="skinSelect" onchange="pickSkin(this.value)" title="Select from 50 /cars & /places skins">
         <option value="__hw" id="hwOpt" hidden>⬢ Hardware (3D) - this module's own unit</option>
         <option value="__basic">▤ Basic (2D, no graphics)</option>
@@ -3006,6 +3013,38 @@
       if (!silent) { emit('setUiProp', { key: 'paintColor', value: paint.color }); emit('setUiProp', { key: 'paintFinish', value: paint.finish }); }
     }
     function cyclePaintFinish() { const i = (PAINT_FINISHES.indexOf(paint.finish) + 1) % PAINT_FINISHES.length; setPaint(null, PAINT_FINISHES[i]); flashHint('Paint: ' + document.getElementById('paintFinish').selectedOptions[0].textContent.replace('Paint: ', '')); }
+    // ---- the unit's real 3D model (UI/stage3d/unit3d.js), over the main area; the faceplate comes back when it closes
+    let unit3dOn = false;
+    const UNIT3D_NAMES = { stage: 'The Stage', land: 'The Land', loft: 'The Loft', orbit: 'The Orbit', bridge: 'The Bridge', void: 'The Void', anchor: 'The Anchor',
+      aether: 'The Aether', mosaic: 'The Mosaic', innerspace: 'Innerspace', scope: 'The Scope', bunker: 'The Bunker', crate: 'The Crate', matrix: 'The Matrix' };
+    async function toggleUnit3d(on) {
+      const want = on === undefined ? !unit3dOn : !!on, main = document.querySelector('.main');
+      const vs = document.getElementById('viewSel'), btn = document.getElementById('u3dBtn');
+      if (!want) {
+        if (!unit3dOn) return; unit3dOn = false;
+        if (window.unit3d) window.unit3d.close();
+        const h = document.getElementById('unit3dHost'); if (h) h.remove();
+        if (btn) btn.classList.remove('active'); if (vs && vs.value === '3d') vs.value = isoView;
+        return;
+      }
+      if (unit3dOn) return;
+      const name = UNIT3D_NAMES[xKey];
+      if (!name || !window.unit3d) { flashHint('◆ No 3D model for this plugin'); if (vs && vs.value === '3d') vs.value = isoView; return; }
+      unit3dOn = true; if (btn) btn.classList.add('active'); if (vs) vs.value = '3d';
+      const host = document.createElement('div'); host.id = 'unit3dHost';
+      host.innerHTML = `<div class="u3d-bar"><b>◆ ${name}</b><span>drag to turn · wheel to zoom · double-click to reset · ← → · Esc to go back</span>`
+        + `<button onclick="window.unit3d.setSpin(!window.unit3d.state().spin)" data-tip="Turn by itself when left alone, on / off">⟳</button><button onclick="toggleUnit3d(false)" data-tip="Back to the faceplate (Esc)">✕</button></div>`
+        + `<div class="u3d-load">loading the 3D model…</div>`;
+      main.appendChild(host);
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+      const r = await window.unit3d.open(host, '/unit3d/' + xKey + '.glb', { accent: accent || '#88aaff', lowQuality: typeof gfxLowNow === 'function' && gfxLowNow() });
+      if (!unit3dOn) return;
+      const ld = host.querySelector('.u3d-load'); if (ld) ld.remove();
+      if (!r.ok) {
+        toggleUnit3d(false);
+        flashHint(/404|not found/i.test(r.err || '') ? '◆ The 3D models aren\'t installed: run the Solution installer and tick "3D models"' : '◆ Couldn\'t show the 3D model: ' + r.err);
+      }
+    }
     function toggleConsole3d(on, silent) {
       on = on === undefined ? !document.documentElement.classList.contains('console3d') : on;
       document.documentElement.classList.toggle('console3d', on);
@@ -4252,6 +4291,8 @@
       const tag = (document.activeElement && document.activeElement.tagName) || '';
       const typing = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
       const mod = e.ctrlKey || e.metaKey;                 // Ctrl on Windows, Cmd on Mac
+      if (unit3dOn && !mod && !e.altKey && e.key === 'Escape') { e.preventDefault(); toggleUnit3d(false); return; }
+      if (unit3dOn && !mod && !e.altKey && !typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); window.unit3d.turn(e.key === 'ArrowLeft' ? 30 : -30); return; }
       if (typeof crKey === 'function' && crKey(e)) return;
       if (e.code === 'Escape' && helpOn) { toggleHelpMode(false); return; }
       if ((e.key === 'F1' && !e.shiftKey) || (e.key === '?' && !typing)) { e.preventDefault(); toggleHelpMode(); return; }
@@ -4301,6 +4342,7 @@
       if (mod && e.altKey && k === 'y') { e.preventDefault(); cycleGlobeStyle(); return; }
       if (mod && e.altKey && k === 'b') { e.preventDefault(); togglePlateFit(); return; }
       if (mod && e.altKey && e.code === 'Digit3') { e.preventDefault(); toggleConsole3d(); return; }
+      if (mod && e.altKey && e.code === 'Digit4') { e.preventDefault(); toggleUnit3d(); return; }
       if (mod && e.altKey && k === 'p') { e.preventDefault(); cyclePaintFinish(); return; }
       if (mod && e.altKey && k === 'c') { e.preventDefault(); document.getElementById('paintColor').click(); return; }
       if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) doRedo(); else doUndo(); return; }
@@ -5946,6 +5988,7 @@
       ['globePin', 'Ctrl+Alt+E', 'Globe: pin it large', () => toggleGlobePin()],
       ['plateFit', 'Ctrl+Alt+B', 'Faceplate: fit / fill the window', () => togglePlateFit()],
       ['console3d', 'Ctrl+Alt+3', 'Floating 3D console look', () => toggleConsole3d()],
+      ['unit3d', 'Ctrl+Alt+4', "This unit's real 3D model: drag to turn, wheel to zoom, double-click to reset, ← → to turn, Esc to go back", () => toggleUnit3d()],
       ['paintFinish', 'Ctrl+Alt+P', 'Paint: next finish (gloss, pearl, satin, flat ...)', () => cyclePaintFinish()],
       ['paintColour', 'Ctrl+Alt+C', 'Paint: pick a colour', () => document.getElementById('paintColor').click()],
       ['sizeUp', 'Ctrl+Alt+=', 'Window bigger', () => setUiSize(uiSizePct + 10)],

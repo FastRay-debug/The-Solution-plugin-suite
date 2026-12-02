@@ -1,3 +1,4 @@
+#include "Unit3D.h"
 #include "SolutionProcessor.h"
 #include "SolutionEditor.h"
 #include "BinaryData.h"
@@ -83,6 +84,15 @@ namespace
             juce::MemoryBlock mb;
             if (SolutionAudioProcessor::crateClipFolder().getChildFile (name + ".wav").loadFileAsData (mb))
                 return makeResource (mb.getData(), mb.getSize(), "audio/wav");
+            return std::nullopt;
+        }
+
+        // Each unit's real 3D model (the optional "3D models" installer part)
+        if (cleanUrl.startsWith ("/unit3d/"))
+        {
+            const auto f = Unit3D::find (cleanUrl);
+            juce::MemoryBlock mb;
+            if (f.existsAsFile() && f.loadFileAsData (mb)) return makeResource (mb.getData(), mb.getSize(), "model/gltf-binary");
             return std::nullopt;
         }
 
