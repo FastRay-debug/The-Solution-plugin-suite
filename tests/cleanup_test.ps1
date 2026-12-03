@@ -4,10 +4,10 @@
 $ErrorActionPreference = 'Stop'
 $script = Join-Path $PSScriptRoot '..\packaging\cleanup\SolutionCleanup.ps1'
 $root = Join-Path ([IO.Path]::GetTempPath()) ('solution_cleanup_test_' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
-function R([string] $real) { Join-Path $root ($real -replace '^[A-Za-z]:\\', '') }
-$CF = R $(if ($env:CommonProgramW6432) { $env:CommonProgramW6432 } else { $env:CommonProgramFiles })
-$PF = R $(if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles })
-$LA = R $env:LOCALAPPDATA; $TMP = R $env:TEMP; $AD = R $env:APPDATA
+function Under-TestRoot([string] $real) { Join-Path $root ($real -replace '^[A-Za-z]:\\', '') }
+$CF = Under-TestRoot $(if ($env:CommonProgramW6432) { $env:CommonProgramW6432 } else { $env:CommonProgramFiles })
+$PF = Under-TestRoot $(if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles })
+$LA = Under-TestRoot $env:LOCALAPPDATA; $TMP = Under-TestRoot $env:TEMP; $AD = Under-TestRoot $env:APPDATA
 function Plant([string] $path, [string] $text) { New-Item -ItemType Directory -Force -Path (Split-Path $path) | Out-Null; Set-Content -LiteralPath $path -Value $text -NoNewline }
 function Bundle([string] $dir, [string] $vendor) { Plant (Join-Path $dir ('Contents\x86_64-win\' + [IO.Path]::GetFileName($dir))) ("MZ...JUCE plugin by $vendor ...") }
 

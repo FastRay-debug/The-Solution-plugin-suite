@@ -28,14 +28,14 @@ $ErrorActionPreference = 'Continue'
 $Test = $Root -ne ''
 
 # ---- where things are (under -Root when testing)
-function P([string] $real) { if ($Test) { return Join-Path $Root ($real -replace '^[A-Za-z]:\\', '' -replace '%', '') } return $real }
-$CommonFiles = P $env:CommonProgramFiles
+function Get-RealOrTestPath([string] $real) { if ($Test) { return Join-Path $Root ($real -replace '^[A-Za-z]:\\', '' -replace '%', '') } return $real }
+$CommonFiles = Get-RealOrTestPath $env:CommonProgramFiles
 if (-not $Test -and ${env:CommonProgramW6432}) { $CommonFiles = ${env:CommonProgramW6432} }
-$ProgramFiles = P $(if (${env:ProgramW6432}) { ${env:ProgramW6432} } else { $env:ProgramFiles })
-$LocalApp = P $env:LOCALAPPDATA
-$ProgramData = P $env:ProgramData
-$Temp = P $env:TEMP
-$StartMenus = @((P "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"), (P "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"))
+$ProgramFiles = Get-RealOrTestPath $(if (${env:ProgramW6432}) { ${env:ProgramW6432} } else { $env:ProgramFiles })
+$LocalApp = Get-RealOrTestPath $env:LOCALAPPDATA
+$ProgramData = Get-RealOrTestPath $env:ProgramData
+$Temp = Get-RealOrTestPath $env:TEMP
+$StartMenus = @((Get-RealOrTestPath "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"), (Get-RealOrTestPath "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"))
 
 $Names = @('The Bunker', 'The Stage', 'The Land', 'The Loft', 'The Orbit', 'The Bridge', 'The Void', 'The Anchor', 'The Aether',
            'The Mosaic', 'Innerspace', 'The Matrix', 'The Scope', 'The Crate')
@@ -109,7 +109,7 @@ foreach ($wv in @('TheSolutionWebView2', 'BilletSkinEditorWebView2')) {
 
 # ---- 3. old / stray plugin copies (everywhere plugins usually live, except today's "The Solution" folders)
 $PluginRoots = @(
-  @{ Ext = '.vst3';      Dirs = @((Join-Path $CommonFiles 'VST3'), (Join-Path $LocalApp 'Programs\Common\VST3'), (Join-Path $ProgramFiles 'VST3'), (Join-Path $ProgramFiles 'Steinberg\VSTPlugins'), (Join-Path $ProgramFiles 'VSTPlugins'), (P 'C:\VST3')) },
+  @{ Ext = '.vst3';      Dirs = @((Join-Path $CommonFiles 'VST3'), (Join-Path $LocalApp 'Programs\Common\VST3'), (Join-Path $ProgramFiles 'VST3'), (Join-Path $ProgramFiles 'Steinberg\VSTPlugins'), (Join-Path $ProgramFiles 'VSTPlugins'), (Get-RealOrTestPath 'C:\VST3')) },
   @{ Ext = '.clap';      Dirs = @((Join-Path $CommonFiles 'CLAP'), (Join-Path $LocalApp 'Programs\Common\CLAP')) },
   @{ Ext = '.aaxplugin'; Dirs = @((Join-Path $CommonFiles 'Avid\Audio\Plug-Ins')) }
 )
@@ -202,9 +202,9 @@ if ($go) {
 
 # ---- after an uninstall: your settings and saved data (asked separately; kept unless you say so)
 if ($Mode -eq 'Uninstall') {
-  $data = @((Join-Path $LocalApp 'Billet Audio Works\AI Stems'), (Join-Path $LocalApp 'Billet Audio Works\Crate'), (Join-Path $LocalApp 'Billet Audio Works\3D'),
-            (Join-Path $ProgramData 'Billet Audio Works\The Solution'), (Join-Path $ProgramData 'Billet Audio\The Solution')) | Where-Object { Test-Path -LiteralPath $_ }
-  $data += @(Get-ChildItem -Path (Join-Path (P $env:APPDATA) 'Billet Audio*') -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+  $data = @(@((Join-Path $LocalApp 'Billet Audio Works\AI Stems'), (Join-Path $LocalApp 'Billet Audio Works\Crate'), (Join-Path $LocalApp 'Billet Audio Works\3D'),
+            (Join-Path $ProgramData 'Billet Audio Works\The Solution'), (Join-Path $ProgramData 'Billet Audio\The Solution')) | Where-Object { Test-Path -LiteralPath $_ })
+  $data += @(Get-ChildItem -Path (Join-Path (Get-RealOrTestPath $env:APPDATA) 'Billet Audio*') -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
   if ($data.Count) {
     Say ''; Say 'Your settings and saved data are still here (presets, The Crate library and saved splits, AI stems, 3D models):' 'Yellow'
     $data | ForEach-Object { Say "  $_" }
