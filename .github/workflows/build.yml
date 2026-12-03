@@ -120,6 +120,12 @@ jobs:
         shell: bash
         run: mkdir -p "The Solution/3D" && cp packaging/3d/models/*.glb "The Solution/3D/" && ls "The Solution/3D" | wc -l
 
+      - name: Test the cleanup (plants fake leftovers, checks only those go)
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/cleanup_test.ps1
+          if ($LASTEXITCODE -ne 0) { throw "cleanup test failed" }
+
       - name: Build installer
         shell: pwsh
         run: |

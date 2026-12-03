@@ -35,6 +35,16 @@ Fourteen plugins that share one engine, one look and one set of shortcuts. Learn
 **Install.** Run the installer (`The_Solution_Suite_Setup.exe` on Windows, `The Solution Suite.pkg` on macOS) and tick the
 formats you use: VST3, AU (Mac), CLAP, and Standalone. Skins are a separate installer with one checkbox per skin.
 
+**Clean up leftovers (Windows).** The installer has a ticked option, *Clean up leftovers from earlier or failed installs
+first*: before it installs, it removes old or stray copies of the plugins (from the "Fast Ray Media" and "Billet Audio" days,
+or put somewhere else by hand), the suite's temp and cache files, and old program folders - so a DAW can't list an old copy
+instead of the new one. It checks each plugin file really is ours first; another company's plugin with a similar name is
+never touched. Any time later: **Start menu > The Solution > Clean up leftovers** shows the list first and asks before it
+cleans (it also stops The Solution's own apps, and removes broken uninstall entries and dead shortcuts). **Uninstall** (Start
+menu or Windows Settings > Apps) removes the suite, then offers the same cleanup, and asks separately before touching your
+settings and saved data (presets, The Crate library and saved splits, AI stems, 3D models) - kept unless you say yes.
+Everything goes to the Recycle Bin; logs are never deleted (*%LOCALAPPDATA%\Billet Audio Works\Logs*, numbered).
+
 **Open it.** Insert any Solution module on a track. It opens on its faceplate, with the meters live.
 
 **The rule that matters:** every new feature starts **off or neutral**. A fresh instance sounds exactly like the original

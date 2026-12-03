@@ -73,6 +73,9 @@ Name: "modules\matrix"; Description: "The Matrix"; Types: full custom
 Name: "modules\scope"; Description: "The Scope"; Types: full custom
 Name: "modules\crate"; Description: "The Crate (beat swapper)"; Types: full custom
 
+[Tasks]
+Name: "cleanold"; Description: "Clean up leftovers from earlier or failed installs first (old or stray plugin copies, temp files - recommended)"
+
 [InstallDelete]
 ; Programs from before the Billet Audio Works rename (the plugins themselves live in VST3\The Solution and CLAP\The Solution, unchanged).
 Type: filesandordirs; Name: "{commonpf64}\Billet Audio\The Solution\Standalone"
@@ -113,6 +116,9 @@ Type: dirifempty; Name: "{commoncf64}\VST3\Fast Ray Media"
 Type: dirifempty; Name: "{commoncf64}\CLAP\Fast Ray Media"
 
 [Files]
+; Clean up leftovers: kept with the suite (Start menu + uninstaller) and run before installing (the "cleanold" task)
+Source: "packaging\cleanup\SolutionCleanup.ps1"; DestDir: "{app}\Cleanup"; Flags: ignoreversion
+Source: "packaging\cleanup\SolutionCleanup.ps1"; Flags: dontcopy
 Source: "{#Src}\Utility\Solution Utility.exe"; DestDir: "{app}\Utility"; Components: utility; Flags: ignoreversion skipifsourcedoesntexist
 ; The Bunker
 Source: "{#Src}\VST3\The Bunker.vst3\*"; DestDir: "{commoncf64}\VST3\The Solution\The Bunker.vst3"; Components: formats\vst3 and modules\bunker; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
@@ -238,6 +244,7 @@ Name: "{group}\The Matrix"; Filename: "{app}\Standalone\The Matrix.exe"; Compone
 Name: "{group}\The Scope"; Filename: "{app}\Standalone\The Scope.exe"; Components: formats\standalone and modules\scope; Check: StandaloneExists('The Scope')
 Name: "{group}\The Crate"; Filename: "{app}\Standalone\The Crate.exe"; Components: formats\standalone and modules\crate; Check: StandaloneExists('The Crate')
 Name: "{group}\Uninstall The Solution Suite"; Filename: "{uninstallexe}"
+Name: "{group}\Clean up leftovers"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Cleanup\SolutionCleanup.ps1"""; Comment: "Finds and removes old or stray plugin copies, temp files and broken entries from earlier installs (shows the list first; logs are kept)"
 Name: "{group}\Set up AI stems (The Crate CLEAN)"; Filename: "{commonappdata}\Billet Audio Works\The Solution\AI Stems\Set up AI stems.bat"; Components: aistems
 Name: "{group}\Remove AI stems"; Filename: "{commonappdata}\Billet Audio Works\The Solution\AI Stems\Remove AI stems.bat"; Components: aistems
 
@@ -248,6 +255,52 @@ Filename: "{commonappdata}\Billet Audio Works\The Solution\AI Stems\Set up AI st
 function StandaloneExists(Name: String): Boolean;
 begin
   Result := FileExists(ExpandConstant('{app}\Standalone\') + Name + '.exe');
+end;
+
+function PowerShellExe(): String;
+begin
+  Result := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+end;
+
+// Before the files go in: clean up leftovers from earlier or failed installs (if ticked). No questions, nothing of yours.
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  R: Integer;
+begin
+  if (CurStep = ssInstall) and WizardIsTaskSelected('cleanold') then
+  begin
+    WizardForm.StatusLabel.Caption := 'Cleaning up leftovers from earlier installs...';
+    ExtractTemporaryFile('SolutionCleanup.ps1');
+    if Exec(PowerShellExe(), '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\SolutionCleanup.ps1') + '" -Mode Auto',
+            '', SW_HIDE, ewWaitUntilTerminated, R) then
+      Log('Clean up leftovers finished, code ' + IntToStr(R))
+    else
+      Log('Clean up leftovers could not start: ' + SysErrorMessage(R));
+  end;
+end;
+
+// Uninstall: keep a copy of the cleanup before the suite's files go, then offer it at the end.
+var
+  CleanupCopy: String;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  R: Integer;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    CleanupCopy := AddBackslash(GetTempDir()) + 'SolutionCleanup_after_uninstall.ps1';
+    if not FileCopy(ExpandConstant('{app}\Cleanup\SolutionCleanup.ps1'), CleanupCopy, False) then CleanupCopy := '';
+  end;
+  if (CurUninstallStep = usPostUninstall) and (CleanupCopy <> '') and FileExists(CleanupCopy) then
+  begin
+    if (not UninstallSilent) and (MsgBox('The Solution Suite is removed.' + #13#10#13#10 +
+        'Also clean up leftovers now? It finds old or stray plugin copies, temp files and broken entries from earlier installs, ' +
+        'shows you the list first, and asks separately before touching your settings and saved data. Logs are kept.',
+        mbConfirmation, MB_YESNO) = IDYES) then
+      Exec(PowerShellExe(), '-NoProfile -ExecutionPolicy Bypass -File "' + CleanupCopy + '" -Mode Uninstall', '', SW_SHOW, ewWaitUntilTerminated, R);
+    DeleteFile(CleanupCopy);
+  end;
 end;
 
 [Messages]
