@@ -1229,6 +1229,46 @@
     #scopeGainCore table { width: 100%; border-collapse: collapse; table-layout: fixed; font: 9px/1.3 ui-monospace, monospace; }
     #scopeGainCore td, #scopeGainCore th { padding: 1px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
     #scopeGainCore th { color: var(--accent2); font: 700 8px/1.2 system-ui, sans-serif; letter-spacing: .08em; }
+    /* ===== Time-savers, Simple / Pro view, guided tour (4 Dec 2026) ===== */
+    html.view-simple .ts-dim { opacity: .16 !important; pointer-events: none !important; filter: grayscale(1) !important; }
+    html.view-simple .ts-dim .knob-lbl, html.view-simple .ts-dim .knob-val { visibility: hidden !important; }
+    html.view-simple .skin-bar > button.pro-only { display: none !important; }
+    html.view-simple #vanillaView #bxTools, html.view-simple #vanillaView #bxFavs, html.view-simple #vanillaView #bxTabs, html.view-simple #vanillaView #vanList, html.view-simple #vanillaView #vanSearch { display: none !important; }
+    #viewLvlBtn b { font-weight: 800; letter-spacing: .06em; }
+    #viewLvlBtn.simple { border-color: var(--accent); color: var(--accent); }
+    #tsModal .modal-box { width: 640px; max-width: calc(100vw - 30px); max-height: min(560px, calc(100vh - 40px)); gap: 8px; }
+    .ts-head { display: flex; align-items: center; gap: 8px; }
+    .ts-head strong { color: var(--gold); letter-spacing: .1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+    .ts-tabs { display: flex; flex-wrap: wrap; gap: 3px; }
+    .ts-tabs button { font-size: 10px; padding: 3px 7px; white-space: nowrap; }
+    .ts-tabs button.on { background: var(--gold); color: #111; }
+    #tsBody { display: flex; flex-direction: column; gap: 7px; font-size: 11px; min-height: 180px; overflow-y: auto; }
+    #tsBody .ts-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    #tsBody .ts-row > span.grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #tsBody .ts-list { display: flex; flex-direction: column; gap: 3px; border: 1px solid var(--bezel); border-radius: 4px; padding: 4px; background: #0E1014; max-height: 220px; overflow-y: auto; }
+    #tsBody .ts-item { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 3px; }
+    #tsBody .ts-item.on { background: rgba(245,158,11,.14); outline: 1px solid var(--accent); }
+    #tsBody .ts-item .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #tsBody .ts-item.done .nm { text-decoration: line-through; opacity: .55; }
+    #tsBody .ts-hint { color: var(--mute, #9aa3ad); font-size: 10.5px; line-height: 1.4; }
+    #tsBody textarea { width: 100%; box-sizing: border-box; min-height: 70px; resize: vertical; background: rgba(0,0,0,.45); color: #e5e7eb; border: 1px solid var(--bezel); border-radius: 4px; font: 12px/1.4 inherit; padding: 6px; }
+    #tsBody input[type=text], #tsBody input[type=number] { background: rgba(0,0,0,.45); color: #e5e7eb; border: 1px solid var(--bezel); border-radius: 4px; padding: 3px 6px; font-size: 11px; }
+    #tsBody .ts-seg button.on { background: var(--gold); color: #111; }
+    #tsBody .ts-bar { height: 6px; border-radius: 3px; background: #1f2630; overflow: hidden; flex: 1; min-width: 80px; }
+    #tsBody .ts-bar i { display: block; height: 100%; background: var(--accent); }
+    #tsBody ul.ts-why { margin: 0; padding-left: 16px; } #tsBody ul.ts-why li { margin: 2px 0; }
+    #tsBody .rec { color: #ef4444; font-weight: 700; }
+    #tourOv { position: fixed; inset: 0; z-index: 9800; display: none; }
+    #tourOv.open { display: block; }
+    #tourSpot { position: fixed; border: 2px solid var(--accent, #F59E0B); border-radius: 8px; box-shadow: 0 0 0 9999px rgba(0,0,0,.62), 0 0 18px var(--accent, #F59E0B); transition: all .25s ease; pointer-events: none; }
+    #tourCard { position: fixed; width: 340px; max-width: calc(100vw - 24px); background: #141820; border: 1.5px solid var(--gold, #D4AF37); border-radius: 10px; padding: 12px 14px; color: #e5e7eb; font-size: 12.5px; line-height: 1.45; box-shadow: 0 10px 40px rgba(0,0,0,.6); box-sizing: border-box; }
+    #tourCard h4 { margin: 0 0 6px; color: var(--gold, #D4AF37); font-size: 13px; letter-spacing: .06em; }
+    #tourCard p { margin: 0 0 6px; }
+    #tourCard kbd { font-size: 11px; }
+    #tourCard .tour-nav { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+    #tourCard .tour-nav span { flex: 1; color: #9aa3ad; font-size: 11px; white-space: nowrap; }
+    #tourCard .tour-nav button { font-size: 11px; padding: 4px 10px; white-space: nowrap; }
+    #tourCard .tour-nav button.go { background: var(--gold, #D4AF37); color: #111; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -1240,6 +1280,7 @@
     <label><input type="checkbox" checked onchange="document.body.classList.toggle('no-info', !this.checked); emit('setUiProp', { key: 'infoStrip', value: this.checked ? '1' : '0' })"> Info strip (describes what's under the mouse)</label>
     <label><input type="checkbox" checked onchange="document.body.classList.toggle('no-hints', !this.checked)"> Smart hints</label>
     <button onclick="closeFxPop(); toggleHelpMode(true)">❓ Help mode <kbd>F1</kbd></button>
+    <button onclick="closeFxPop(); startTour()">🧭 Guided tour <kbd>Ctrl+F1</kbd></button>
     <label><input type="checkbox" data-fx="glow"> Audio glow (lamps, neon, river pulse)</label>
     <label><input type="checkbox" data-fx="power"> Power-up when it opens</label>
     <label><input type="checkbox" data-fx="vu"> Analog VU needles</label>
@@ -1378,28 +1419,32 @@
       <button onclick="frHub('panic')" class="fr-danger"><b>🛑 Panic Reset · this track</b><span>Kill stuck tails, feedback and noise, fade back in</span></button>
       <button onclick="frHub('panicAll')" class="fr-danger"><b>🛑 Panic Reset · whole session</b><span>Every Solution plugin in the session at once</span></button>
       <button class="fr-util" onclick="frHub('keys')"><b>⌨ Shortcuts &amp; Manual</b><span>Everything the keyboard can do</span></button>
+      <button class="fr-util" onclick="document.getElementById('fastRayHub').classList.remove('open'); startTour()"><b>🧭 Guided tour</b><span>The real controls, step by step (Ctrl+F1)</span></button>
+      <button class="fr-util" onclick="document.getElementById('fastRayHub').classList.remove('open'); openTimeSavers()"><b>⏱ Time-savers</b><span>Copy / send settings, groups, actions, recall, templates (Ctrl+Shift+X)</span></button>
     </div>
     <button id="voiceBtn" class="voice-btn" onclick="toggleVoice()" oncontextmenu="event.preventDefault(); openVoiceSettings();" title="Voice control (Shift+V) · right-click for settings">🎤</button>
     <div class="ribbon-title" id="moduleTitle"><span id="secretTrigger" onclick="openSecretMenu(event)" title="Secret Menu" style="cursor:pointer;">T</span><span id="moduleTitleRest" onclick="toggleCalTone()" title="Click title for Tape Calibration Tone (-18 dBFS)">HE SOLUTION · SUITE MODULE</span></div>
     <div class="skin-bar">
       
       <button id="emuBtn" onclick="openEmulator()" data-tip="Demo player - plays its own test audio outside your DAW (Shift+A)">▶</button>
+      <button id="viewLvlBtn" onclick="setViewLevel(viewLevel === 'simple' ? 'pro' : 'simple')" data-tip="Simple / Pro: Simple keeps the essentials, the presets and A/B; Pro shows every control. Remembered for this plug-in (F2)">☰ <b>PRO</b></button>
       <button onclick="openVault()" data-tip="The Vault: Presets & A/B">🗄 <span class="lbl">VAULT</span></button>
-      <button onclick="openAssistant()" data-tip="AI Analyze: mix match, spatial optimization, dialogue carving, cinematic cues, mood mapping, metadata embedding (A, then 1-6)">🎯 AI</button>
-      <button onclick="openCharacter()" data-tip="Neural Character: run a captured model of real hardware on this module">🧠</button>
-      <button onclick="openRemote()" data-tip="Control this module from your phone or tablet">📱</button>
-      <button onclick="openPro()" data-tip="Pro Tricks: gain staging, mono lows, smooth, phone bass, streaming preview">★ <span class="lbl">PRO</span></button>
-      <button id="roomsBtnTop" onclick="openRooms()" data-tip="Listening Rooms: hear your mix in studios, venues, cars, phones, earbuds...">🏛 <span class="lbl">ROOMS</span></button>
+      <button id="tsBtn" onclick="openTimeSavers()" data-tip="Time-savers: copy / paste / send settings, linked groups, actions, notes + to-do, recall sheet, templates, smart start, scenes (Ctrl+Shift+X)">⏱ <span class="lbl">TOOLS</span></button>
+      <button class="pro-only" onclick="openAssistant()" data-tip="AI Analyze: mix match, spatial optimization, dialogue carving, cinematic cues, mood mapping, metadata embedding (A, then 1-6)">🎯 AI</button>
+      <button class="pro-only" onclick="openCharacter()" data-tip="Neural Character: run a captured model of real hardware on this module">🧠</button>
+      <button class="pro-only" onclick="openRemote()" data-tip="Control this module from your phone or tablet">📱</button>
+      <button class="pro-only" onclick="openPro()" data-tip="Pro Tricks: gain staging, mono lows, smooth, phone bass, streaming preview">★ <span class="lbl">PRO</span></button>
+      <button class="pro-only" id="roomsBtnTop" onclick="openRooms()" data-tip="Listening Rooms: hear your mix in studios, venues, cars, phones, earbuds...">🏛 <span class="lbl">ROOMS</span></button>
       <button id="abBtnTop" onclick="toggleParamBtn('ab_bypass')" data-tip="Hear the ORIGINAL at the same loudness - louder no longer fools you (B)">A/B</button>
-      <button id="deltaBtnTop" onclick="toggleParamBtn('delta_listen')" data-tip="Delta: hear only what this module adds or removes (D)">Δ</button>
-      <button onclick="openMatrix()" data-tip="The Matrix: CV & MIDI Learn">⚡ <span class="lbl">MATRIX</span></button>
+      <button class="pro-only" id="deltaBtnTop" onclick="toggleParamBtn('delta_listen')" data-tip="Delta: hear only what this module adds or removes (D)">Δ</button>
+      <button class="pro-only" onclick="openMatrix()" data-tip="The Matrix: CV & MIDI Learn">⚡ <span class="lbl">MATRIX</span></button>
       <button onclick="doUndo()" data-tip="Undo">↩</button>
       <button onclick="doRedo()" data-tip="Redo">↪</button>
-      <button onclick="openAnalyzer()" data-tip="Test-tone analyser: response, harmonics/THD before &amp; after, transfer curve (Ctrl+Alt+A)">📈</button>
+      <button class="pro-only" onclick="openAnalyzer()" data-tip="Test-tone analyser: response, harmonics/THD before &amp; after, transfer curve (Ctrl+Alt+A)">📈</button>
       <button onclick="openPalette()" data-tip="Search everything: actions, controls, presets, rooms, themes, skins (Ctrl+P or /)">🔍</button>
-      <button onclick="openHistory()" data-tip="History: undo any single change, or go back and keep what you like (Ctrl+Alt+Z)">🕘</button>
-      <button id="precBtn" onclick="togglePrecision()" data-tip="Oscilloscope (Shift+Space)">⌖</button>
-      <button id="rearBtn" onclick="toggleRear()" data-tip="180° rear patch bay (Shift+R)">↻</button>
+      <button class="pro-only" onclick="openHistory()" data-tip="History: undo any single change, or go back and keep what you like (Ctrl+Alt+Z)">🕘</button>
+      <button class="pro-only" id="precBtn" onclick="togglePrecision()" data-tip="Oscilloscope (Shift+Space)">⌖</button>
+      <button class="pro-only" id="rearBtn" onclick="toggleRear()" data-tip="180° rear patch bay (Shift+R)">↻</button>
       
 
       
@@ -2665,6 +2710,14 @@
     </div>
   </div>
 
+  <div class="modal" id="tsModal" onclick="if(event.target===this)tsClose()">
+    <div class="modal-box">
+      <div class="ts-head"><strong id="tsTitle">⏱ TIME-SAVERS</strong><button onclick="tsClose()" title="Close (Esc)">CLOSE</button></div>
+      <div class="ts-tabs" id="tsTabs"></div>
+      <div id="tsBody"></div>
+    </div>
+  </div>
+  <div id="tourOv"><div id="tourSpot"></div><div id="tourCard"></div></div>
   <div class="modal" id="keysModal" onclick="if(event.target===this)this.classList.remove('open')">
     <div class="modal-box" style="width:560px;max-height:620px;overflow-y:auto;">
       <div style="display:flex;justify-content:space-between;align-items:center;"><strong style="color:var(--gold);letter-spacing:0.1em;">⌨ SHORTCUT MANAGER</strong>
@@ -2864,6 +2917,13 @@
           <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Y</kbd> Globe style / scene · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>E</kbd> pin the globe large · drag it to spin in 3D</p>
           <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> Fit / fill · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>3</kbd> floating 3D console · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>J</kbd> snapshot picture</p>
           <p><kbd>F1</kbd> / <kbd>?</kbd> Help mode labels every control · hold <kbd>Ctrl</kbd> to see what each control does</p></div>
+        <div><h4>VIEWS, TOUR &amp; TIME-SAVERS <i>(every plug-in)</i></h4>
+          <p><kbd>Ctrl</kbd>+<kbd>F1</kbd> Guided tour (replay) · <kbd>F2</kbd> Simple / Pro view (remembered per plug-in)</p>
+          <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> Time-savers panel</p>
+          <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> / <kbd>V</kbd> Copy / paste settings · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> send them to other tracks</p>
+          <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> Linked group (relative) Off / A-D · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> record / stop an action</p>
+          <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> Notes + to-do · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> export the recall sheet · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> session templates</p>
+          <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> Smart start (listen &amp; suggest) · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> song-section scenes</p></div>
         <div><h4>THE PIT WALL <i>(in The Pit Wall)</i></h4>
           <p><kbd>W</kbd> LEVEL IT (press, play the loudest part, press again to lock) · <kbd>Shift</kbd>+<kbd>W</kbd> LEVEL ALL (every Pit Wall in the session)</p>
           <p><kbd>Alt</kbd>+<kbd>R</kbd> SET / RIDE · <kbd>Alt</kbd>+<kbd>1</kbd> target -18 · <kbd>Alt</kbd>+<kbd>2</kbd> target -20 · <kbd>Alt</kbd>+<kbd>X</kbd> Simple / Expert · <kbd>B</kbd> A/B</p>
@@ -4298,6 +4358,16 @@
       ['See inside / explode the hardware', 'explode inside stages cards solo bypass internals', () => xExplode(true)],
       ['Night mode', 'dark night dim', () => setFx('night', !plateFx.night)],
       ['Help mode', 'help what does learn explain', () => toggleHelpMode(true)],
+      ['Guided tour', 'tour start beginner walkthrough how does this work first time', () => startTour()],
+      ['Simple / Pro view', 'simple easy essentials fewer controls pro everything expert', () => setViewLevel(viewLevel === 'simple' ? 'pro' : 'simple')],
+      ['Copy these settings to another track', 'copy paste clipboard same settings other track send', () => openTimeSavers('send')],
+      ['Link tracks so they move together', 'link group gang relative move together', () => openTimeSavers('link')],
+      ['Record moves and replay them', 'record macro action replay repeat', () => openTimeSavers('actions')],
+      ['Notes and to-do', 'notes todo to-do reminder list', () => openTimeSavers('notes')],
+      ['Recall sheet (print every setting)', 'recall print sheet document settings list total recall', () => openTimeSavers('recall')],
+      ['Session template', 'template session save load chain all tracks', () => openTimeSavers('templates')],
+      ['Suggest a starting point', 'smart start suggest listen starting point where do i start auto', () => openTimeSavers('smart')],
+      ['Scenes for verse / hook', 'scene section verse hook chorus bridge snapshot bars song', () => openTimeSavers('scenes')],
       ['Undo the last change', 'undo back mistake', () => doUndo && doUndo()],
       ['Take a snapshot picture', 'snapshot picture image screenshot share instagram', () => snapshotCard()],
       ['Change the look (skin)', 'skin look car color colour faceplate', () => document.getElementById('skinSelect')?.focus()],
@@ -5092,6 +5162,7 @@
         if (m.ui && m.ui.faceSpace !== undefined && (m.ui.faceSpace === '1') !== document.documentElement.classList.contains('face-space') && typeof faceSpace === 'function'
             && (document.documentElement.classList.contains('has-own') || document.documentElement.classList.contains('face-matrix'))) faceSpace(m.ui.faceSpace === '1', true);
         if (m.ui && m.ui.pwExpert !== undefined && typeof pwSetExpert === 'function' && pwIsModule) pwSetExpert(m.ui.pwExpert === '1', true);
+        if (m.ui && typeof m.ui.viewLevel === 'string' && typeof setViewLevel === 'function' && m.ui.viewLevel !== viewLevel) setViewLevel(m.ui.viewLevel, true);
         if (m.ui && m.ui.engrave !== undefined) setEngrave(m.ui.engrave, true);
         if (m.ui && m.ui.vizFx) { try { const f = JSON.parse(m.ui.vizFx); Object.keys(vizFx).forEach(k => { if (typeof f[k] === 'boolean') setViz(k, f[k], true); }); } catch (e) {} }
         if (hasHardware()) { document.getElementById('hwOpt').hidden = false; if (isoFace) { const sel = document.getElementById('skinSelect'); if (sel) sel.value = '__hw'; } }
@@ -6135,6 +6206,19 @@
       ['redo', 'Ctrl+Y', 'Redo', () => doRedo()],
       ['help', 'Shift+F1', 'Shortcuts & manual', () => openShortcuts()],
       ['helpMode', 'F1', 'Help mode: label every control', () => toggleHelpMode()],
+      ['tour', 'Ctrl+F1', 'Guided tour of this plug-in (replay)', () => startTour()],
+      ['viewLevel', 'F2', 'Simple / Pro view (this plug-in, remembered)', () => setViewLevel(viewLevel === 'simple' ? 'pro' : 'simple')],
+      ['timeSavers', 'Ctrl+Shift+X', 'Time-savers panel', () => tsIsOpen() ? tsClose() : openTimeSavers()],
+      ['tsCopy', 'Ctrl+Shift+C', 'Copy settings (every setting of this plug-in)', () => tsCmd('copy')],
+      ['tsPaste', 'Ctrl+Shift+V', 'Paste settings (same module, one undo step)', () => tsCmd('paste')],
+      ['tsSend', 'Ctrl+Shift+S', 'Send settings to other tracks', () => openTimeSavers('send')],
+      ['tsGroup', 'Ctrl+Shift+G', 'Linked group (relative moves): Off / A / B / C / D', () => tsCycleGroup()],
+      ['tsRec', 'Ctrl+Shift+A', 'Action recorder: record / stop', () => tsRecToggle()],
+      ['tsNotes', 'Ctrl+Shift+N', 'Notes + session to-do', () => openTimeSavers('notes')],
+      ['tsRecall', 'Ctrl+Shift+E', 'Export the recall sheet (every Solution plug-in in the session)', () => tsCmd('recall')],
+      ['tsTemplates', 'Ctrl+Shift+T', 'Session templates', () => openTimeSavers('templates')],
+      ['tsSmart', 'Ctrl+Shift+L', 'Smart start: listen and suggest a starting point', () => { openTimeSavers('smart'); tsSmart(); }],
+      ['tsScenes', 'Ctrl+Shift+B', 'Song-section scenes', () => openTimeSavers('scenes')],
       ['explode', 'E', 'Exploded view: look inside the hardware (The Bunker: click a card = solo, double-click = bypass)', () => xExplode()],
       ['basic', 'Ctrl+Alt+0', 'Basic view (2D knobs & sliders, no graphics)', () => setLookMode(lookMode === 'vanilla' ? 'custom' : 'vanilla')],
       ['night', 'Ctrl+Alt+N', 'Night / day faceplate', () => { setFx('night', !plateFx.night); }],
@@ -7280,7 +7364,7 @@
     function renderVanilla() {
       if (!document.getElementById('bxTools').children.length) renderBasicTop();
       const q = (document.getElementById('vanSearch').value || '').toLowerCase().trim(), all = bxAll(), heroIds = new Set(bxHeroList().map(h => h.id));
-      document.getElementById('bxHero').innerHTML = bxHeroList().map(h => bxKnobHTML(bxInfo(h.id))).join('');
+      document.getElementById('bxHero').innerHTML = bxHeroList().filter(h => typeof viewLevel === 'undefined' || viewLevel !== 'simple' || simpleHeroes().includes(h.id)).map(h => bxKnobHTML(bxInfo(h.id))).join('');
       const favs = all.filter(h => bxFavs.has(h.id)); const fv = document.getElementById('bxFavs');
       fv.innerHTML = favs.length ? '<span class="bx-cap">★ FAVOURITES</span>' + `<div class="bx-kgrid">${favs.map(h => bxKind(h) === 'knob' || bxKind(h) === 'slider' ? bxKnobHTML(h, true) : '').join('')}</div>` + favs.filter(h => bxKind(h) === 'switch' || bxKind(h) === 'choice').map(bxRowHTML).join('') : '';
       const changedN = all.filter(bxChanged).length;
@@ -9156,6 +9240,7 @@
       document.documentElement.classList.toggle('pw-expert', on);
       const b = document.getElementById('pwExpertBtn'); if (b) { b.classList.toggle('on', on); b.textContent = on ? 'EXPERT ▴' : 'EXPERT ▾'; }
       if (!silent) { emit('setUiProp', { key: 'pwExpert', value: on ? '1' : '0' }); flashHint(on ? 'Expert: every control' : 'Simple'); }
+      try { if ((viewLevel === 'pro') !== on) setViewLevel(on ? 'pro' : 'simple', !!silent, 'pit'); } catch (e) {}   // the Simple / Pro switch shows the same thing (not set up yet while the page loads)
       requestAnimationFrame(pwDrawTimeline);
     }
     function pwFlip(id, name) { if (!pwOnly()) return; const on = !(state[id] > 0.5); bind(id, on ? 1 : 0, '', 1); syncFromPlugin({ [id]: on ? 1 : 0 }); pwSync(); flashHint(name + ': ' + (on ? 'ON' : 'OFF')); }
@@ -9437,6 +9522,232 @@
     };
     setVizMode(0);
     if (window.SAFE_MODE) { setTimeout(() => { if (!document.body.classList.contains('classic-os')) toggleClassicOS(); flashHint('🛟 Safe mode: 3D and effects off for this window'); }, 300); }
+    // ===================== SIMPLE / PRO VIEW (per module, remembered) =====================
+    // Simple = the module's hero controls + presets + A/B; Pro = everything (as before). The Pit Wall's Simple / Expert and
+    // The Crate's Simple / Pro browser follow the same switch, so there is one idea of "simple" across the suite.
+    const SIMPLE_HEROES = {
+      bunker: ['bunker_sub', 'bunker_dyn', 'bunker_w_low', 'infra_lift_db'], land: ['land_dist', 'land_wind', 'stage_azimuth', 'land_mix'],
+      loft: ['loft_elev', 'loft_ceiling', 'loft_air', 'loft_mix'], orbit: ['orbit_tube_drive', 'orbit_regen_mix', 'stage_azimuth', 'global_mix'],
+      bridge: ['trim_in_db', 'bridge_k1', 'bridge_k2', 'bridge_k3'], void: ['void_size', 'void_absorb', 'void_mix'],
+      anchor: ['anchor_drive', 'anchor_ceiling', 'anchor_blend', 'anchor_out'], aether: ['aether_cloud', 'aether_dly_mix', 'aether_dly_fb', 'aether_dly_duck'],
+      mosaic: ['mosaic_morph', 'mosaic_x', 'mosaic_y', 'global_mix'], innerspace: ['inner_angle', 'inner_dist', 'inner_room', 'inner_mix'],
+      scope: ['glue_amount', 'mono_lows_hz', 'trim_out_db', 'global_mix'], crate: ['crate_beat_level', 'crate_vocal_level', 'crate_duck', 'global_mix'],
+      pitwall: ['pw_target', 'pw_trim'], stage: ['stage_azimuth', 'stage_elevation', 'stage_depth', 'stage_width', 'global_mix'],
+    };
+    let viewLevel = 'pro';
+    function simpleHeroes() {
+      if (SIMPLE_HEROES[xKey]) return SIMPLE_HEROES[xKey];
+      return [...document.querySelectorAll('.knob-wrap[data-param]')].slice(0, 4).map(e => e.dataset.param);   // modules without a list: the first four face knobs
+    }
+    function tsApplyDim() {
+      const on = viewLevel === 'simple', heroes = new Set(simpleHeroes());
+      document.querySelectorAll('.knob-wrap[data-param]').forEach(w => {
+        if (w.closest('#vanillaView, #tsModal')) return;
+        const box = w.closest('.pslot') || w.closest('.knob-cell') || w;
+        box.classList.toggle('ts-dim', on && !heroes.has(w.dataset.param));
+      });
+    }
+    function setViewLevel(v, quiet, from) {
+      viewLevel = v === 'simple' ? 'simple' : 'pro';
+      document.documentElement.classList.toggle('view-simple', viewLevel === 'simple');
+      const b = document.getElementById('viewLvlBtn');
+      if (b) { b.classList.toggle('simple', viewLevel === 'simple'); b.innerHTML = (viewLevel === 'simple' ? '☰ <b>SIMPLE</b>' : '☰ <b>PRO</b>'); }
+      tsApplyDim();
+      if (from !== 'pit' && typeof pwIsModule !== 'undefined' && pwIsModule && typeof pwSetExpert === 'function') pwSetExpert(viewLevel === 'pro', quiet);
+      if (from !== 'crate' && typeof crIsModule !== 'undefined' && crIsModule && typeof crSetView === 'function') crSetView(viewLevel, true);
+      if (window._basicOn && typeof renderVanilla === 'function') renderVanilla();
+      if (typeof layoutMore === 'function') setTimeout(layoutMore, 30);
+      if (!quiet) { emit('setUiProp', { key: 'viewLevel', value: viewLevel }); flashHint(viewLevel === 'simple' ? 'Simple: the essentials, presets and A/B (F2 for Pro)' : 'Pro: every control (F2 for Simple)'); }
+    }
+    setInterval(() => { if (viewLevel === 'simple') tsApplyDim(); }, 1000);
+    if (typeof pwIsModule !== 'undefined' && pwIsModule) setViewLevel(document.documentElement.classList.contains('pw-expert') ? 'pro' : 'simple', true, 'pit');   // The Pit Wall opens in its Simple face   // faces that lay themselves out later (photo plates, 3D) get dimmed too
+
+    // ===================== TIME-SAVERS =====================
+    const TS_TABS = [['send', 'Copy & send'], ['link', 'Linked group'], ['actions', 'Actions'], ['notes', 'Notes & to-do'], ['recall', 'Recall sheet'],
+                     ['templates', 'Templates'], ['smart', 'Smart start'], ['scenes', 'Scenes']];
+    let tsTab = 'send', tsSt = null, tsPoll = null, tsNotesT = null;
+    const tsCmd = (cmd, extra) => emit('timeSavers', Object.assign({ cmd }, extra || {}));
+    const tsIsOpen = () => document.getElementById('tsModal').classList.contains('open');
+    function openTimeSavers(tab) {
+      if (tab) tsTab = tab;
+      document.getElementById('tsModal').classList.add('open');
+      document.getElementById('tsTitle').textContent = '⏱ TIME-SAVERS · ' + ((params.get('module') || 'THE SOLUTION').toUpperCase());
+      tsRender(); tsCmd('state');
+      clearInterval(tsPoll); tsPoll = setInterval(() => { if (!tsIsOpen()) { clearInterval(tsPoll); return; } if (!document.activeElement || !document.activeElement.closest('#tsBody')) tsCmd('state'); else if (['smart', 'scenes', 'actions'].includes(tsTab)) tsCmd('state'); }, 700);
+    }
+    function tsClose() { document.getElementById('tsModal').classList.remove('open'); clearInterval(tsPoll); }
+    function tsGroupName(g) { return ['Off', 'A', 'B', 'C', 'D'][g] || 'Off'; }
+    function tsRender() {
+      const tabs = document.getElementById('tsTabs');
+      tabs.innerHTML = TS_TABS.map(([id, n]) => `<button data-t="${id}" class="${id === tsTab ? 'on' : ''}">${n}</button>`).join('');
+      tabs.querySelectorAll('button').forEach(b => b.onclick = () => { tsTab = b.dataset.t; tsRender(); });
+      const body = document.getElementById('tsBody'), st = tsSt || {}, mod = st.name || params.get('module') || 'this module';
+      if (!window.__JUCE__) { body.innerHTML = '<div class="ts-hint">The time-savers work inside the plug-in.</div>'; return; }
+      if (!tsSt) { body.innerHTML = '<div class="ts-hint">Loading…</div>'; return; }
+      const peers = st.peers || [];
+      let h = '';
+      if (tsTab === 'send') {
+        h += `<div class="ts-row"><button onclick="tsCmd('copy')">⧉ Copy settings <kbd>Ctrl+Shift+C</kbd></button><button onclick="tsCmd('paste')">⎘ Paste settings <kbd>Ctrl+Shift+V</kbd></button></div>
+          <div class="ts-hint">Copy takes every setting of this ${escapeHtml(mod)} (not the listening tools); paste it into another ${escapeHtml(mod)} - one undo step.</div>
+          <b>Send settings to other tracks</b> <kbd>Ctrl+Shift+S</kbd>`;
+        h += peers.length ? `<div class="ts-list">${peers.map(p => `<label class="ts-item"><input type="checkbox" class="ts-peer" value="${p.slot}"><span class="nm">${escapeHtml(p.name)}</span>${p.group ? '<small>group ' + tsGroupName(p.group) + '</small>' : ''}</label>`).join('')}</div>
+          <div class="ts-row"><button onclick="document.querySelectorAll('.ts-peer').forEach(c => c.checked = true)">Select all</button><button onclick="tsSend()">➜ Send settings</button></div>`
+          : `<div class="ts-hint">No other ${escapeHtml(mod)} is open in this session yet. Put ${escapeHtml(mod)} on more tracks and they show up here.</div>`;
+      } else if (tsTab === 'link') {
+        h += `<div class="ts-row"><b>Linked group</b><span class="ts-seg">${[0, 1, 2, 3, 4].map(g => `<button class="${(st.group || 0) === g ? 'on' : ''}" onclick="tsCmd('group', { g: ${g} })">${tsGroupName(g)}</button>`).join('')}</span><kbd>Ctrl+Shift+G</kbd></div>
+          <div class="ts-hint">Every ${escapeHtml(mod)} in the same group moves together, <b>relative</b>: turn a control here by +3 dB and the same control on the others moves +3 dB from wherever it is, so their balance stays. Saved with the session. Off = this track on its own.</div>`;
+        const inG = peers.filter(p => st.group && p.group === st.group);
+        h += st.group ? (inG.length ? `<div class="ts-list">${inG.map(p => `<div class="ts-item"><span class="nm">${escapeHtml(p.name)}</span><small>group ${tsGroupName(p.group)}</small></div>`).join('')}</div>` : `<div class="ts-hint">Nothing else in group ${tsGroupName(st.group)} yet - set the same group on another ${escapeHtml(mod)}.</div>`) : '';
+      } else if (tsTab === 'actions') {
+        h += st.recording ? `<div class="ts-row"><span class="rec">● RECORDING</span><span class="grow">${st.recSteps || 0} moves so far - turn controls, use quick moves</span></div>
+              <div class="ts-row"><input type="text" id="tsActName" placeholder="Name it (e.g. Vocal brighten)" maxlength="60" style="flex:1"><button onclick="tsRecStop()">■ Stop &amp; save</button></div>`
+          : `<div class="ts-row"><button onclick="tsRecStart()">● Record moves <kbd>Ctrl+Shift+A</kbd></button><span class="grow ts-hint">Record a few control moves or quick moves, then replay them on another track.</span></div>`;
+        const acts = st.actions || [];
+        h += acts.length ? `<div class="ts-list">${acts.map(a => `<div class="ts-item"><span class="nm" title="${escapeHtml(a.name)}">${escapeHtml(a.name)} <small>${a.steps} moves${a.same ? '' : ' · from ' + escapeHtml(String(a.module).replace(/([a-z])([A-Z])/g, '$1 $2'))}</small></span>
+            <button data-play="${escapeHtml(a.name)}" data-rel="0" data-tip="Set the controls to the values you recorded (one undo step)">Values</button><button data-play="${escapeHtml(a.name)}" data-rel="1" data-tip="Make the same moves from where this track is (+3 dB stays +3 dB)">Moves</button>
+            <button data-play="${escapeHtml(a.name)}" data-rel="1" data-time="1" data-tip="Play the moves back at the speed you made them">▶ In time</button><button data-del="${escapeHtml(a.name)}" title="Delete">✕</button></div>`).join('')}</div>`
+          : '<div class="ts-hint">No recorded actions yet. They are shared by every Solution plug-in on this computer.</div>';
+      } else if (tsTab === 'notes') {
+        h += `<b>Notes for this track</b> <span class="ts-hint">(saved with the session)</span><textarea id="tsNotes" placeholder="e.g. Kick a bit boomy in the car - check after the bass fix">${escapeHtml(st.notes || '')}</textarea>
+          <b>Session to-do</b> <span class="ts-hint">(the same list in every Solution plug-in of this session)</span>
+          <div class="ts-row"><input type="text" id="tsTodoIn" placeholder="Add a to-do and press Enter" maxlength="300" style="flex:1"><button onclick="tsTodoAdd()">Add</button></div>`;
+        const todo = st.todo || [];
+        h += todo.length ? `<div class="ts-list">${todo.map((t, i) => { const done = t.startsWith('✓ '); return `<div class="ts-item ${done ? 'done' : ''}"><input type="checkbox" ${done ? 'checked' : ''} data-todo="${i}"><span class="nm" title="${escapeHtml(t)}">${escapeHtml(done ? t.slice(2) : t)}</span><button data-tdel="${i}" title="Remove">✕</button></div>`; }).join('')}</div>` : '';
+      } else if (tsTab === 'recall') {
+        h += `<div class="ts-hint">A printable page (HTML) and a plain text file of every setting that isn't at its default, on every Solution plug-in in this session (${st.sessionCount || 1} now), with your notes and the to-do list. Recall a mix months later, or on another studio's rig.</div>
+          <div class="ts-row"><button onclick="tsCmd('recall')">🖨 Export recall sheet <kbd>Ctrl+Shift+E</kbd></button></div><div class="ts-hint">Saved to: ${escapeHtml(st.recallFolder || '')}</div>`;
+      } else if (tsTab === 'templates') {
+        h += `<div class="ts-hint">A template keeps the settings of every Solution plug-in open in this session (${st.sessionCount || 1} now). Loading it puts each track's settings back: same track name first, then the same module in order.</div>
+          <div class="ts-row"><input type="text" id="tsTplName" placeholder="Template name (e.g. Rap vocal chain)" maxlength="60" style="flex:1"><button onclick="tsTplSave()">💾 Save template</button></div>`;
+        const tl = st.templates || [];
+        h += tl.length ? `<div class="ts-list">${tl.map(t => `<div class="ts-item"><span class="nm">${escapeHtml(t)}</span><button data-tload="${escapeHtml(t)}">Load</button><button data-tdelt="${escapeHtml(t)}" title="Delete">✕</button></div>`).join('')}</div>` : '<div class="ts-hint">No templates saved yet.</div>';
+      } else if (tsTab === 'smart') {
+        const sm = st.smart || {};
+        h += `<div class="ts-hint">Play the track. Smart start listens for a few seconds (level, low / mid / high balance, punch, stereo width), then suggests a starting point for ${escapeHtml(mod)} and tells you why. Nothing changes until you press Accept.</div>`;
+        if (sm.state === 1) h += `<div class="ts-row"><span>Listening…</span><span class="ts-bar"><i style="width:${Math.round((sm.progress || 0) * 100)}%"></i></span><button onclick="tsCmd('smartCancel')">Cancel</button></div><div class="ts-hint">Only the parts where the track plays count - press play in your DAW.</div>`;
+        else if (sm.state === 2) {
+          const vals = Object.entries(sm.values || {});
+          h += `<div><b>Heard:</b> ${escapeHtml(sm.heard || '')}</div><div><b>Suggestion:</b> ${sm.preset ? 'start from <b>' + escapeHtml(sm.preset) + '</b>' : 'keep your settings'}${vals.length ? ' + ' + vals.map(([k, v]) => escapeHtml(k.replace(/_db$/, '').replace(/_/g, ' ')) + ' ' + (v > 0 ? '+' : '') + (+v).toFixed(1) + ' dB').join(', ') : ''}</div>
+            <ul class="ts-why">${(sm.why || []).map(w => '<li>' + escapeHtml(w) + '</li>').join('')}</ul>
+            <div class="ts-row"><button class="go" onclick="tsCmd('smartAccept')">✓ Accept (one undo step)</button><button onclick="tsCmd('smartCancel')">Ignore</button><button onclick="tsSmart()">Listen again</button></div>`;
+        } else h += `${sm.state === 3 ? '<div class="ts-hint" style="color:#fca5a5">Nothing came in - press play in your DAW, then listen again.</div>' : ''}<div class="ts-row"><button onclick="tsSmart()">👂 Listen &amp; suggest <kbd>Ctrl+Shift+L</kbd></button><label>for <select id="tsSmartSecs"><option>3</option><option selected>4</option><option>6</option><option>8</option></select> s</label></div>`;
+      } else if (tsTab === 'scenes') {
+        const sc = st.scenes || {}, list = sc.scenes || [];
+        h += `<div class="ts-row"><label><input type="checkbox" ${sc.on ? 'checked' : ''} onchange="tsCmd('scenesOn', { on: this.checked })"> Scenes on</label>
+            <label>glide <select onchange="tsCmd('glide', { beats: +this.value })">${[0, 1, 2, 4, 8].map(g => `<option value="${g}" ${Math.abs((sc.glide ?? 2) - g) < 0.01 ? 'selected' : ''}>${g === 0 ? 'jump' : g + ' beat' + (g > 1 ? 's' : '')}</option>`).join('')}</select></label>
+            <span class="grow ts-hint">${sc.playing ? 'Playing · bar ' + sc.bar : 'Stopped · bar ' + (sc.bar || 1)}</span><kbd>Ctrl+Shift+B</kbd></div>
+          <div class="ts-hint">A scene is a snapshot of this plug-in for a range of bars (verse, hook…). While your DAW plays, the settings glide into each scene at its first downbeat. Your own tweaks inside a section stay until the next one.</div>
+          <div class="ts-row"><input type="text" id="tsScName" placeholder="Name (Verse, Hook…)" maxlength="40" style="width:130px"><label>bars <input type="number" id="tsScFrom" min="1" value="${sc.bar || 1}" style="width:54px"></label><label>to <input type="number" id="tsScTo" min="1" value="${(sc.bar || 1) + 7}" style="width:54px"></label><button onclick="tsSceneAdd()">＋ Add scene from these settings</button></div>`;
+        h += list.length ? `<div class="ts-list">${list.map((s, i) => `<div class="ts-item ${sc.active === i ? 'on' : ''}"><span class="nm">${escapeHtml(s.name)} <small>bars ${s.start}-${s.end} · ${s.controls} changed controls</small></span><button data-scup="${i}" data-tip="Store the current settings in this scene">Update</button><button data-scdel="${i}" title="Delete">✕</button></div>`).join('')}</div>` : '<div class="ts-hint">No scenes yet.</div>';
+      }
+      const keepFocus = document.activeElement && document.activeElement.id, selStart = document.activeElement && document.activeElement.selectionStart;
+      body.innerHTML = h;
+      if (keepFocus) { const el = document.getElementById(keepFocus); if (el && el.closest('#tsBody')) { el.focus(); try { el.selectionStart = el.selectionEnd = selStart; } catch (e) {} } }
+      body.querySelectorAll('[data-play]').forEach(b => b.onclick = () => tsCmd('play', { name: b.dataset.play, relative: b.dataset.rel === '1', inTime: !!b.dataset.time }));
+      body.querySelectorAll('[data-del]').forEach(b => b.onclick = () => tsCmd('deleteAction', { name: b.dataset.del }));
+      body.querySelectorAll('[data-tload]').forEach(b => b.onclick = () => tsCmd('loadTemplate', { name: b.dataset.tload }));
+      body.querySelectorAll('[data-tdelt]').forEach(b => b.onclick = () => { if (confirm('Delete the template "' + b.dataset.tdelt + '"?')) tsCmd('deleteTemplate', { name: b.dataset.tdelt }); });
+      body.querySelectorAll('[data-scup]').forEach(b => b.onclick = () => tsCmd('sceneUpdate', { i: +b.dataset.scup }));
+      body.querySelectorAll('[data-scdel]').forEach(b => b.onclick = () => tsCmd('sceneRemove', { i: +b.dataset.scdel }));
+      body.querySelectorAll('[data-todo]').forEach(c => c.onchange = () => { const t = (tsSt.todo || []).slice(), i = +c.dataset.todo; t[i] = c.checked ? '✓ ' + t[i] : t[i].replace(/^✓ /, ''); tsTodoSet(t); });
+      body.querySelectorAll('[data-tdel]').forEach(b => b.onclick = () => { const t = (tsSt.todo || []).slice(); t.splice(+b.dataset.tdel, 1); tsTodoSet(t); });
+      const notes = document.getElementById('tsNotes'); if (notes) notes.oninput = () => { clearTimeout(tsNotesT); tsNotesT = setTimeout(() => { tsSt.notes = notes.value; tsCmd('notes', { text: notes.value }); }, 400); };
+      const ti = document.getElementById('tsTodoIn'); if (ti) ti.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); tsTodoAdd(); } };
+    }
+    function tsSend() { const slots = [...document.querySelectorAll('.ts-peer:checked')].map(c => +c.value); if (!slots.length) { flashHint('Tick the tracks to send to'); return; } tsCmd('send', { slots }); }
+    function tsRecStart() { tsCmd('recStart'); flashHint('● Recording your moves - Ctrl+Shift+A again to stop'); }
+    function tsRecStop() { const n = document.getElementById('tsActName'); tsCmd('recStop', { name: n ? n.value : '' }); }
+    function tsRecToggle() { if (tsSt && tsSt.recording) { if (tsIsOpen() && tsTab === 'actions') tsRecStop(); else tsCmd('recStop', { name: '' }); } else { tsRecStart(); if (tsSt) tsSt.recording = true; } }
+    function tsTodoSet(items) { tsSt.todo = items; tsCmd('todo', { items }); tsRender(); }
+    function tsTodoAdd() { const i = document.getElementById('tsTodoIn'); const v = (i && i.value || '').trim(); if (!v) return; tsTodoSet((tsSt.todo || []).concat([v])); setTimeout(() => document.getElementById('tsTodoIn')?.focus(), 0); }
+    function tsTplSave() { const n = (document.getElementById('tsTplName') || {}).value || ''; if (!n.trim()) { flashHint('Give the template a name first'); return; } tsCmd('saveTemplate', { name: n.trim() }); }
+    function tsSmart() { const s = document.getElementById('tsSmartSecs'); tsCmd('smart', { seconds: s ? +s.value : 4 }); if (tsSt && tsSt.smart) tsSt.smart.state = 1; tsRender(); }
+    function tsSceneAdd() {
+      const f = +(document.getElementById('tsScFrom') || {}).value || 1, t = +(document.getElementById('tsScTo') || {}).value || f;
+      tsCmd('sceneAdd', { name: (document.getElementById('tsScName') || {}).value || '', start: Math.max(1, f), end: Math.max(f, t) });
+      flashHint('Scene added: bars ' + f + '-' + Math.max(f, t) + ' (it glides in while your DAW plays)');
+    }
+    function tsCycleGroup() { const g = ((tsSt && tsSt.group) || 0) + 1; tsCmd('group', { g: g % 5 }); if (tsSt) tsSt.group = g % 5; flashHint('Linked group (relative): ' + tsGroupName(g % 5)); }
+    if (window.__JUCE__ && window.__JUCE__.backend) {
+      window.__JUCE__.backend.addEventListener('tsState', (st) => { tsSt = st; if (tsIsOpen() && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#tsBody textarea, #tsBody input[type=text], #tsBody input[type=number], #tsBody select'))) tsRender(); });
+      window.__JUCE__.backend.addEventListener('suiteSettings', (s) => {
+        if (!s || s.tourDone || IS_POPOUT || IS_UTILITY) return;
+        const tryTour = (n) => { if (tourOn) return; const busy = [...document.querySelectorAll('.modal.open')].some(m => m.id !== 'crateModal');   // wait for a panel you opened to close
+          if (busy && n < 60) { setTimeout(() => tryTour(n + 1), 3000); return; } startTour(true); };
+        setTimeout(() => tryTour(0), 1800);
+      });
+      setTimeout(() => tsCmd('state'), 800);
+    }
+
+    // ===================== FIRST-TIME GUIDED TOUR =====================
+    // Shown once for the whole suite (remembered in the shared settings); replay with Ctrl+F1, the hub or ✨ FX.
+    let tourOn = false, tourStep = 0, tourSteps = [], tourCrate = false;
+    const tourVis = (el) => { if (!el) return false; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 2 && r.height > 2 && cs.visibility !== 'hidden' && cs.display !== 'none' && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth; };
+    function tourFirstKnob() {
+      const heroes = simpleHeroes();
+      for (const id of heroes) { const w = [...document.querySelectorAll(`.knob-wrap[data-param="${id}"]`)].find(e => !e.closest('#vanillaView') && tourVis(e)); if (w) return w.closest('.pslot') || w.closest('.knob-cell') || w; }
+      const any = [...document.querySelectorAll('.knob-wrap[data-param], .ph-knob, #pitFace button')].find(e => !e.closest('#vanillaView') && tourVis(e));
+      return any ? (any.closest('.pslot') || any.closest('.knob-cell') || any) : null;
+    }
+    function tourBuild() {
+      const mod = params.get('module') || 'The Solution', more = document.getElementById('moreBtn');
+      const rib = (sel) => { const el = document.querySelector(sel); return tourVis(el) ? el : (tourVis(more) ? more : null); };
+      const pit = typeof pwIsModule !== 'undefined' && pwIsModule;
+      return [
+        { el: () => null, t: 'Welcome to ' + mod, b: `<p>A one-minute tour of the real controls. Every Solution plug-in works the same way, so you only need it once.</p><p><kbd>→</kbd> / <kbd>Enter</kbd> next · <kbd>←</kbd> back · <kbd>Esc</kbd> skip</p>` },
+        { el: () => document.getElementById('moduleTitle'), t: 'The top bar', b: `<p>Which plug-in this is, then the tools: presets, A/B, undo, search, history. Buttons that don't fit the window collect under <b>⋯ MORE</b>.</p><p>Hold <kbd>Ctrl</kbd> to see every shortcut on the buttons.</p>` },
+        { el: tourFirstKnob, t: pit ? 'The face' : 'The knobs on the face', b: pit ? `<p>LEVEL IT, SET / RIDE and the target are the whole job: press LEVEL IT, play the loudest part, press again.</p>` : `<p>These are the real controls. Drag up / down (hold <kbd>Shift</kbd> for fine), double-click = default, type a number after a click, right-click = MIDI learn.</p>` },
+        { el: () => rib('#viewLvlBtn'), t: 'Simple / Pro', b: `<p><b>Simple</b> keeps only the essentials of ${escapeHtml(mod)}, the presets and A/B. <b>Pro</b> shows everything. Remembered for each plug-in.</p><p><kbd>F2</kbd> switches.</p>` },
+        { el: () => document.getElementById('xBtn') && tourVis(document.getElementById('xBtn')) ? document.getElementById('xBtn') : document.getElementById('c3dBtn'), t: 'Views', b: `<p><b>EXPLODE</b> (<kbd>E</kbd>) looks inside the hardware. <kbd>Ctrl+Alt+←/→</kbd> turns the face, <kbd>Ctrl+Alt+4</kbd> opens the real 3D model, ✨ FX has the looks.</p>` },
+        { el: () => rib('.skin-bar button[onclick="openVault()"]'), t: 'Presets', b: `<p>The Vault: factory and your own presets, shared by every Solution plug-in. <kbd>Ctrl+S</kbd> saves, <kbd>,</kbd> <kbd>.</kbd> step through them.</p>` },
+        { el: () => rib('#abBtnTop'), t: 'A/B', b: `<p>Hear the original at the same loudness, so louder never fools you. <kbd>B</kbd> flips.</p>` },
+        { el: () => document.getElementById('infoStrip'), t: 'Help is everywhere', b: `<p>Point at anything: this strip says what it does. <kbd>F1</kbd> (or <kbd>?</kbd>) is Help mode - every control gets a label. <kbd>Ctrl+P</kbd> searches in plain English ("make it wider").</p>` },
+        { el: () => document.getElementById('basicBtn'), t: 'Basic view', b: `<p>Every control as plain 2D knobs and sliders, no graphics, with quick moves and A/B snapshots. <kbd>Ctrl+Alt+0</kbd>.</p>` },
+        { el: () => rib('#tsBtn'), t: 'Time-savers', b: `<p>Copy / paste / send settings to other tracks, linked groups, an action recorder, notes and a session to-do, recall sheets, session templates, smart start and song-section scenes. <kbd>Ctrl+Shift+X</kbd>.</p>` },
+        { el: () => document.getElementById('fastRayBtn'), t: 'Shortcuts & manual', b: `<p>The Billet Audio Works hub has the shortcut sheet and manual (<kbd>Shift+F1</kbd>), diagnostics and panic reset.</p><p>Replay this tour any time: <kbd>Ctrl+F1</kbd> or the hub.</p>` },
+      ];
+    }
+    function startTour(first) {
+      if (IS_POPOUT || IS_UTILITY) return;
+      tourCrate = typeof crOpen !== 'undefined' && crOpen; if (tourCrate) closeCrate();      // The Crate's browser opens by itself: the tour shows the plug-in behind it, then brings it back
+      tourSteps = tourBuild(); tourStep = 0; tourOn = true;
+      document.getElementById('tourOv').classList.add('open'); tourShow();
+      if (!first) flashHint('Guided tour (Esc to skip)');
+    }
+    function tourEnd(done) { tourOn = false; document.getElementById('tourOv').classList.remove('open'); tsCmd('tourDone', { done: true }); if (tourCrate && typeof openCrate === 'function') { tourCrate = false; openCrate(); } if (done) flashHint('Tour done - Ctrl+F1 replays it'); }
+    function tourGo(d) { const n = tourStep + d; if (n < 0) return; if (n >= tourSteps.length) { tourEnd(true); return; } tourStep = n; tourShow(); }
+    function tourShow() {
+      const s = tourSteps[tourStep], spot = document.getElementById('tourSpot'), card = document.getElementById('tourCard');
+      const el = s.el && s.el(); const ok = el && tourVis(el);
+      card.innerHTML = `<h4>${escapeHtml(s.t)}</h4>${s.b}<div class="tour-nav"><span>${tourStep + 1} / ${tourSteps.length}</span><button onclick="tourEnd(false)">Skip</button><button onclick="tourGo(-1)" ${tourStep ? '' : 'disabled'}>Back</button><button class="go" onclick="tourGo(1)">${tourStep === tourSteps.length - 1 ? 'Finish' : 'Next'}</button></div>`;
+      const cw = card.offsetWidth, ch = card.offsetHeight;
+      if (!ok) { spot.style.cssText = `left:${innerWidth / 2}px;top:${innerHeight / 2}px;width:0;height:0;`; card.style.left = Math.max(12, (innerWidth - cw) / 2) + 'px'; card.style.top = Math.max(12, (innerHeight - ch) / 2) + 'px'; return; }
+      const r = el.getBoundingClientRect(), pad = 6;
+      spot.style.cssText = `left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + 2 * pad}px;height:${r.height + 2 * pad}px;`;
+      let top = r.bottom + pad + 10; if (top + ch > innerHeight - 8) top = r.top - pad - 10 - ch;
+      if (top < 8) top = Math.max(8, Math.min(innerHeight - ch - 8, r.top + r.height / 2 - ch / 2));
+      let left = r.left + r.width / 2 - cw / 2; left = Math.max(8, Math.min(innerWidth - cw - 8, left));
+      if (top < r.bottom + pad && top + ch > r.top - pad) { left = r.right + pad + 12; if (left + cw > innerWidth - 8) left = Math.max(8, r.left - pad - 12 - cw); }   // beside it when above / below don't fit
+      card.style.left = left + 'px'; card.style.top = top + 'px';
+    }
+    window.addEventListener('keydown', (e) => {
+      if (!tourOn) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); tourEnd(false); }
+      else if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); tourGo(1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopImmediatePropagation(); tourGo(-1); }
+    }, true);
+    window.addEventListener('resize', () => { if (tourOn) tourShow(); });
+
+    // keys for the three features (before the older Ctrl+S / F1 handlers see them)
+    window.addEventListener('keydown', (e) => {
+      if (tourOn) return;
+      const tag = (document.activeElement && document.activeElement.tagName) || '';
+      if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
+      const c = comboOf(e); if (!c) return;
+      const a = ACTIONS.find(x => /^(ts|tour$|viewLevel$|timeSavers$)/.test(x[0]) && keyOf(x) === c);
+      if (!a) return;
+      e.preventDefault(); e.stopImmediatePropagation(); a[3]();
+    }, true);
     draw();
   </script>
   <script src="stage3d.bundle.js"></script>

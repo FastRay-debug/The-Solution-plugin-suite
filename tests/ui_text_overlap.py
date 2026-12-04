@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Text overlap check for every plugin face (run before every report; part of the UI test routine).
 
-Opens each of the 15 modules in a headless browser at three window sizes and fails if any label or readout on the face
+Opens each of the 15 modules in a headless browser at three window sizes (Pro and Simple view) and fails if any label or readout on the face
 (faceplate sockets, The Matrix's hardware, the wings) overlaps a knob, jack, switch, screen, meter, another label, or sits
 outside the printed panel section it belongs to.
 
@@ -87,6 +87,14 @@ async def main():
                     if bad:
                         fails += 1; await pg.screenshot(path=os.path.join(OUT, f"{mod.replace(' ', '_')}_{w}.png"))
                         print(f"FAIL {mod} {w}x{h}:"); [print("   ", x) for x in bad[:12]]
+                    # Simple view (F2): the non-essential controls are dimmed and their labels hidden - check the face that is left
+                    await pg.evaluate("setViewLevel('simple', true)"); await pg.wait_for_timeout(700)
+                    bad4 = sorted(set(await pg.evaluate(PROBE)))
+                    if bad4:
+                        fails += 1; await pg.screenshot(path=os.path.join(OUT, f"{mod.replace(' ', '_')}_simple_{w}.png"))
+                        print(f"FAIL {mod} simple {w}x{h}:"); [print("   ", x) for x in bad4[:12]]
+                    if (w, h) == SIZES[0]: await pg.screenshot(path=os.path.join(OUT, f"simple_{mod.replace(' ', '_')}.png"))
+                    await pg.evaluate("setViewLevel('pro', true)"); await pg.wait_for_timeout(500)
                     if mod == "The Pit Wall":     # Expert slides open the rest of the face: check it open too, with a full session table and bars
                         await pg.evaluate(PIT_TELE); await pg.wait_for_timeout(900)
                         bad3 = sorted(set(await pg.evaluate(PROBE)))
