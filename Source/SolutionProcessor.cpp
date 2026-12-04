@@ -2927,13 +2927,16 @@ SolutionDSP::Crate::CrateCore::Params SolutionAudioProcessor::crateOfflineParams
 juce::File SolutionAudioProcessor::crateClipFolder() { return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BilletCrateClips"); }
 juce::File SolutionAudioProcessor::crateClipSettingsFile() { return SolutionVendor::userFolder ("Crate").getChildFile ("clip_settings.json"); }
 
-juce::String SolutionAudioProcessor::crateRenderClip (double startPpq, double seconds, bool withVocal, float tagGain, double bpmWanted, std::function<void (juce::String, juce::String)> done)
+juce::String SolutionAudioProcessor::crateRenderClip (double startPpq, double seconds, bool withVocal, float tagGain, double bpmWanted, std::function<void (juce::String, juce::String, juce::var)> done,
+                                                    ClipOpts opts)
 {
-    if (crateNow == nullptr) return "Play a beat first - the clip uses the beat that's playing";
+    if (crateNow == nullptr && opts.beatPath.isEmpty()) return "Play a beat first - the clip uses the beat that's playing";
     if (crateLib == nullptr) return "The Crate isn't ready yet";
     if (crateClipBusy.exchange (true)) return "A clip is already being made";
     seconds = juce::jlimit (3.0, 600.0, seconds);
     SolutionDSP::Crate::BeatPtr beat = crateNow;
+    if (opts.beatPath.isNotEmpty() && (beat == nullptr || beat->path != opts.beatPath)) beat = nullptr;      // decoded on the worker below
+    const bool sharedBeat = beat != nullptr;          // the playing beat: its stems are split on the player's side (S), not here
     std::shared_ptr<VocalTake> take = withVocal && crateTakeOn.load() ? crateTake : nullptr;
     const double takePpq = crateTakePpq.load();
     const double bpm = bpmWanted > 1.0 ? bpmWanted : crateHostBpm.load() > 1.0 ? crateHostBpm.load() : (beat->a.bpm > 1.0 ? beat->a.bpm : 120.0);
@@ -2941,12 +2944,55 @@ juce::String SolutionAudioProcessor::crateRenderClip (double startPpq, double se
     const auto cp = crateOfflineParams();
     const juce::File tagFile (juce::JSON::parse (crateClipSettingsFile()).getProperty ("tag", "").toString());
     std::weak_ptr<bool> alive = crateAlive;
-    crateLib->runJob ([this, alive, beat, take, takePpq, bpm, bpb, cp, startPpq, seconds, tagFile, tagGain, done]
+    auto* lib = crateLib.get();
+    const int stemMode = crateStemModeWanted();
+    crateLib->runJob ([this, alive, lib, beat, take, takePpq, bpm, bpb, cp, startPpq, seconds, tagFile, tagGain, done, opts, stemMode, sharedBeat] () mutable
     {
         const double sr = 48000.0;
+        if (beat == nullptr)
+        {   // a beat battle clip: the other beat, straight from its file
+            juce::String derr; beat = lib->decode (juce::File (opts.beatPath), derr);
+            if (beat == nullptr) { crateClipBusy.store (false); juce::MessageManager::callAsync ([alive, done, derr] { if (! alive.expired() && done) done ("Couldn't open that beat: " + derr, {}, {}); }); return; }
+        }
         auto out = SolutionDSP::Crate::renderClipAudio (*beat, take != nullptr ? &take->audio : nullptr, take != nullptr ? take->sampleRate : 0.0, takePpq,
                                                         startPpq, seconds, bpm, bpb, cp, tagFile, tagGain, sr, [alive] { return alive.expired(); });
         if (alive.expired()) return;                       // the plugin is closing (it waits for this job before it goes)
+        // what the picture is cut and timed to (Source/ClipTools.h)
+        juce::DynamicObject::Ptr an = new juce::DynamicObject();
+        {
+            namespace CT = SolutionDSP::ClipTools;
+            const double fps = 30.0, beatSec = 60.0 / bpm;
+            const double firstBeat = (std::ceil (startPpq - 1e-9) - startPpq) * beatSec;                       // first beat of the grid in the clip
+            const double firstBar = (std::ceil (startPpq / bpb - 1e-9) * bpb - startPpq) * beatSec;          // first downbeat
+            auto arr = [] (const std::vector<double>& v) { juce::Array<juce::var> a; for (double x : v) a.add (std::round (x * 1000.0) / 1000.0); return a; };
+            auto env = [] (const std::vector<float>& v) { juce::Array<juce::var> a; for (float x : v) a.add (std::round (x * 10000.0f) / 10000.0f); return a; };
+            const auto hits = CT::hitPoints (out, sr), dr = CT::drops (out, sr, bpm, firstBar, bpb);
+            an->setProperty ("fps", fps); an->setProperty ("bpm", bpm); an->setProperty ("firstBeat", firstBeat); an->setProperty ("firstBar", firstBar);
+            an->setProperty ("env", env (CT::envelope (out, sr, fps))); an->setProperty ("hits", arr (hits)); an->setProperty ("drops", arr (dr));
+            if (opts.cutBeats > 0.0) an->setProperty ("cuts", arr (CT::cuts (seconds, bpm, firstBeat, opts.cutBeats, dr)));
+            if (opts.stemsViz)
+            {   // each stem on its own through the same render (no tag, no vocal), its level per frame
+                const SolutionDSP::Crate::StemSet* ss = beat->stems.load();
+                std::shared_ptr<SolutionDSP::Crate::StemSet> fresh;
+                if (ss == nullptr && ! sharedBeat) { int used = 0; juce::String note; fresh = SolutionDSP::Crate::AIStems::make (beat->path, beat->audio, beat->sampleRate, stemMode, nullptr, [alive] { return alive.expired(); }, used, note);
+                                     if (fresh != nullptr) { beat->stemsKeep = fresh; beat->stems.store (fresh.get(), std::memory_order_release); } }
+                if (alive.expired()) return;
+                if (beat->stems.load() != nullptr)
+                {
+                    juce::DynamicObject::Ptr st = new juce::DynamicObject();
+                    const char* names[] = { "drums", "bass", "vocal", "music" };
+                    for (int k = 0; k < 4; ++k)
+                    {
+                        auto c1 = cp; c1.stemsOn = true; c1.stemGain = { 0.0f, 0.0f, 0.0f, 0.0f }; c1.stemGain[(size_t) k] = 1.0f;
+                        auto one = SolutionDSP::Crate::renderClipAudio (*beat, nullptr, 0.0, takePpq, startPpq, seconds, bpm, bpb, c1, {}, 0.0f, sr, [alive] { return alive.expired(); });
+                        if (alive.expired()) return;
+                        st->setProperty (names[k], env (CT::envelope (one, sr, fps)));
+                    }
+                    an->setProperty ("stems", juce::var (st.get()));
+                }
+                else an->setProperty ("stemsNote", "Split the beat's stems first (S) - then the drums, bass, vocal and music drive the picture");
+            }
+        }
         const int total = out.getNumSamples();
         const auto dir = crateClipFolder(); dir.createDirectory();
         for (auto& old : dir.findChildFiles (juce::File::findFiles, false, "*.wav")) if (old.getLastModificationTime() < juce::Time::getCurrentTime() - juce::RelativeTime::hours (2)) old.deleteFile();
@@ -2961,13 +3007,16 @@ juce::String SolutionAudioProcessor::crateRenderClip (double startPpq, double se
             else { os.release(); w->writeFromAudioSampleBuffer (out, 0, total); }
         }
         crateClipBusy.store (false);
-        juce::MessageManager::callAsync ([alive, done, name, err] { if (! alive.expired() && done) done (err, err.isEmpty() ? name : juce::String()); });
+        const juce::var analysis (an.get());
+        juce::MessageManager::callAsync ([alive, done, name, err, analysis] { if (! alive.expired() && done) done (err, err.isEmpty() ? name : juce::String(), analysis); });
     });
     return {};
 }
 
 // ---- export pack: one folder to hand to the artist - the beat, its stems, the vocal, a rough mix and a sheet
-juce::String SolutionAudioProcessor::crateExportPack (std::function<void (juce::String, juce::File)> done)
+juce::String SolutionAudioProcessor::crateExportPack (std::function<void (juce::String, juce::File)> done) { return crateExportPack (std::move (done), false); }
+
+juce::String SolutionAudioProcessor::crateExportPack (std::function<void (juce::String, juce::File)> done, bool syncPitch)
 {
     if (crateBattle.active()) return "The pack waits until the blind battle ends - its folder and sheet would give the beat away";
     if (crateNow == nullptr) return "Play a beat first - the pack is made from the beat that's playing";
@@ -2983,9 +3032,10 @@ juce::String SolutionAudioProcessor::crateExportPack (std::function<void (juce::
     const juce::String songName = take != nullptr ? take->name : juce::String();
     std::weak_ptr<bool> alive = crateAlive;
     const int stemMode = crateStemModeWanted();
-    crateLib->runJob ([this, alive, beat, take, takePpq, bpm, bpb, cp, info, songName, done, stemMode]
+    const juce::File tagFile (juce::JSON::parse (crateClipSettingsFile()).getProperty ("tag", "").toString());
+    crateLib->runJob ([this, alive, beat, take, takePpq, bpm, bpb, cp, info, songName, done, stemMode, syncPitch, tagFile]
     {
-        const auto base = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Crate Packs");
+        const auto base = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile (syncPitch ? "Sync Pitch Packs" : "Crate Packs");
         auto folder = base.getChildFile (juce::File::createLegalFileName ((songName.isNotEmpty() ? songName + " - " : juce::String()) + beat->name)).getNonexistentSibling (false);
         folder.createDirectory();
         juce::StringArray sheet, made, problems;
@@ -3040,6 +3090,49 @@ juce::String SolutionAudioProcessor::crateExportPack (std::function<void (juce::
         sheet.add (juce::String());
         sheet.add ("In this folder:"); for (auto& m : made) sheet.add ("  " + m);
         if (! problems.isEmpty()) { sheet.add ("Problems:"); for (auto& p : problems) sheet.add ("  " + p); }
+        if (syncPitch && ! alive.expired())
+        {   // a sync pitch pack: the beat at its own tempo, 30 s and 60 s edits from the first drop, and a sheet a music supervisor can use
+            namespace CT = SolutionDSP::ClipTools;
+            const double obpm = beat->a.bpm > 1.0 ? beat->a.bpm : bpm, beatSec = 60.0 / obpm;
+            const auto hits = CT::hitPoints (beat->audio, beat->sampleRate, 32);
+            const auto dr = CT::drops (beat->audio, beat->sampleRate, obpm, beat->a.downbeatSec, 4.0);
+            auto pc = cp; pc.keyMode = 0; pc.offsetBeats = 0.0f; pc.offsetMs = 0.0f;           // the beat as written, not moved to a vocal
+            const double from = dr.empty() ? 0.0 : juce::jmax (0.0, dr.front() - 4 * 4 * beatSec);   // 4 bars before the first drop
+            const double fromPpq = from / beatSec;
+            for (int len : { 30, 60 })
+            {
+                if (beat->a.lengthSec < len * 0.6) continue;
+                auto ed = SolutionDSP::Crate::renderClipAudio (*beat, nullptr, 0.0, 0.0, fromPpq, (double) len, obpm, 4.0, pc, tagFile, 0.7f, 48000.0, [alive] { return alive.expired(); });
+                if (alive.expired()) return;
+                writeWav (folder.getChildFile ("Edit " + juce::String (len) + " s.wav"), ed, 48000.0, 24);
+            }
+            juce::StringArray ss;
+            ss.add ("SYNC PITCH SHEET - " + beat->name);
+            ss.add (juce::String());
+            ss.add ("Title:        " + beat->name);
+            ss.add ("Producer:     " + (info.producer.isNotEmpty() ? info.producer : juce::String ("(add your producer name in the beat's notes)")));
+            ss.add ("Licence:      " + (info.lease.isNotEmpty() ? info.lease : juce::String ("(add the licence / who owns the master and the publishing)")));
+            ss.add ("Tempo:        " + juce::String (obpm, 1) + " BPM");
+            ss.add ("Key:          " + SolutionDSP::Crate::keyName (beat->a.key) + " (" + SolutionDSP::Crate::camelot (beat->a.key) + ")");
+            ss.add ("Length:       " + CT::timecode (beat->a.lengthSec) + "  (" + juce::String (beat->a.bars) + " bars)");
+            ss.add ("Loudness:     " + juce::String (beat->a.lufs, 1) + " LUFS integrated");
+            if (info.tags.isNotEmpty()) ss.add ("Mood / tags:  " + info.tags);
+            ss.add ("Vocals:       none (instrumental) - stems included: drums, bass, vocal (empty or chops), music");
+            ss.add (juce::String());
+            ss.add ("Drops (the beat comes back in hard) - good cut points:");
+            if (dr.empty()) ss.add ("  none found"); for (double d : dr) ss.add ("  " + CT::timecode (d));
+            ss.add ("Hit points (the strongest hits) - good for picture accents:");
+            if (hits.empty()) ss.add ("  none found"); for (double h : hits) ss.add ("  " + CT::timecode (h));
+            ss.add (juce::String());
+            ss.add ("Edits in this folder start " + CT::timecode (from) + " into the beat (4 bars before the first drop) and fade out at the end.");
+            ss.add ("Fill in before sending: contact, splits, PRO / publisher, one-stop (yes / no).");
+            folder.getChildFile ("Sync sheet.txt").replaceWithText (ss.joinIntoString ("\n"));
+            made.add ("Sync sheet.txt");
+            juce::String csv = "type,time,seconds\n";
+            for (double d : dr) csv << "drop," << CT::timecode (d) << "," << juce::String (d, 3) << "\n";
+            for (double h : hits) csv << "hit," << CT::timecode (h) << "," << juce::String (h, 3) << "\n";
+            folder.getChildFile ("Cue points.csv").replaceWithText (csv); made.add ("Cue points.csv");
+        }
         folder.getChildFile ("Read me.txt").replaceWithText (sheet.joinIntoString ("\n"));
         crateClipBusy.store (false);
         const auto err = problems.isEmpty() ? juce::String() : problems.joinIntoString ("; ");

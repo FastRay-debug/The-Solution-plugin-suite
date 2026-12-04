@@ -2563,6 +2563,7 @@
               <button onclick="crVersions()" data-tip="Versions Pack: renders your captured vocals over every beat in your shortlist as WAVs (with a contact sheet: BPM, key, producer, licence) - ready to send">⇩ VERSIONS PACK</button>
               <button id="crVerOpen" onclick="emit('crate', { cmd: 'openVersions' })" style="display:none" data-tip="Open the versions folder">📂</button>
               <button onclick="emit('crate', { cmd: 'exportPack' })" data-tip="Export pack: one folder for the artist - the beat, its 4 stems, your vocal, a rough mix of the vocal over the beat as The Crate plays it, and a Read me with BPM, key, licence and notes (Documents / Crate Packs)">📦 PACK</button>
+              <button onclick="crSyncPack()" data-tip="Sync pitch pack (Alt+Shift+E): the beat, its 4 stems, 30 s and 60 s edits from the first drop (with your tag), a sync sheet (tempo, key, length, loudness, drops and hit points with timecodes, the fields to fill in) and a cue-point CSV (Documents / Sync Pitch Packs)">🎞 SYNC</button>
               <button onclick="emit('crate', { cmd: 'openPack' })" data-tip="Open the last pack's folder">📂</button>
             </div>
             <div class="cr-btns cr-pro" id="crLiveRow" data-tip="Live tools: audition beats under your hook, compare beats on the same bars, rehearse, send the beat to your DAW, flip it, mute a producer tag, swap the beat under a full song, share it to a phone">
@@ -2807,6 +2808,26 @@
         <label style="display:flex;gap:4px;align-items:center;">level <input type="range" id="clTagDb" min="-20" max="6" step="0.5" value="-3" oninput="document.getElementById('clTagDbV').textContent = (+this.value > 0 ? '+' : '') + this.value + ' dB'"><b id="clTagDbV">-3 dB</b></label>
       </div>
       <label>Text on screen (your tag name) <input id="clText" style="width:100%" placeholder="e.g. prod. by your name"></label>
+      <div class="cl-tools" style="border:1px solid var(--bezel);border-radius:6px;padding:5px 7px;display:flex;flex-direction:column;gap:5px;">
+        <b style="color:var(--gold);letter-spacing:.1em;font-size:10px;">VIDEO TOOLS <span style="color:var(--mute);font-weight:400;letter-spacing:0;">(all off until you pick them)</span></b>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <label data-tip="Auto-edit (Alt+Shift+1 cycles): your footage (the 🎬 video plus any added here) is cut on the beat grid - shots taken in turn, each carrying on where it left off">Cut to the beat <select id="clCut"><option value="0">off</option><option value="1">every beat</option><option value="2">every 2 beats</option><option value="4">every bar</option><option value="8">every 2 bars</option></select></label>
+          <button onclick="document.getElementById('clFootIn').click()" data-tip="Add more footage for the auto-edit (several files at once)">+ FOOTAGE…</button>
+          <span id="clFootList" style="color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px;">none added</span>
+          <input type="file" id="clFootIn" accept="video/*" multiple style="display:none" onchange="crFootAdd(this.files); this.value=''">
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+          <label style="display:flex;gap:4px;align-items:center;" data-tip="Drops on the cuts (Alt+Shift+2): where the beat comes back in hard there's always a cut, with a flash"><input type="checkbox" id="clDrops"> Drops on the cuts</label>
+          <label style="display:flex;gap:4px;align-items:center;" data-tip="Hit points (Alt+Shift+3): the picture punches in on the beat's strongest hits"><input type="checkbox" id="clHits"> Hit points</label>
+          <label style="display:flex;gap:4px;align-items:center;" data-tip="Auto vertical (Alt+Shift+4): a 9:16 clip from wide footage follows the action across the picture instead of cutting the middle out"><input type="checkbox" id="clVert"> Auto vertical</label>
+          <label style="display:flex;gap:4px;align-items:center;" data-tip="Stems drive the visuals (Alt+Shift+5): drums punch, bass glows, the vocal lights the text, the music colours it (split the stems with S first)"><input type="checkbox" id="clStems"> Stems drive the visuals</label>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button onclick="crBattleClip()" data-tip="Beat battle clip (Alt+Shift+Y): the first two beats of your shortlist (else this one and the next up), half the length each, as BEAT A / BEAT B with no names - ask your viewers to vote">⚔ BATTLE CLIP</button>
+          <button onclick="crTypeBeat()" data-tip="Type beat factory (Alt+Y): the clip plus a cover picture and a text file with a title, description and tags made from the beat's tempo, key, tags and producer">🏷 TYPE BEAT PACK</button>
+          <label data-tip="Who the beat is in the style of - only what you type here goes in the title (nothing is filled in for you)">Type beat for <input id="clStyle" style="width:110px" placeholder="(optional)"></label>
+        </div>
+      </div>
       <div id="clStatus" style="color:var(--accent2);min-height:14px;"></div>
       <div style="display:flex;gap:6px;justify-content:flex-end;">
         <button id="clOpenFolder" onclick="emit('crate', { cmd: 'openClips' })" style="display:none">📂 SHOW IT</button>
@@ -6570,6 +6591,14 @@
       ['pwGroup', 'Alt+G', 'The Pit Wall: link group Off / A / B / C / D', () => pwCycleGroup()],
       ['pwClipGain', 'Alt+C', 'The Pit Wall in ARA mode: CLIP GAIN on / off - every clip plays at the gain it needs', () => araClipGain()],
       ['araPanel', 'Ctrl+Alt+Q', 'Clips from the session (ARA): The Pit Wall\'s per-clip gains, The Crate\'s learn from the vocal clip', () => openAra()],
+      ['crateVidCut', 'Alt+Shift+1', 'The Crate (open): clip maker - cut your footage to the beat (off / every beat / 2 beats / bar / 2 bars)', () => crClipToolKey(1)],
+      ['crateVidDrops', 'Alt+Shift+2', 'The Crate (open): clip maker - drops on the cuts (a cut and a flash where the beat comes back in)', () => crClipToolKey(2)],
+      ['crateVidHits', 'Alt+Shift+3', 'The Crate (open): clip maker - hit points (the picture punches on the strongest hits)', () => crClipToolKey(3)],
+      ['crateVidVertical', 'Alt+Shift+4', 'The Crate (open): clip maker - auto vertical (a 9:16 crop follows the action in wide footage)', () => crClipToolKey(4)],
+      ['crateVidStems', 'Alt+Shift+5', 'The Crate (open): clip maker - stems drive the visuals', () => crClipToolKey(5)],
+      ['crateVidBattle', 'Alt+Shift+Y', 'The Crate (open): beat battle clip - two beats as BEAT A / BEAT B, no names, then the vote', () => crBattleClip()],
+      ['crateVidTypeBeat', 'Alt+Y', 'The Crate (open): type beat pack - the clip, a cover picture and a title / description / tags file', () => crTypeBeat()],
+      ['crateVidSync', 'Alt+Shift+E', 'The Crate (open): sync pitch pack - beat, stems, 30 / 60 s edits, sync sheet, cue points', () => crSyncPack()],
       ['crateAraLearn', 'Alt+Q', 'The Crate (open) in ARA mode: learn the song from the vocal clip, read straight from the session', () => araLearn()],
       ['crateAraFollow', 'Alt+Shift+Q', 'The Crate (open) in ARA mode: follow the clip - learn again whenever it changes', () => araFollow()],
       ['hostPlay', 'Space', 'Play / stop your DAW (passes Space through to the DAW)', () => hostTransportToggle()],
@@ -8511,31 +8540,40 @@
       const clipBpm = ownTempo ? e.bpm : crHostBpm();
       const shape = document.getElementById('clShape').value, text = document.getElementById('clText').value.trim(), tagDb = +document.getElementById('clTagDb').value;
       const withVocal = document.getElementById('clVocal').checked, info = document.getElementById('clInfo').checked, name = document.getElementById('clName').value.trim() || e.n + ' promo';
+      const tools = crClipTools(), factory = crClipFactoryNext; crClipFactoryNext = false;
       emit('crate', { cmd: 'clipSet', values: { text, len: lenSel === 'custom' ? sec : +lenSel, shape, tagDb } });
       crClipBusy = true; document.getElementById('clGo').disabled = true; window.uiForceFull = true; crClipCancel = false; document.getElementById('clStop').style.display = '';
       try {
         crClipStatus('Making the sound…');
-        const wait = crClipAudioOnce(); emit('crate', { cmd: 'clipRender', startPpq, sec, vocal: withVocal, tagGain: Math.pow(10, tagDb / 20), bpm: ownTempo ? e.bpm : 0 });
+        const wait = crClipAudioOnce(); emit('crate', { cmd: 'clipRender', startPpq, sec, vocal: withVocal, tagGain: Math.pow(10, tagDb / 20), bpm: ownTempo ? e.bpm : 0, cutBeats: tools.cut, stemsViz: tools.stems });
         const r = await wait; if (r.error || !r.url) throw new Error(r.error || 'The sound could not be made');
         const ab = await (await fetch(r.url)).arrayBuffer();
         const key = Math.round(state.crate_key_mode || 0) === 1 && crVocalKey() >= 0 ? crVocalKey() : e.k;   // moved to your key = that key
-        const co = { sec, shape, text, info, beat: e, startPpq, name, bpm: clipBpm, key };
+        const co = { sec, shape, text, info, beat: e, startPpq, name, bpm: clipBpm, key, an: r.analysis || {}, tools };
+        if (tools.stems && co.an.stemsNote) flashHint(co.an.stemsNote);
+        await crClipPlanFootage(co);
         const blob = await crClipRecord(ab, co);
         crClipStatus('Saving…');
-        const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm', bytes = new Uint8Array(await blob.arrayBuffer()), id = Date.now() + '_' + Math.random().toString(36).slice(2), piece = 393216, parts = Math.max(1, Math.ceil(bytes.length / piece));
-        const saved = new Promise((res) => { const off = window.__JUCE__.backend.addEventListener('crateClipSaved', (m) => { try { window.__JUCE__.backend.removeEventListener(off); } catch (_) {} res(m || {}); }); });
-        for (let i = 0; i < parts; i++) { let bin = ''; const sl = bytes.subarray(i * piece, (i + 1) * piece); for (let k = 0; k < sl.length; k += 32768) bin += String.fromCharCode.apply(null, sl.subarray(k, k + 32768)); emit('crate', { cmd: 'clipData', id, part: i, parts, ext, name, data: btoa(bin) }); }
-        const m = await saved;
+        const m = await crClipSave(blob, /mp4/.test(blob.type) ? 'mp4' : 'webm', name);
+        if (m.ok && factory) await crTypeBeatExtras(co, name);
         crClipStatus(m.ok ? '✓ Saved ' + m.file + ' in Documents / Crate Clips' + (co.speed ? ' · made ' + co.speed.toFixed(1) + '× faster than real time' : '') : 'Couldn\'t save the clip'); document.getElementById('clOpenFolder').style.display = m.ok ? '' : 'none';
-        if (m.ok) flashHint('✓ Promo clip saved: ' + m.file);
+        if (m.ok) flashHint('✓ ' + (factory ? 'Type beat pack' : 'Promo clip') + ' saved: ' + m.file);
       } catch (err) { crClipStatus('▤ ' + (err && err.message || err)); }
       finally { crClipBusy = false; document.getElementById('clGo').disabled = false; window.uiForceFull = false; document.getElementById('clStop').style.display = 'none'; }
     }
     // draws one frame of the clip: the video cut to the shape (or a visualizer), then the beat's name, BPM / key and your tag text
     function crClipDraw(g, W, H, o, v, an, freq, tSec) {
       g.fillStyle = '#05070a'; g.fillRect(0, 0, W, H);
-      const hasVid = v && crVidUrl && v.readyState >= 2 && v.videoWidth > 0 && !v.ended && o.vidT !== null && tSec + o.vidT0 >= 0;
-      if (hasVid) { const s = Math.max(W / v.videoWidth, H / v.videoHeight), w = v.videoWidth * s, h = v.videoHeight * s; g.drawImage(v, (W - w) / 2, (H - h) / 2, w, h); }
+      const T = window.clipTools, A = o.an || {}, tl = o.tools || {}, fps = A.fps || 30;
+      const st = tl.stems && A.stems && T ? { d: T.levelAt(A.stems.drums, fps, tSec), b: T.levelAt(A.stems.bass, fps, tSec), v: T.levelAt(A.stems.vocal, fps, tSec), m: T.levelAt(A.stems.music, fps, tSec) } : null;
+      const punch = (tl.hits && T ? 0.07 * T.pulse(A.hits, tSec) : 0) + (st ? 0.04 * st.d : 0);
+      const hasVid = o.plan ? !!(v && v.readyState >= 2 && v.videoWidth > 0) : v && crVidUrl && v.readyState >= 2 && v.videoWidth > 0 && !v.ended && o.vidT !== null && tSec + o.vidT0 >= 0;
+      if (hasVid) {
+        const srcT = o.plan ? (o.shot ? o.shot.time : 0) : tSec + (o.vidT0 || 0), path = o.paths && o.paths[o.plan && o.shot ? o.shot.src : 0];
+        const r = T ? T.cropRect(v.videoWidth, v.videoHeight, W, H, path ? T.pathAt(path, srcT) : 0.5) : { x: 0, y: 0, w: v.videoWidth, h: v.videoHeight };
+        g.save(); if (punch > 0) { g.translate(W / 2, H / 2); g.scale(1 + punch, 1 + punch); g.translate(-W / 2, -H / 2); }
+        g.drawImage(v, r.x, r.y, r.w, r.h, 0, 0, W, H); g.restore();
+      }
       an.getByteFrequencyData(freq);
       if (!hasVid) {   // visualizer: a ring of bars around the middle that breathes with the beat
         const n = 96, cx = W / 2, cy = H / 2, r0 = Math.min(W, H) * 0.22; let bass = 0; for (let i = 0; i < 8; i++) bass += freq[i]; bass /= 8 * 255;
@@ -8547,9 +8585,19 @@
       } else {   // a thin level line at the bottom over footage
         g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, H - 14, W, 14); let lv = 0; for (let i = 0; i < 32; i++) lv += freq[i]; lv /= 32 * 255; g.fillStyle = 'rgba(212,175,55,.9)'; g.fillRect(0, H - 10, W * lv, 6);
       }
+      if (st) {   // the stems drive the picture: bass = a warm glow from the bottom, music = colour, drums punch (above), vocal lights the text
+        const gb = g.createLinearGradient(0, H, 0, H * 0.45); gb.addColorStop(0, `rgba(255,120,30,${0.45 * st.b})`); gb.addColorStop(1, 'rgba(255,120,30,0)'); g.fillStyle = gb; g.fillRect(0, 0, W, H);
+        g.fillStyle = `hsla(${200 + 140 * st.m}, 80%, 55%, ${0.12 * st.m})`; g.fillRect(0, 0, W, H);
+      }
+      if (tl.drops && T) { const f = T.pulse(A.drops, tSec, 0.3); if (f > 0) { g.fillStyle = `rgba(255,255,255,${0.7 * f})`; g.fillRect(0, 0, W, H); } }
       const fs = Math.round(Math.min(W, H) * 0.055);
-      g.textAlign = 'center'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = fs * 0.4;
-      if (o.info) { g.fillStyle = '#fff'; g.font = `800 ${fs}px system-ui, sans-serif`; g.fillText(o.beat.n, W / 2, H * 0.12, W * 0.9);
+      g.textAlign = 'center'; g.shadowColor = st ? `rgba(255,214,120,${0.4 + 0.6 * st.v})` : 'rgba(0,0,0,.8)'; g.shadowBlur = fs * (st ? 0.4 + 1.2 * st.v : 0.4);
+      if (o.battle && T) {   // the battle: BEAT A / BEAT B, no names, then the vote
+        const seg = o.battle.find(b => tSec >= b.t0 && tSec < b.t1) || o.battle[o.battle.length - 1], vote = tSec > o.sec - 2.5;
+        g.fillStyle = '#fff'; g.font = `900 ${Math.round(fs * 1.6)}px system-ui, sans-serif`; g.fillText(vote ? 'A or B?' : seg.label, W / 2, H * 0.16, W * 0.9);
+        g.fillStyle = 'rgba(255,255,255,.85)'; g.font = `700 ${Math.round(fs * 0.6)}px system-ui, sans-serif`; g.fillText(vote ? 'Vote in the comments' : 'BEAT BATTLE', W / 2, H * 0.16 + fs * 1.2, W * 0.9);
+      }
+      if (o.info && !o.battle) { g.fillStyle = '#fff'; g.font = `800 ${fs}px system-ui, sans-serif`; g.fillText(o.beat.n, W / 2, H * 0.12, W * 0.9);
         g.fillStyle = 'rgba(255,255,255,.8)'; g.font = `600 ${Math.round(fs * 0.6)}px system-ui, sans-serif`; g.fillText(Math.round(o.bpm || o.beat.bpm || 0) + ' BPM · ' + crKeyName(o.key ?? o.beat.k), W / 2, H * 0.12 + fs * 1.1, W * 0.9); }
       if (o.text) { g.fillStyle = 'rgba(212,175,55,.95)'; g.font = `800 ${Math.round(fs * 0.8)}px system-ui, sans-serif`; g.fillText(o.text, W / 2, H * 0.9, W * 0.9); }
       g.shadowBlur = 0;
@@ -8574,22 +8622,126 @@
         getByteFrequencyData(a) { a.set(out.subarray(0, a.length)); },
       };
     }
-    let crClipCancel = false;
+    let crClipCancel = false, crClipFactoryNext = false, crFootage = [];
+    // ---- video tools (4 Dec 2026): auto-edit on the beat, drops on the cuts, hit points, auto vertical, stems drive the visuals,
+    // beat battle clips, the type beat factory and the sync pitch pack. The timing comes from the plug-in (Source/ClipTools.h);
+    // the picture logic is UI/stage3d/cliptools.js. All off until picked.
+    function crClipTools() { const $ = (id) => document.getElementById(id);
+      return { cut: +$('clCut').value || 0, drops: $('clDrops').checked, hits: $('clHits').checked, vert: $('clVert').checked, stems: $('clStems').checked }; }
+    function crFootAdd(files) {
+      [...(files || [])].forEach(f => { if (!/^video\//.test(f.type) && !/\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name)) return;
+        const el = document.createElement('video'); el.muted = true; el.preload = 'auto'; el.playsInline = true; el.src = URL.createObjectURL(f); crFootage.push({ el, name: f.name }); });
+      crFootRender();
+    }
+    function crFootRemove(i) { const f = crFootage.splice(i, 1)[0]; if (f) URL.revokeObjectURL(f.el.src); crFootRender(); }
+    function crFootRender() { const el = document.getElementById('clFootList'); if (!el) return;
+      el.innerHTML = crFootage.length ? crFootage.map((f, i) => `<span class="cr-chip" title="${escapeHtml(f.name)}">${escapeHtml(f.name.replace(/\.[^.]+$/, '').slice(0, 14))} <b style="cursor:pointer" onclick="crFootRemove(${i})">✕</b></span>`).join(' ') : 'none added'; }
+    function crClipToolKey(n) {   // Alt+Shift+1..5 in The Crate: the video tools (opens the clip maker if it's closed)
+      if (!document.getElementById('crClipModal').classList.contains('open')) crClipOpen();
+      const $ = (id) => document.getElementById(id);
+      if (n === 1) { const c = $('clCut'); c.selectedIndex = (c.selectedIndex + 1) % c.options.length; flashHint('Cut to the beat: ' + c.options[c.selectedIndex].text); return; }
+      const id = ['', '', 'clDrops', 'clHits', 'clVert', 'clStems'][n], cb = $(id); if (!cb) return; cb.checked = !cb.checked;
+      flashHint(cb.parentElement.textContent.trim() + ': ' + (cb.checked ? 'on' : 'off'));
+    }
+    const crWaitMeta = (el) => new Promise((res) => { if (el.readyState >= 1 && el.duration > 0) return res(); const d = () => { el.removeEventListener('loadedmetadata', d); res(); }; el.addEventListener('loadedmetadata', d); setTimeout(d, 4000); });
+    // which footage plays when (auto-edit) and where a 9:16 crop sits in wide footage (auto vertical)
+    async function crClipPlanFootage(o) {
+      const T = window.clipTools, tl = o.tools || {}; if (!T) return;
+      const srcs = (crVidUrl ? [crVidEl()] : []).concat(crFootage.map(f => f.el));
+      for (const el of srcs) await crWaitMeta(el);
+      if (tl.cut > 0 && srcs.length && o.an.cuts) {
+        const step = tl.cut * 60 / (o.an.bpm || o.bpm || 120), fb = o.an.firstBeat || 0;
+        const onGrid = (c) => c === 0 || Math.abs((c - fb) / step - Math.round((c - fb) / step)) < 1e-3;
+        const cuts = tl.drops ? o.an.cuts : o.an.cuts.filter(onGrid);      // drops on the cuts: keep the extra cuts at the drops
+        o.srcs = srcs; o.plan = T.editPlan(cuts, o.sec, srcs.map(el => el.duration || 0));
+      }
+      if (tl.vert && o.shape === '9:16') {
+        const list = o.plan ? srcs : (crVidUrl ? [crVidEl()] : []);
+        o.paths = [];
+        for (let i = 0; i < list.length; i++) { if (crClipCancel) break; crClipStatus('Auto vertical: finding the action in ' + (i + 1) + ' / ' + list.length + '…');
+          o.paths.push(list[i].videoWidth > list[i].videoHeight ? await T.analyseMotion(list[i], 0.25, () => crClipCancel) : null); }
+      }
+    }
+    async function crClipSave(blob, ext, name) {
+      const bytes = new Uint8Array(await blob.arrayBuffer()), id = Date.now() + '_' + Math.random().toString(36).slice(2), piece = 393216, parts = Math.max(1, Math.ceil(bytes.length / piece));
+      const saved = new Promise((res) => { const off = window.__JUCE__.backend.addEventListener('crateClipSaved', (m) => { try { window.__JUCE__.backend.removeEventListener(off); } catch (_) {} res(m || {}); }); });
+      for (let i = 0; i < parts; i++) { let bin = ''; const sl = bytes.subarray(i * piece, (i + 1) * piece); for (let k = 0; k < sl.length; k += 32768) bin += String.fromCharCode.apply(null, sl.subarray(k, k + 32768)); emit('crate', { cmd: 'clipData', id, part: i, parts, ext, name, data: btoa(bin) }); }
+      return saved;
+    }
+    // Type beat factory (Alt+Y): the clip, then a 1280x720 cover (a frame at the first drop, else a third in) and a text file
+    function crTypeBeat() { if (!crNowItem()) return flashHint('Play a beat first - the pack is made from the beat that\'s playing');
+      if (!document.getElementById('crClipModal').classList.contains('open')) crClipOpen();
+      crClipFactoryNext = true; crClipMake(); }
+    async function crTypeBeatExtras(o, name) {
+      const T = window.clipTools; if (!T) return;
+      const e = o.beat, txt = T.typeBeatText({ name: e.n, bpm: e.bpm, key: crKeyName(o.key ?? e.k), tags: e.tg || '', style: document.getElementById('clStyle').value, producer: e.pr || '', lease: '' });
+      const W = 1280, H = 720, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+      const at = (o.an.drops && o.an.drops[0]) || o.sec / 3, v = o.plan ? o.srcs[(T.shotAt(o.plan, at) || {}).src || 0] : crVidEl(), freq = new Uint8Array(256);
+      const flat = { getByteFrequencyData(a) { a.fill(90); } };
+      if (o.plan) o.shot = T.shotAt(o.plan, at);
+      if (v && (o.plan || crVidUrl)) { const t = o.plan ? o.shot.time : at + (o.vidT0 || 0); await new Promise(r => { const d = () => { v.removeEventListener('seeked', d); r(); }; v.addEventListener('seeked', d); v.currentTime = Math.max(0, t); setTimeout(d, 1000); }); }
+      crClipDraw(g, W, H, Object.assign({}, o, { shape: '16:9', tools: {}, text: '', info: false }), v, flat, freq, at);
+      g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, H * 0.62, W, H * 0.38);
+      g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '900 64px system-ui, sans-serif'; g.fillText(e.n.toUpperCase(), W / 2, H * 0.76, W * 0.9);
+      g.fillStyle = 'rgba(212,175,55,.95)'; g.font = '700 30px system-ui, sans-serif'; g.fillText([Math.round(e.bpm || 0) + ' BPM', crKeyName(o.key ?? e.k), o.text].filter(Boolean).join('  ·  '), W / 2, H * 0.86, W * 0.9);
+      const png = await new Promise(r => cv.toBlob(r, 'image/png'));
+      await crClipSave(png, 'png', name + ' - cover');
+      const body = 'TITLE\n' + txt.title + '\n\nDESCRIPTION\n' + txt.description + '\n\nTAGS\n' + txt.tags.join(', ') + '\n';
+      await crClipSave(new Blob([body], { type: 'text/plain' }), 'txt', name + ' - title, description, tags');
+      crClipStatus('✓ Saved the clip, its cover and its title / description / tags in Documents / Crate Clips');
+    }
+    // Beat battle clip (Alt+Shift+Y): two beats, half the length each, BEAT A / BEAT B, no names, then the vote
+    async function crBattleClip() {
+      if (crClipBusy) return; const now = crNowItem(); if (!now) return flashHint('Play a beat first');
+      const pick = crShortlist.map(p => crItems.find(x => x.p === p)).filter(Boolean); const beats = pick.length >= 2 ? pick.slice(0, 2) : [now, crNext()].filter(Boolean);
+      if (beats.length < 2 || beats[0].p === beats[1].p) return flashHint('Keep two beats on the shortlist (K) for a battle clip');
+      if (!document.getElementById('crClipModal').classList.contains('open')) crClipOpen();
+      const lenSel = document.getElementById('clLen').value, total = lenSel === 'custom' ? Math.max(6, Math.min(600, +document.getElementById('clLenCustom').value || 30)) : +lenSel, each = total / 2;
+      const shape = document.getElementById('clShape').value, tagDb = +document.getElementById('clTagDb').value, text = document.getElementById('clText').value.trim();
+      const name = (document.getElementById('clName').value.trim() || 'Beat battle') + ' - battle';
+      crClipBusy = true; document.getElementById('clGo').disabled = true; window.uiForceFull = true; crClipCancel = false; document.getElementById('clStop').style.display = '';
+      try {
+        const bufs = [], ans = [];
+        for (let i = 0; i < 2; i++) {
+          crClipStatus('Making the sound of beat ' + 'AB'[i] + '…');
+          const wait = crClipAudioOnce(); emit('crate', { cmd: 'clipRender', startPpq: 0, sec: each, vocal: false, tagGain: Math.pow(10, tagDb / 20), bpm: beats[i].bpm || 0, beatPath: beats[i].p === crSt.path ? '' : beats[i].p, cutBeats: crClipTools().cut, stemsViz: false });
+          const r = await wait; if (r.error || !r.url) throw new Error(r.error || 'The sound could not be made');
+          bufs.push(await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await (await fetch(r.url)).arrayBuffer())); ans.push(r.analysis || {});
+        }
+        const n = bufs[0].length + bufs[1].length, both = new OfflineAudioContext(2, n, 48000).createBuffer(2, n, 48000);
+        for (let c = 0; c < 2; c++) { both.getChannelData(c).set(bufs[0].getChannelData(Math.min(c, bufs[0].numberOfChannels - 1)), 0); both.getChannelData(c).set(bufs[1].getChannelData(Math.min(c, bufs[1].numberOfChannels - 1)), bufs[0].length); }
+        const off = bufs[0].length / 48000, sh = (a) => (a || []).map(x => x + off);
+        const an = { fps: 30, bpm: ans[0].bpm, firstBeat: ans[0].firstBeat, hits: [...(ans[0].hits || []), ...sh(ans[1].hits)], drops: [...(ans[0].drops || []), ...sh(ans[1].drops)], cuts: [...(ans[0].cuts || []), off, ...sh(ans[1].cuts)] };
+        const co = { sec: n / 48000, shape, text, info: false, beat: now, startPpq: 0, name, bpm: ans[0].bpm, an, tools: crClipTools(), audioBuf: both, battle: window.clipTools.battleOrder(each, 1) };
+        await crClipPlanFootage(co);
+        const blob = await crClipRecord(null, co);
+        crClipStatus('Saving…');
+        const m = await crClipSave(blob, /mp4/.test(blob.type) ? 'mp4' : 'webm', name);
+        crClipStatus(m.ok ? '✓ Saved ' + m.file + ' (BEAT A = ' + beats[0].n + ', BEAT B = ' + beats[1].n + ' - the clip itself shows no names)' : 'Couldn\'t save the clip');
+      } catch (err) { crClipStatus('▤ ' + (err && err.message || err)); }
+      finally { crClipBusy = false; document.getElementById('clGo').disabled = false; window.uiForceFull = false; document.getElementById('clStop').style.display = 'none'; }
+    }
+    function crSyncPack() { if (!crNowItem()) return flashHint('Play a beat first - the pack is made from the beat that\'s playing'); emit('crate', { cmd: 'syncPack' }); }
     // Faster than real time (UI/stage3d/clipenc.js): each frame drawn and encoded as fast as the computer can. null = not here.
     async function crClipRecordFast(wavBytes, o) {
       if (!window.clipEnc) return null;
       const [W, H] = o.shape === '16:9' ? [1920, 1080] : o.shape === '1:1' ? [1080, 1080] : [1080, 1920];
       const caps = await window.clipEnc.supported(W, H); if (!caps.ok) return null;
-      const buf = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(wavBytes.slice(0));
+      const buf = o.audioBuf || await new OfflineAudioContext(2, 1, 48000).decodeAudioData(wavBytes.slice(0));
       const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
       const spec = crSpectrum(buf), freq = new Uint8Array(256), v = crVidEl();
       o.vidT0 = crVidUrl ? (o.startPpq - crVidStartPpq) * 60 / (o.bpm || crHostBpm()) : 0; o.vidT = crVidUrl ? o.vidT0 : null;
       if (crVidUrl) { v.pause(); v.muted = true; }
-      const seek = (t) => new Promise((res) => { if (Math.abs(v.currentTime - t) < 0.002 && v.readyState >= 2) return res();
-        const d = () => { v.removeEventListener('seeked', d); clearTimeout(to); res(); }, to = setTimeout(d, 800); v.addEventListener('seeked', d); v.currentTime = t; });
+      const seekEl = (el, t) => new Promise((res) => { if (Math.abs(el.currentTime - t) < 0.002 && el.readyState >= 2) return res();
+        const d = () => { el.removeEventListener('seeked', d); clearTimeout(to); res(); }, to = setTimeout(d, 800); el.addEventListener('seeked', d); el.currentTime = t; });
+      const seek = (t) => seekEl(v, t);
+      if (o.plan) o.srcs.forEach(el => { el.pause(); el.muted = true; });
       const t0 = performance.now(); crClipCancel = false;
       const blob = await window.clipEnc.render({ W, H, fps: 30, sec: o.sec, audio: buf,
-        draw: async (t) => { if (crVidUrl && t + o.vidT0 >= 0 && t + o.vidT0 < (v.duration || 0)) await seek(t + o.vidT0); spec.at(t); crClipDraw(g, W, H, o, v, spec, freq, t); return cv; },
+        draw: async (t) => {
+          if (o.plan) { const sh = clipTools.shotAt(o.plan, t); o.shot = sh; const el = sh && o.srcs[sh.src]; if (el) await seekEl(el, Math.max(0, Math.min((el.duration || 0) - 0.04, sh.time)));
+                        spec.at(t); crClipDraw(g, W, H, o, el, spec, freq, t); return cv; }
+          if (crVidUrl && t + o.vidT0 >= 0 && t + o.vidT0 < (v.duration || 0)) await seek(t + o.vidT0); spec.at(t); crClipDraw(g, W, H, o, v, spec, freq, t); return cv; },
         progress: (f, n) => { const done = f / 30, took = (performance.now() - t0) / 1000;
           crClipStatus('Making ' + Math.floor(done) + ' / ' + o.sec + ' s…' + (took > 0.5 && done > 0 ? ' (' + (done / took).toFixed(1) + '× real time)' : '')); },
         cancelled: () => crClipCancel });
@@ -8600,6 +8752,7 @@
     async function crClipRecord(wavBytes, o) {
       try { const fast = await crClipRecordFast(wavBytes, o); if (fast) return fast; }
       catch (e) { if (crClipCancel) throw new Error('Stopped'); console.warn('fast clip failed, recording live instead', e); }
+      if (o.plan || o.battle) throw new Error('The auto-edit and battle clips need the fast clip maker (WebCodecs H.264), which this system doesn\'t have - switch Cut to the beat off to record live');
       const [W, H] = o.shape === '16:9' ? [1920, 1080] : o.shape === '1:1' ? [1080, 1080] : [1080, 1920];
       const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
       const ac = new AudioContext({ sampleRate: 48000 }), buf = await ac.decodeAudioData(wavBytes);
@@ -9766,6 +9919,12 @@
         if (djOnly && crLayout === 'dj') { e.preventDefault(); djOnly(); return true; }
         const sess = { KeyH: () => crHumToggle(true), KeyR: () => crRescueSave(0), KeyB: crBattleToggle, KeyC: crCueToggle, KeyL: crLyricsToggle, KeyP: () => crPrompter(!crPromptOpen), KeyI: () => crImport(false) }[e.code];
         if (sess && crLayout !== 'dj') { e.preventDefault(); sess(); return true; }
+      }
+      // video tools (4 Dec 2026): Alt+Y type beat pack, Alt+Shift+Y battle clip, Alt+Shift+E sync pitch pack, Alt+Shift+1..5 the clip's tools
+      if (!inSearch && e.altKey && !e.ctrlKey && !e.metaKey && crLayout !== 'dj') {
+        if (e.code === 'KeyY') { e.preventDefault(); if (e.shiftKey) crBattleClip(); else crTypeBeat(); return true; }
+        if (e.shiftKey && e.code === 'KeyE') { e.preventDefault(); crSyncPack(); return true; }
+        if (e.shiftKey && /^Digit[1-5]$/.test(e.code)) { e.preventDefault(); crClipToolKey(+e.code.slice(5)); return true; }
       }
       // ARA (4 Dec 2026): Alt+Q learn from the vocal clip, Alt+Shift+Q follow the clip
       if (!inSearch && e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyQ' && crLayout !== 'dj') { e.preventDefault(); if (e.shiftKey) araFollow(); else araLearn(); return true; }

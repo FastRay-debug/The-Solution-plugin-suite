@@ -3500,6 +3500,44 @@ static void testTimeSavers()
 }
 
 // The Pit Wall plug-in: the locked SET gain survives the session, link groups, LEVEL ALL, freeze spots by bar, per-bar levels.
+static void testClipTools()
+{
+    std::printf ("Video tools: hit points, drops, the cut list on the beat grid (drops on the cuts), level per frame, timecodes\n");
+    namespace CT = SolutionDSP::ClipTools;
+    const double sr = 48000.0, bpm = 120.0;           // 0.5 s a beat, 2 s a bar
+    // 16 bars: bars 1-4 quiet hats, bars 5-8 full (kick on every beat), bars 9-10 a breakdown, bars 11-16 full again
+    juce::AudioBuffer<float> b (2, (int) (32 * sr)); b.clear();
+    juce::Random rng (3);
+    auto hit = [&] (double t, float amp, double hz, double dec) { const int a = (int) (t * sr);
+        for (int i = 0; i < (int) (0.3 * sr) && a + i < b.getNumSamples(); ++i) { const float v = amp * (float) std::exp (-i / (dec * sr)) * (float) std::sin (2 * juce::MathConstants<double>::pi * hz * i / sr);
+            b.addSample (0, a + i, v); b.addSample (1, a + i, v); } };
+    for (int beat = 0; beat < 64; ++beat)
+    {
+        const int bar = beat / 4; const double t = beat * 0.5;
+        hit (t + 0.25, 0.03f, 6000.0, 0.01);                                 // off-beat hats everywhere
+        if ((bar >= 4 && bar < 8) || bar >= 10) hit (t, 0.8f, 55.0, 0.12);   // the kick in the full parts
+    }
+    const auto hits = CT::hitPoints (b, sr, 64, 0.25);
+    int onKick = 0; for (double h : hits) { const double ph = std::fmod (h, 0.5); if (ph < 0.03 || ph > 0.47) ++onKick; }
+    std::printf ("  %d hit points, %d on the kicks; first %.2f s\n", (int) hits.size(), onKick, hits.empty() ? -1.0 : hits.front());
+    EXPECT (hits.size() >= 20 && onKick == (int) hits.size(), "hit points are the kicks (%d of %d)", onKick, (int) hits.size());
+    EXPECT (! hits.empty() && std::abs (hits.front() - 8.0) < 0.03, "the first hit point is the first kick at 8 s (%.2f)", hits.empty() ? -1.0 : hits.front());
+    const auto dr = CT::drops (b, sr, bpm, 0.0);
+    std::printf ("  drops at:"); for (double d : dr) std::printf (" %.1f", d); std::printf (" s\n");
+    EXPECT (dr.size() == 2 && std::abs (dr[0] - 8.0) < 1e-6 && std::abs (dr[1] - 20.0) < 1e-6, "the drops are bar 5 (8 s) and bar 11 (20 s), on their downbeats");
+    // cut every bar from a clip that starts half a beat in (first beat at 0.5 s; downbeat at 1.5 s), with a drop at 8.1 s
+    const auto c = CT::cuts (12.0, bpm, 0.5, 4.0, { 8.1, 10.6 });
+    std::printf ("  cuts:"); for (double x : c) std::printf (" %.2f", x); std::printf ("\n");
+    EXPECT (c.front() == 0.0 && std::abs (c[1] - 0.5) < 1e-9 && std::abs (c[2] - 2.5) < 1e-9, "cuts fall on the beat grid every bar");
+    EXPECT (std::find_if (c.begin(), c.end(), [] (double x) { return std::abs (x - 8.1) < 1e-9; }) != c.end()
+            && std::find_if (c.begin(), c.end(), [] (double x) { return std::abs (x - 8.5) < 1e-9; }) != c.end(), "a drop off the grid gets its own cut");
+    EXPECT (std::find_if (c.begin(), c.end(), [] (double x) { return std::abs (x - 10.6) < 1e-9; }) != c.end()
+            && std::find_if (c.begin(), c.end(), [] (double x) { return std::abs (x - 10.5) < 1e-9; }) == c.end(), "a drop within a quarter beat moves that cut onto the drop");
+    const auto e = CT::envelope (b, sr, 30.0);
+    EXPECT (e.size() == 960 && e[(size_t) (9.0 * 30)] > 10 * e[(size_t) (3.0 * 30)], "level per frame: 30 a second, loud where the kick plays");
+    EXPECT (CT::timecode (83.0456) == "1:23.046", "timecodes m:ss.mmm (%s)", CT::timecode (83.0456).toRawUTF8());
+}
+
 static void testAraClips()
 {
     std::printf ("ARA clips: read a clip, the gain each clip needs, which clip is the vocal, the clip renderer (positions, gains, mono, gaps)\n");
@@ -4151,6 +4189,7 @@ static void testCrateLivePlugin()
         EXPECT (proc.crateLibrary()->find (flipped.getFullPathName(), fe) && fe.tags.contains ("flip") && fe.notes.contains ("Flip of test beat") && fe.analysed, "flip is in the crate, tagged, analysed");
         bool inList = false; for (auto& x : proc.crateLibrary()->entries()) if (x.path == flipped.getFullPathName()) inList = true;
         EXPECT (inList, "flip shows in the beat list");
+        const auto flippedPathForBattle = dir.getChildFile ("test song.wav").getFullPathName();
         proc.crateLibrary()->removeFolder (flipped.getParentDirectory().getFullPathName()); flipped.deleteFile();
 
         juce::File sent; juce::String serr = "?";
@@ -4161,6 +4200,29 @@ static void testCrateLivePlugin()
             EXPECT (rd != nullptr && rd->sampleRate == sr && rd->lengthInSamples >= (juce::int64) (16.0 * sr) - 2 && sent.getFileName().contains ("120 BPM"), "sent file: session rate, at least 8 bars, named with the tempo");
         }
         sent.deleteFile();
+
+        {   // video tools: the clip's sound comes back with its analysis (cuts every bar on the grid, hits, level per frame);
+            // a battle clip renders another beat from its file; a sync pitch pack writes the sheet, cue points and edits
+            juce::String cerr = "?", cname; juce::var an;
+            SolutionAudioProcessor::ClipOpts co; co.cutBeats = 4.0;
+            EXPECT (proc.crateRenderClip (0.5, 8.0, false, 0.0f, 0.0, [&] (juce::String e, juce::String n, juce::var a) { cerr = e; cname = n; an = a; }, co).isEmpty(), "clip with analysis starts");
+            EXPECT (pumpUntil ([&] { return cerr != "?"; }, 60000.0) && cerr.isEmpty() && cname.isNotEmpty(), "clip rendered (%s)", cerr.toRawUTF8());
+            const auto* cuts = an["cuts"].getArray(); const auto* env = an["env"].getArray(); const auto* hits = an["hits"].getArray();
+            std::printf ("  clip analysis: %d cuts, %d hit points, %d frames, first beat %.2f s\n", cuts ? cuts->size() : -1, hits ? hits->size() : -1, env ? env->size() : -1, (double) an["firstBeat"]);
+            EXPECT (cuts != nullptr && cuts->size() >= 4 && std::abs ((double) (*cuts)[1] - 0.25) < 1e-6 && std::abs ((double) (*cuts)[2] - 2.25) < 1e-6, "cuts every bar from the first beat (clip starts half a beat in)");
+            EXPECT (env != nullptr && env->size() == 240 && hits != nullptr && hits->size() >= 4, "level per frame (30 fps) and hit points come with the sound");
+            cerr = "?";
+            SolutionAudioProcessor::ClipOpts bo; bo.beatPath = flippedPathForBattle;
+            EXPECT (proc.crateRenderClip (0.0, 4.0, false, 0.0f, 0.0, [&] (juce::String e, juce::String n, juce::var) { cerr = e; cname = n; }, bo).isEmpty(), "battle clip (another beat) starts");
+            EXPECT (pumpUntil ([&] { return cerr != "?"; }, 60000.0) && cerr.isEmpty(), "the other beat rendered from its file (%s)", cerr.toRawUTF8());
+            juce::File pack; juce::String perr = "?";
+            EXPECT (proc.crateExportPack ([&] (juce::String e, juce::File f) { perr = e; pack = f; }, true).isEmpty(), "sync pitch pack starts");
+            EXPECT (pumpUntil ([&] { return perr != "?"; }, 120000.0) && pack.isDirectory(), "sync pitch pack made (%s)", perr.toRawUTF8());
+            const auto sheet = pack.getChildFile ("Sync sheet.txt").loadFileAsString();
+            EXPECT (sheet.contains ("Tempo:        120.0 BPM") && sheet.contains ("Hit points") && pack.getChildFile ("Cue points.csv").loadFileAsString().startsWith ("type,time,seconds")
+                    && pack.getChildFile ("Stem - Drums.wav").existsAsFile(), "sync sheet (tempo, hits), cue points and stems are in the pack");
+            pack.deleteRecursively();
+        }
 
         juce::DynamicObject::Ptr m = new juce::DynamicObject(); m->setProperty ("sec", 1.0); m->setProperty ("len", 1.0);
         EXPECT (proc.crateTagMute ("mark", juce::var (m.get())).startsWith ("OK:") && (int) st()["tagRegions"] == 1 && (bool) st()["tagMute"], "tag marked by hand (tag mute on)");
@@ -5162,6 +5224,7 @@ int main()
     testPitWallFiles();
     testPitWallPlugin();
     testAraClips();
+    testClipTools();
     testTimeSavers();
     testLoftCore();
     testInnerspaceCore();

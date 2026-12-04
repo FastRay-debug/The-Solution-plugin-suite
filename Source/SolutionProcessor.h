@@ -58,6 +58,7 @@
 #include "SpatialRenderer.h"
 #include "TimeSavers.h"
 #include "SolutionARA.h"
+#include "ClipTools.h"
 #include <thread>
 #include <atomic>
 #include <array>
@@ -273,7 +274,13 @@ public:
     SolutionDSP::Crate::Library* crateLibrary() { return crateLib.get(); }
     SolutionDSP::Crate::CrateCore::Params crateOfflineParams();
     // Promo clips: renders the song window as The Crate plays it (+ your tag) to a temp WAV the page fetches as /crateclip/<name>.wav
-    juce::String crateRenderClip (double startPpq, double seconds, bool withVocal, float tagGain, double bpmWanted, std::function<void (juce::String, juce::String)> done);   // bpmWanted 0 = the song's tempo
+    // beatPath: another beat from the library (beat battle clips; empty = the one playing). The analysis (ClipTools.h) comes back
+    // with the sound: level per frame, hit points, drops, the cut list every cutBeats beats, and - with stemsViz and the beat split -
+    // each stem's level per frame (the stems drive the visuals).
+    struct ClipOpts { juce::String beatPath; bool stemsViz = false; double cutBeats = 0.0; };
+    juce::String crateRenderClip (double startPpq, double seconds, bool withVocal, float tagGain, double bpmWanted, std::function<void (juce::String, juce::String, juce::var)> done,
+                                  ClipOpts opts);   // bpmWanted 0 = the song's tempo
+    juce::String crateExportPack (std::function<void (juce::String, juce::File)> done, bool syncPitch);   // syncPitch: + sync sheet, 30 / 60 s edits, cue points
     // Export pack: Documents/<vendor>/Crate Packs/<song - beat>: the beat, its 4 stems, the vocal, a rough mix and a Read me
     juce::String crateExportPack (std::function<void (juce::String, juce::File)> done);
     static juce::File crateClipFolder();

@@ -1300,12 +1300,13 @@ void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
     {
         juce::Component::SafePointer<SolutionAudioProcessorEditor> safe (this);
         const auto err = audioProcessor.crateRenderClip ((double) obj->getProperty ("startPpq"), (double) obj->getProperty ("sec"), (bool) obj->getProperty ("vocal"),
-                                                         (float) (double) obj->getProperty ("tagGain"), (double) obj->getProperty ("bpm"), [safe] (juce::String e, juce::String name)
+                                                         (float) (double) obj->getProperty ("tagGain"), (double) obj->getProperty ("bpm"), [safe] (juce::String e, juce::String name, juce::var an)
         {
             if (safe == nullptr) return;
             juce::DynamicObject::Ptr r = new juce::DynamicObject(); r->setProperty ("error", e); r->setProperty ("url", name.isEmpty() ? juce::String() : "/crateclip/" + name + ".wav");
+            r->setProperty ("analysis", an);
             safe->emitToViews ("crateClipAudio", juce::var (r.get()));
-        });
+        }, SolutionAudioProcessor::ClipOpts { obj->getProperty ("beatPath").toString(), (bool) obj->getProperty ("stemsViz"), (double) obj->getProperty ("cutBeats") });
         if (err.isNotEmpty()) { juce::DynamicObject::Ptr r = new juce::DynamicObject(); r->setProperty ("error", err); emitToViews ("crateClipAudio", juce::var (r.get())); }
     }
     else if (cmd == "clipData")
@@ -1317,7 +1318,8 @@ void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
         if (! juce::Base64::convertFromBase64 (mo, obj->getProperty ("data").toString())) { clipId = {}; emitToViews ("crateError", juce::var ("Couldn't save the clip")); return; }
         mo.flush();
         if (++clipParts < parts) return;
-        const auto ext = obj->getProperty ("ext").toString() == "mp4" ? "mp4" : "webm";
+        const auto want = obj->getProperty ("ext").toString();      // the clip, or the type beat factory's cover (png) and text (txt)
+        const juce::String ext = want == "mp4" || want == "png" || want == "txt" ? want : juce::String ("webm");
         auto folder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Crate Clips");
         folder.createDirectory();
         auto f = folder.getChildFile (juce::File::createLegalFileName (obj->getProperty ("name").toString().trim().isNotEmpty() ? obj->getProperty ("name").toString().trim() : juce::String ("Crate clip")) + "." + ext).getNonexistentSibling (false);
@@ -1327,16 +1329,19 @@ void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
         juce::DynamicObject::Ptr r = new juce::DynamicObject(); r->setProperty ("ok", ok); r->setProperty ("file", f.getFileName()); r->setProperty ("folder", folder.getFullPathName());
         emitToViews ("crateClipSaved", juce::var (r.get()));
     }
-    else if (cmd == "exportPack")
+    else if (cmd == "exportPack" || cmd == "syncPack")
     {
         juce::Component::SafePointer<SolutionAudioProcessorEditor> safe (this);
-        const auto err = audioProcessor.crateExportPack ([safe] (juce::String e, juce::File folder)
+        const bool sync = cmd == "syncPack";
+        const auto err = audioProcessor.crateExportPack ([safe, sync] (juce::String e, juce::File folder)
         {
             if (safe == nullptr) return;
             safe->lastPackFolder = folder;
-            safe->emitToViews ("crateError", juce::var (e.isEmpty() ? "OK:Pack ready: " + folder.getFileName() + " (Documents / Crate Packs) - 📦 again opens it" : "Pack made with problems: " + e));
-        });
-        if (err.isNotEmpty()) emitToViews ("crateError", juce::var (err)); else emitToViews ("crateError", juce::var ("OK:Making the pack: beat, stems, vocal, rough mix..."));
+            safe->emitToViews ("crateError", juce::var (e.isEmpty() ? "OK:" + juce::String (sync ? "Sync pitch pack" : "Pack") + " ready: " + folder.getFileName() + (sync ? " (Documents / Sync Pitch Packs)" : " (Documents / Crate Packs) - 📦 again opens it")
+                                                                    : "Pack made with problems: " + e));
+        }, sync);
+        if (err.isNotEmpty()) emitToViews ("crateError", juce::var (err));
+        else emitToViews ("crateError", juce::var (sync ? "OK:Making the sync pitch pack: beat, stems, 30 / 60 s edits, sync sheet, cue points..." : "OK:Making the pack: beat, stems, vocal, rough mix..."));
     }
     else if (cmd == "openPack") { if (lastPackFolder.isDirectory()) lastPackFolder.revealToUser(); }
     // CLEAN (AI) stems: the cache, the one-click setup, the log
