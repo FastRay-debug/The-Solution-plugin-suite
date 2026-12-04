@@ -460,12 +460,31 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
     solo). The first time, the track is split (FAST or CLEAN, whichever the beat swapper is set to; it says *splitting…*) and
     the split is saved, so it's instant next time. Levels glide, so a mute never clicks; scratching keeps the mutes too.
   - **Follow DAW:** while your DAW plays, the decks follow its tempo and bars; off = a free DJ clock.
-  - **Automix:** near the end of a track the next best fit loads on the other deck, syncs, and blends in over 8 bars.
+  - **Automix (Alt+Shift+A, or the Automix box):** the two decks mix a queue of beats by themselves. In the AUTOMIX card pick the
+    **queue** (your shortlist, or the list as it's sorted - best fit first), how long each **blend** is (4 / 8 / 16 bars) and how
+    long each beat **plays** before the next comes in (16 / 32 / 64 bars, or to the end). The next beat is loaded on the free deck,
+    then brought in **exactly on a 4-bar phrase** of the beat that's playing - its bar 1 on that bar line - and **beatmatched**
+    (half / double time is understood: a 70 BPM beat plays under a 140 one at its own speed). During the blend the crossfader
+    moves across, the new beat's bass stays off until the half-way bar, then the **bass swaps**, and the old beat gets a high-pass
+    sweep on the way out. Then the new beat is on air and drifts back to its own tempo over a few bars. The card shows what's on
+    air, the bar the next one comes in on, the blend %, and what's next. **Stop it any time** (the box, ■ STOP or Alt+Shift+A):
+    the crossfader, EQ, filters and pitch stay exactly where automix left them and are yours again - nothing jumps.
+    Automix runs on the decks' own clock (not the DAW's).
   - **Keys:** Q/W cue/play deck A · O/P cue/play deck B · hold Z/X or N/M to nudge · ←/→ crossfader · 1-4 hot cues (Shift sets)
     · L loads into the active deck.
   - **Controllers:** every knob and fader (crossfader, volumes, pitch, EQ, filters, FX, vocal, master) is a plugin parameter, so it
     can be automated and MIDI-learned; the MIDI panel has a *generic 2-deck DJ (CC 1-16)* preset.
-  - **⇪ IMPORT:** bring in your DJ library from a rekordbox XML, an iTunes / Music Library XML or a Serato .crate.
+  - **🎛 CONTROLLER (Alt+Shift+M):** plays the decks from a DJ controller. Pick a **layout** - *2-deck controller (standard
+    layout)* (deck A on MIDI channel 1, deck B on channel 2, the mixer on channel 3), *2-deck controller (one channel)* or *Mixer +
+    pad controller* (a 2-channel mixer on channel 1 plus a 16-pad grid on channel 10). These are generic layouts: if a button or
+    knob on your controller doesn't answer, press **LEARN** next to that DJ control in the list and move the control - done (one
+    control does one job; learning it again moves it). Buttons: play / pause, cue (back to bar 1, stopped), sync, loop 4 beats,
+    load (the beat marked next up), FX send, hot cues 1-4, nudge slower / faster, the 8 sampler pads and automix. Knobs and faders:
+    volume, pitch, EQ low / mid / high, filter, crossfader, FX amount, sampler level (the middle of a knob is the control's middle).
+    Jog wheels (relative): nudge while playing, move through the track while stopped. **⤓ SAVE / 📂 LOAD** keep mappings as files
+    (*Crate/Controllers*, share them); the mapping you use is also saved with the session. **ON / OFF** switches it. Your DAW has to
+    send the controller's MIDI to the track The Crate is on (in the Standalone app: Options > MIDI inputs).
+  - **⇪ IMPORT (Alt+Shift+I):** see *Importing playlists and crates* below.
 - **Galaxy view:** your whole crate as a 3D star field. Left-right = energy, up-down = brightness, depth = mood (dark to bright);
   similar beats cluster together. Colour = key (Camelot), size = fit with your vocals, ★ beats shine brighter, filtered-out beats
   fade. Lines join the selected beat to its 5 closest relatives; the playing beat has a ring that pulses with the music.
@@ -634,6 +653,59 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
   link itself is the key (a long random code), so anyone on your Wi-Fi with the link can listen. **✕ LINK OFF** (or Shift+L)
   turns it off and the old link stops working; it's off by default and never goes online. A link anyone could open from
   anywhere (outside your Wi-Fi) would need a shared host on the internet, which The Crate doesn't have.
+
+**Importing playlists and crates (⇪ IMPORT in the list's tool bar, Alt+Shift+I).** Pick a playlist or a DJ app's export; the
+tracks' folders join your crate, and **ratings and hot cues come along** wherever the file has them. Every playlist / crate
+becomes a tag **#pl-name** (type it in the search box to see just that playlist). Tracks that aren't on this computer are
+counted as *not on this computer* and skipped.
+
+- **M3U / M3U8** and **PLS** playlists (paths next to the playlist, full paths or file:// links)
+- **CSV / TSV** (a header row with a *Location* / *Path* / *File* column; *Rating* or *Stars* (0-5, 0-100 or 0-255);
+  *Cue 1-4* / *Hot cue 1-4* in seconds or m:ss; *Playlist* / *Crate*)
+- a DJ app's **exported collection XML** (tracks, rating, hot cues, playlists), an **NML** collection (ranking, hot cues,
+  playlists), a **music-library XML** (rating, playlists) and **.crate** files
+- **Alt+click ⇪ IMPORT** for a **folder tree**: the folder joins the crate and each sub-folder becomes a crate tag
+
+A track's rating and cues are applied as soon as it's analysed, even if that takes a while.
+
+**The SESSION row (Pro view, under TOOLS).** All off until you use them.
+
+- **🔎 HUM SEARCH (Alt+Shift+H):** can't remember which beat had that melody or groove? Press **● LISTEN** (4, 6 or 10 s) and
+  **hum the tune** or **beatbox the groove** into the mic on The Crate's track. The Crate works out the tempo, where the hits
+  fall in the bar and, when you hum, the shape of the melody (in any key - humming it higher or lower doesn't matter), and ranks
+  your crate: the card lists the best matches with a %; click one to play it from the next bar. Beatboxing (no clear notes)
+  matches on rhythm only, and the card says so. The first search fingerprints each beat once (that takes a while on a big crate;
+  the % shows it), after that it's quick. It's a guide, not magic: a clear tune or a steady groove works best.
+- **⏺ NEVER MISS A TAKE:** pick how much to **KEEP** (1, 2, 5 or 10 minutes) and The Crate always keeps that much of your mic,
+  even when nothing is recording. Sang something great you didn't record? **⤓ SAVE LAST TAKE (Alt+Shift+R)** saves the last
+  thing you sang (back to the last 4-second pause, with half a second either side), or **LAST 30 s / LAST 2 min**. The WAV goes
+  to *Documents/Billet Audio Works/Crate Rescued Takes*, named with the **beat and the bar** it started on (e.g. *Night Drive -
+  bar 17 - 2026-12-04 21-14-03.wav*), and carries its song position, so DAWs that read it drop it right where it was sung.
+  It keeps what comes **into** The Crate (your mic on that track), at 16-bit, in memory (10 minutes is about 110 MB); off =
+  nothing is kept. The setting is saved with the session.
+- **⚔ BATTLE (Alt+Shift+B):** a blind beat battle. Put 2-8 beats in your **shortlist** (K) - without a shortlist it takes the top
+  of the list - pick the **rounds** and how many **bars each** beat plays, and **▶ START**. The beats become **A, B, C...** in a
+  random order; nothing on screen shows which is which. Play your song: with **AUTO** the beats take turns every few bars (or
+  click a letter to hear it). **♥** votes for a letter; the next round shuffles the letters again, so you can't follow a beat by its
+  letter. After the last round the **winner is revealed** with a scoreboard, the winner plays, and the result (with each round's
+  hidden order) is saved in *Documents/Billet Audio Works/Crate Battles* (📂). ✕ stops a battle without a result.
+- **🎧 CUE MIX (Alt+Shift+C):** the artist's own headphone mix: **BEAT**, **VOCAL** (what comes into The Crate - the mic and a
+  loaded guide vocal), a **CLICK** on the beat (while it plays) and extra **REVERB** on the voice - only in their headphones, not in
+  your mix. Where it goes:
+  - **The Crate's second output, "Artist cue"** (stereo). It's off until your DAW turns it on - in DAWs that let a plug-in have
+    extra outputs, turn on The Crate's *Artist cue* output and route it to the artist's headphone output. Not every DAW offers
+    extra outputs on an insert plug-in; the card tells you whether The Crate got one.
+  - **📱 PHONE MONITOR:** the cue mix on the artist's phone - open the link shown on the card on a phone on the **same Wi-Fi**, tap
+    LISTEN, plug in headphones. Honest limit: it arrives about **a third of a second late**, so it's for rehearsing and hearing the
+    beat, not for recording in tight time (use the wired output for that). Off = the link stops working; it never goes online.
+- **📝 LYRICS (Alt+Shift+L):** a lyrics pad for the **SONG** (saved with the session) and one for **THIS BEAT** (saved with the
+  session and in the beat's notes in your crate). Write section headings like **[Verse]**, **[Hook]** / **[Chorus]**, **[Intro]**,
+  **[Bridge]** - once The Crate has learned your song, the first [Verse] goes on its first verse, the second [Hook] on its second
+  hook, and so on, and the lines under a heading share that section's bars. The learned sections are listed (Intro · 1,
+  Verse 1 · 5, Hook 1 · 13...): click one to add its heading. Pin a line to a bar by starting it with **@** and the bar
+  (*@33 last line*). Before The Crate knows your song, each line gets 2 bars from bar 1.
+- **▶ TELEPROMPTER (Alt+Shift+P):** your lyrics big on the screen, scrolling with the bar the song is on: the line being sung is
+  bright, sung lines fade, the section name and bar show at the top; **SIZE** sets the text size. Esc closes it.
 
 ### The Pit Wall: automatic gain staging
 
@@ -887,6 +959,14 @@ The Pit Wall has no photo faceplate yet: it uses its own racing-orange face.
 | Shift+L | Phone link on / off |
 | Alt+T · Alt+Shift+T | Tag mute on / off · mark / unmark the tag here |
 | Alt+V | Beat swap from a full song |
+| Alt+Shift+H | Hum / beatbox search (starts listening) |
+| Alt+Shift+R | Never miss a take: save the last take |
+| Alt+Shift+B | Blind beat battle |
+| Alt+Shift+C | Artist cue mix |
+| Alt+Shift+L · Alt+Shift+P | Lyrics pad · teleprompter |
+| Alt+Shift+I | Import playlists / crates |
+| Alt+Shift+A | DJ: automix on / off |
+| Alt+Shift+M | DJ: controller (layouts, MIDI learn) |
 | 5-8 · Alt+5-8 | DJ: mute · solo drums / bass / vocal / other on the active deck |
 | Ctrl+Z · Ctrl+Shift+Z | Undo · redo anything |
 | Space | Play / stop the DAW |
@@ -937,6 +1017,9 @@ new company name.
 | The Crate: beats sent to your DAW | `Documents\Billet Audio Works\Sent from The Crate` | `~/Documents/Billet Audio Works/Sent from The Crate` |
 | The Crate: flips | `Documents\Billet Audio Works\Crate Flips` | `~/Documents/Billet Audio Works/Crate Flips` |
 | The Crate: vocals taken from full songs | `Documents\Billet Audio Works\Crate Vocals From Songs` | `~/Documents/Billet Audio Works/Crate Vocals From Songs` |
+| The Crate: rescued takes | `Documents\Billet Audio Works\Crate Rescued Takes` | `~/Documents/Billet Audio Works/Crate Rescued Takes` |
+| The Crate: beat battle results | `Documents\Billet Audio Works\Crate Battles` | `~/Documents/Billet Audio Works/Crate Battles` |
+| The Crate: DJ controller mappings | `%APPDATA%\Billet Audio Works\The Solution\Crate\Controllers` | `~/Library/Application Support/Billet Audio Works/The Solution/Crate/Controllers` |
 
-Everything stays on your computer. Nothing is sent anywhere (The Crate's phone link and the phone remote only serve your own
-Wi-Fi, and only while you have them on).
+Everything stays on your computer. Nothing is sent anywhere (The Crate's phone link, its phone cue monitor and the phone
+remote only serve your own Wi-Fi, and only while you have them on).
