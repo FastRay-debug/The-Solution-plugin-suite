@@ -22,8 +22,9 @@ Fourteen plugins that share one engine, one look and one set of shortcuts. Learn
 10. [Working across tracks (Rack Link)](#10-working-across-tracks-rack-link)
 11. [Surround, Atmos beds and ambisonics](#11-surround-atmos-beds-and-ambisonics)
 12. [Control from anywhere](#12-control-from-anywhere)
-13. [The 14 modules](#13-the-14-modules)
+13. [The 15 modules](#13-the-15-modules)
    - [The Crate: swap the beat under your vocals](#the-crate-swap-the-beat-under-your-vocals)
+   - [The Pit Wall: automatic gain staging](#the-pit-wall-automatic-gain-staging)
 14. [Safety, recovery and performance](#14-safety-recovery-and-performance)
 15. [Keyboard shortcuts (complete)](#15-keyboard-shortcuts-complete)
 16. [Files and folders](#16-files-and-folders)
@@ -321,7 +322,7 @@ Press **L** (or click **LK**) to see every Solution instance in the session.
 
 ---
 
-## 13. The 14 modules
+## 13. The 15 modules
 
 Every module starts neutral, and its extra engines are off until you turn them up.
 
@@ -341,6 +342,7 @@ Every module starts neutral, and its extra engines are off until you turn them u
 | **The Matrix** | Session-wide modulation (4 LFOs, envelopes, macros, 32 routes) |
 | **The Scope** | Analysis and session glue: diagnostics, meters, suite-wide Glue |
 | **The Crate** | Beat swapper: browse a folder of beats and hear any of them under your vocals, in time and in key (see below) |
+| **The Pit Wall** | Automatic gain staging: it rides one plain fader to put the track at -18 (or -20, or your own) dBFS RMS. SET learns once and holds; RIDE follows the song. No compressor, no limiter, nothing coloured (see below) |
 
 **Every plugin has its own face.** Its own controls sit up front (and in the sockets of its photo faceplate). The spatial
 controls every plugin shares (azimuth, elevation, Haas, M/S, depth, width…) are one flip away: **SPACE ▸** (bottom right) or
@@ -526,6 +528,57 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 - **↶ LAST BEAT / Ctrl+Z** returns to the beat before; **■ STOP** turns the beat off; ★ stars beats; the filters show ★ only, beats that
   fit your key, or a BPM range. Moved files are found again by name and size.
 
+### The Pit Wall: automatic gain staging
+
+**What it does.** The Pit Wall puts a track at the right level before your other plug-ins, the way an engineer would ride a
+plain volume fader. It only ever changes the gain: every sample is multiplied by one smooth fader value, so the sound itself is
+never coloured, squashed or limited. The level it reads is VU-style RMS (300 ms), the number gain staging is done to:
+**-18 dBFS RMS** is the classic "0 VU" for plug-ins that model hardware; **-20** leaves a little more room.
+
+**Simple (what you see first)**
+
+- **LEVEL IT** (**W**): press it, play the loudest part of the track, press it again. The Pit Wall locks the one gain that puts
+  the track at your target, and goes to sleep (it stops measuring and just holds the fader). The locked gain is saved with your
+  session and comes back locked and asleep when you open it. Until you press LEVEL IT, SET mode does nothing at all.
+  It needs at least half a second of real sound above the gate; if you stop too soon it tells you and keeps the gain it had.
+- **SET / RIDE** (**Alt+R**): SET learns once and holds one fixed gain, like clip gain. RIDE keeps riding the fader toward the
+  target as the song moves (quiet verse up, loud hook down), at the speed you pick.
+- **Target -18 / -20 / CUSTOM** (**Alt+1** / **Alt+2**): CUSTOM = turn the **TARGET** knob, or scroll / drag on the amber display
+  (-30 to -6 dBFS).
+- **Speed preset**: Vocal, Drums, Bass, Keys / Pads, Guitar, Full mix, Dialogue or Custom. Each sets how fast the fader may move
+  (dB per second, so it never pumps) and how far back it listens.
+- **The VU meter**: the needle is what comes out; 0 on the scale is your target. The faint needle is what goes in. Next to it:
+  the amber target display, the fader (the gain it's applying right now) and the in / out levels.
+- **A/B** (**B**): the suite's loudness-matched A/B - hear the track as it came in, at the same loudness, so you judge the
+  staging and not just "louder".
+- **ON**: off = the sound passes straight through.
+
+**Expert** (**Alt+X**, or **EXPERT ▾**) slides open the rest:
+
+- **PEAK CEILING** (default -6 dBFS): the fader is never set higher than what keeps the loudest recent peak under this. It's a
+  cap on the fader, not a limiter.
+- **GATE** (default -50 dBFS): below this (silence, breaths, bleed) the fader holds still, so gaps never get pulled up.
+- **RANGE** (default 24 dB): the most it will move the fader up or down. **TRIM**: your own offset on top.
+- **CUSTOM SPEED / CUSTOM LOOK**: the fader speed (0.2-24 dB/s) and listening window (0.3-5 s) for the Custom preset.
+- **MOVES: Live / Write automation** (**Alt+W**): in Write automation, while your DAW plays, every fader move is written to the
+  **Pit Wall Fader (dB)** parameter, so the DAW records it as automation (arm automation write / touch on the track first).
+  You can then see and edit the moves in the DAW, or copy them to a volume lane. The Pit Wall itself keeps riding live; the
+  lane is the record of what it did.
+- **GROUP Off / A-D** (**Alt+G**): every Pit Wall in the same link group levels as one. They read the group's combined level
+  and loudest peak and all get the same fader move, so a drum kit (kick, snare, overheads) keeps its own balance.
+- **SCOPE FEED** (**Alt+S**, off by default): sends this track's in / out / gain to The Scope's **Gain staging** list.
+- **FREEZE** (**Alt+F**): holds the fader where it is.
+- **Per-section view**: every bar your DAW plays is measured (grey = level in, orange = level out, dashed line = target), up to 512
+  bars, so you can see where the verse, hook and bridge sit. **Drag across bars to paint a freeze spot** (blue): while the
+  playhead is inside one, the fader holds still. Drag over a blue spot to erase it. Freeze spots and the bar levels are saved
+  with the session. **CLEAR** forgets the bar levels (the freeze spots stay).
+- **The brain**: the first Pit Wall in the session shows a table of every Pit Wall track (name, in, out, gain, locked / riding /
+  listening) and **LEVEL ALL** (**Shift+W**): every Pit Wall starts listening; press again and they all lock.
+
+**What's not inside the plug-in (yet):** writing the gain into your DAW's clip gain needs ARA, which is a separate item; and
+"render the whole file at the right level to a new file" is done by the separate right-click tool / standalone app (also a
+separate item). The Pit Wall has no photo faceplate yet: it uses its own racing-orange face.
+
 ## 14. Safety, recovery and performance
 
 - **−0.5 dBTP safety ceiling:** a true-peak look-ahead limiter on every module. You can switch it off in three places:
@@ -696,6 +749,21 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
 | Ctrl+Z · Ctrl+Shift+Z | Undo · redo anything |
 | Space | Play / stop the DAW |
 | Esc | Back (DJ view → beat swapping; otherwise close) |
+
+### The Pit Wall (in The Pit Wall)
+
+| Key | Action |
+|---|---|
+| W | LEVEL IT (press, play the loudest part, press again to lock) |
+| Shift+W | LEVEL ALL: every Pit Wall in the session listens · press again: they all lock |
+| Alt+R | SET / RIDE |
+| Alt+1 · Alt+2 | Target -18 · -20 dBFS |
+| Alt+X | Simple / Expert |
+| Alt+F | Freeze the fader |
+| Alt+W | Fader moves: Live / Write automation |
+| Alt+G | Link group Off / A / B / C / D |
+| Alt+S | Send readings to The Scope |
+| B | A/B (loudness-matched original) |
 
 ### Basic view
 
