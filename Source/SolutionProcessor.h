@@ -599,7 +599,8 @@ private:
     double pwVuIn = 0.0, pwVuOut = 0.0;
     std::array<double, pwMaxBars> pwBarInSum {}, pwBarOutSum {}, pwBarCount {};
     juce::String pwFreezeText;                                    // message thread
-    bool pwWriting = false;                                       // message thread: an automation-write gesture is open
+    bool pwWriting = false;
+    float pwReadDb = 0.0f;                                        // audio thread: Read automation fader position (dB)                                       // message thread: an automation-write gesture is open
     struct PitClock : juce::Timer { std::function<void()> tick; void timerCallback() override { tick(); } } pitClock;
     // ---- The Crate
     SolutionDSP::Crate::CrateCore crateCore;

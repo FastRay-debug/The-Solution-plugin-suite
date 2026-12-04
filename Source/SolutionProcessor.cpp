@@ -980,7 +980,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SolutionAudioProcessor::crea
         params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "pw_freeze", 38 }, "Freeze Fader", false));
         params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "pw_learn", 38 },  "LEVEL IT (listening)", false));
         params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "pw_fader", 38 },  "Pit Wall Fader (dB)", juce::NormalisableRange<float> (-36.0f, 36.0f, 0.01f), 0.0f));
-        params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "pw_write", 38 },  "Fader Moves", juce::StringArray { "Live", "Write automation" }, 0));
+        params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "pw_write", 38 },  "Fader Moves", juce::StringArray { "Live", "Write automation", "Read automation" }, 0));
         params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "pw_group", 38 },  "Pit Wall Link Group", juce::StringArray { "Off", "A", "B", "C", "D" }, 0));
         params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "pw_scope", 38 },  "Send Readings To The Scope", false));
     }
@@ -3676,7 +3676,22 @@ void SolutionAudioProcessor::runPitWall (juce::AudioBuffer<float>& buffer, int n
         return s / ((double) numSamples * (R != nullptr ? 2.0 : 1.0));
     };
     const double inMs = blockMs();
-    pitWallCore.process (L, R, numSamples, p);
+    if (p.on && (int) pv ("pw_write") == 2)
+    {   // Read automation: the fader follows the "Pit Wall Fader (dB)" lane you wrote / edited in the DAW (glides, no zipper)
+        const float target = juce::jlimit (-36.0f, 36.0f, pv ("pw_fader"));
+        const float step = 24.0f / (float) std::max (1.0, preparedSampleRate);      // up to 24 dB per second
+        for (int i = 0; i < numSamples; ++i)
+        {
+            pwReadDb += juce::jlimit (-step, step, target - pwReadDb);
+            const float g = juce::Decibels::decibelsToGain (pwReadDb);
+            L[i] *= g; if (R != nullptr) R[i] *= g;
+        }
+    }
+    else
+    {
+        pitWallCore.process (L, R, numSamples, p);
+        pwReadDb = pitWallCore.getGainDb();                                      // switching to Read starts from where the fader is
+    }
     const double outMs = blockMs();
 
     // LEVEL IT released: lock what it learned (a too-short listen keeps the previous lock).
@@ -3692,7 +3707,7 @@ void SolutionAudioProcessor::runPitWall (juce::AudioBuffer<float>& buffer, int n
     const double a = std::exp (-(double) numSamples / (0.3 * std::max (1.0, preparedSampleRate)));
     pwVuIn = a * pwVuIn + (1.0 - a) * inMs; pwVuOut = a * pwVuOut + (1.0 - a) * outMs;
     pwInNow.store (PW::rmsToDb (pwVuIn), std::memory_order_relaxed); pwOutNow.store (PW::rmsToDb (pwVuOut), std::memory_order_relaxed);
-    pwGainNow.store (p.on ? pitWallCore.getGainDb() : 0.0f, std::memory_order_relaxed);
+    pwGainNow.store (p.on ? ((int) pv ("pw_write") == 2 ? pwReadDb : pitWallCore.getGainDb()) : 0.0f, std::memory_order_relaxed);
     pwPeakNow.store (pitWallCore.getPeakDb(), std::memory_order_relaxed);
     pwAsleepNow.store (pitWallCore.isAsleep(), std::memory_order_relaxed);
 

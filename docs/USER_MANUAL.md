@@ -560,9 +560,11 @@ never coloured, squashed or limited. The level it reads is VU-style RMS (300 ms)
 - **GATE** (default -50 dBFS): below this (silence, breaths, bleed) the fader holds still, so gaps never get pulled up.
 - **RANGE** (default 24 dB): the most it will move the fader up or down. **TRIM**: your own offset on top.
 - **CUSTOM SPEED / CUSTOM LOOK**: the fader speed (0.2-24 dB/s) and listening window (0.3-5 s) for the Custom preset.
-- **MOVES: Live / Write automation** (**Alt+W**): in Write automation, while your DAW plays, every fader move is written to the
+- **MOVES: Live / Write automation / Read automation** (**Alt+W** cycles them). **Read automation**: the fader follows the
+  **Pit Wall Fader (dB)** lane, so drawing or editing that lane in your DAW changes the sound (it glides, no clicks).
+  In Write automation, while your DAW plays, every fader move is written to the
   **Pit Wall Fader (dB)** parameter, so the DAW records it as automation (arm automation write / touch on the track first).
-  You can then see and edit the moves in the DAW, or copy them to a volume lane. The Pit Wall itself keeps riding live; the
+  You can then see and edit the moves in the DAW, or copy them to a volume lane. In Write automation The Pit Wall keeps riding live; the
   lane is the record of what it did.
 - **GROUP Off / A-D** (**Alt+G**): every Pit Wall in the same link group levels as one. They read the group's combined level
   and loudest peak and all get the same fader move, so a drum kit (kick, snare, overheads) keeps its own balance.
@@ -772,7 +774,7 @@ The Pit Wall has no photo faceplate yet: it uses its own racing-orange face.
 | Alt+1 · Alt+2 | Target -18 · -20 dBFS |
 | Alt+X | Simple / Expert |
 | Alt+F | Freeze the fader |
-| Alt+W | Fader moves: Live / Write automation |
+| Alt+W | Fader moves: Live / Write automation / Read automation |
 | Alt+G | Link group Off / A / B / C / D |
 | Alt+S | Send readings to The Scope |
 | B | A/B (loudness-matched original) |

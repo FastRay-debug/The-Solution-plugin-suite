@@ -3377,6 +3377,15 @@ static void testPitWallPlugin()
         EXPECT (r.pwAsleepNow.load(), "a restored SET wakes up locked and asleep");
         EXPECT (std::abs (r.pwGainNow.load() - a.pitLockedDb()) < 0.05f, "restored SET applies the saved gain whatever comes in (%.2f)", r.pwGainNow.load());
     }
+    {   // Read automation: the fader follows the "Pit Wall Fader (dB)" lane
+        SolutionAudioProcessor a ("ThePitWall"); a.prepareToPlay (fs, bs); juce::AudioBuffer<float> b (2, bs); long long ph = 0;
+        setParam (a, "pw_write", 2.0f); setParam (a, "pw_fader", -6.0f);
+        for (int k = 0; k < (int) (1.0 * fs / bs); ++k) { fill (b, 0.1f, ph); a.processBlock (b, midi); }
+        float pk = 0; for (int i = 0; i < bs; ++i) pk = std::max (pk, std::abs (b.getSample (0, i)));
+        std::printf ("  Read automation: lane -6 dB -> fader %.2f dB, peak %.2f dBFS\n", a.pwGainNow.load(), juce::Decibels::gainToDecibels (pk));
+        EXPECT (std::abs (a.pwGainNow.load() + 6.0f) < 0.01f, "Read automation follows the fader lane");
+        EXPECT (std::abs (juce::Decibels::gainToDecibels (pk) - (juce::Decibels::gainToDecibels (0.1f) - 6.0f)) < 0.3f, "and the sound follows it too");
+    }
     {   // link group A: a loud and a quiet track ride together; LEVEL ALL reaches every Pit Wall in the session
         SolutionAudioProcessor a ("ThePitWall"), b ("ThePitWall"); a.prepareToPlay (fs, bs); b.prepareToPlay (fs, bs);
         for (auto* p : { &a, &b }) { setParam (*p, "pw_mode", 1.0f); setParam (*p, "pw_group", 1.0f); setParam (*p, "pw_speed", 7.0f); setParam (*p, "pw_custom_speed", 24.0f); setParam (*p, "pw_ceiling", 0.0f); }

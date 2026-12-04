@@ -1616,7 +1616,7 @@
           </div>
           <div class="pw-ex pw-panel" id="pwExpert">
             <div class="pw-row">
-              <label class="pwt" data-tip="Fader moves: Live, or Write automation - while your DAW plays, the moves are written to the 'Pit Wall Fader (dB)' lane (arm automation write / touch on the track). Alt+W"><span>MOVES</span><select data-sync="pw_write" onchange="bind('pw_write', +this.value, '', 1); pwSync()"><option value="0">Live</option><option value="1">Write automation</option></select></label>
+              <label class="pwt" data-tip="Fader moves: Live; Write automation - while your DAW plays, the moves are written to the 'Pit Wall Fader (dB)' lane (arm automation write / touch on the track); Read automation - the fader follows that lane, so your edits to it change the sound. Alt+W cycles"><span>MOVES</span><select data-sync="pw_write" onchange="bind('pw_write', +this.value, '', 1); pwSync()"><option value="0">Live</option><option value="1">Write automation</option><option value="2">Read automation</option></select></label>
               <label class="pwt" data-tip="Link group (Alt+G): every Pit Wall in the same group levels as one - the drum kit keeps its own balance"><span>GROUP</span><select data-sync="pw_group" onchange="bind('pw_group', +this.value, '', 1); pwSync()"><option value="0">Off</option><option value="1">A</option><option value="2">B</option><option value="3">C</option><option value="4">D</option></select></label>
               <label class="pwt" data-tip="Send this track's in / out / gain to The Scope's Gain staging list (Alt+S)"><input type="checkbox" data-sync="pw_scope" onchange="bind('pw_scope', this.checked ? 1 : 0, '', 1)">SCOPE FEED</label>
               <label class="pwt" data-tip="Freeze (Alt+F): hold the fader where it is. Paint freeze spots on the strip below to hold it only in those bars."><input type="checkbox" data-sync="pw_freeze" onchange="bind('pw_freeze', this.checked ? 1 : 0, '', 1)">FREEZE</label>
@@ -9159,7 +9159,7 @@
       requestAnimationFrame(pwDrawTimeline);
     }
     function pwFlip(id, name) { if (!pwOnly()) return; const on = !(state[id] > 0.5); bind(id, on ? 1 : 0, '', 1); syncFromPlugin({ [id]: on ? 1 : 0 }); pwSync(); flashHint(name + ': ' + (on ? 'ON' : 'OFF')); }
-    function pwCycleWrite() { if (!pwOnly()) return; const v = (state.pw_write || 0) > 0.5 ? 0 : 1; bind('pw_write', v, '', 1); syncFromPlugin({ pw_write: v }); pwSync(); flashHint(v ? 'Fader moves: WRITE AUTOMATION (arm touch / write on the track, then play)' : 'Fader moves: Live'); }
+    function pwCycleWrite() { if (!pwOnly()) return; const v = (Math.round(state.pw_write || 0) + 1) % 3; bind('pw_write', v, '', 1); syncFromPlugin({ pw_write: v }); pwSync(); flashHint(['Fader moves: Live', 'Fader moves: WRITE AUTOMATION (arm touch / write on the track, then play)', 'Fader moves: READ AUTOMATION (follows the Pit Wall Fader lane)'][v]); }
     function pwCycleGroup() { if (!pwOnly()) return; const v = (Math.round(state.pw_group || 0) + 1) % 5; bind('pw_group', v, '', 1); syncFromPlugin({ pw_group: v }); pwSync(); flashHint('Link group: ' + ['Off', 'A', 'B', 'C', 'D'][v]); }
     const fmtDb = (v, plus) => (v <= -119 ? '—' : (plus && v >= 0 ? '+' : '') + (+v).toFixed(1));
     function pwSync() {
