@@ -189,6 +189,8 @@ no CPU or GPU.
 **Skins.** 54 skin slots (cars and places). Pick one from the skin menu in the footer. A slot uses its photo as soon as one is
 installed. **The Skin Editor** (a separate program) makes your own skin from any photo. **📐 Map this faceplate** (✨ FX) lets
 you click the sockets on any photo so the real controls sit in them.
+The Crate opens on its own faceplate, the **'64 Impala SS** lowrider dash (candy purple, gold insert); the '67 GTO plate it
+used before is still in the skin menu.
 
 **Car paint.** Change the paint colour (**Ctrl+Alt+C** opens the colour picker) and finish (**Ctrl+Alt+P** cycles through
 them): Factory, Gloss, Metallic, Pearl, Satin, Flat/Matte, Candy, Chrome, and X-ray (see-through, showing the circuitry).

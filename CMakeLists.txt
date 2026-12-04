@@ -246,6 +246,7 @@ if(BUNDLE_SKINS)
         UI/skins/eldorado59.jpg
         UI/skins/cuda70.jpg
         UI/skins/gto67.jpg
+        UI/skins/impala64.jpg
         UI/skins/rome.jpg
         UI/skins/giza.jpg
         UI/skins/aztec.jpg

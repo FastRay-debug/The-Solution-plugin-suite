@@ -135,7 +135,7 @@ Nothing is removed from this list; items only move from ☐ to ✅. Build order 
 - [x] Flip; stems on the DJ decks; tag mute; beat swap from a full song (split the song, swap the beat under its vocal) - done 4 Dec 2026, see "The Crate live tools (4 Dec 2026)"
 - [x] Crate, still to build: DJ automix, controller presets, library import; hum / beatbox search; never miss a take; blind beat battle; artist cue mix; lyrics - done 4 Dec 2026, see "The Crate session tools (4 Dec 2026)"
   (dig history, licence notes, phone swipe, beat galaxy, DJ mode, stems, flip, DJ stems, tag mute and swap from a song are done - see the lines above, the Stems section and 4 Dec 2026)
-- [ ] Impala skin photo for The Crate (uses the '67 GTO faceplate until then)
+- [x] Impala skin photo for The Crate: UI/skins/impala64.jpg ('64 Impala SS lowrider dash, candy purple + gold insert, made on Ryzen9Tower with Qwen-Image from the GTO plate so the GTO socket map fits exactly); new Crates open on it, the GTO stays in the skin menu (4 Dec 2026)
 
 ## The Drive (15th module, remote mix check) - approved, after The Crate
 

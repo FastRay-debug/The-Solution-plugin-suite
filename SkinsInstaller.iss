@@ -44,6 +44,7 @@ Name: "cars\eviltwin"; Description: "'68 Evil Twin"; Types: full custom
 Name: "cars\eldorado59"; Description: "'59 Cadillac Eldorado"; Types: full custom
 Name: "cars\cuda70"; Description: "'70 HEMI 'Cuda"; Types: full custom
 Name: "cars\gto67"; Description: "'67 Pontiac GTO"; Types: full custom
+Name: "cars\impala64"; Description: "'64 Chevy Impala SS (The Crate's faceplate)"; Types: full custom
 Name: "places"; Description: "Places"; Types: full custom
 Name: "places\rome"; Description: "Rome Pantheon"; Types: full custom
 Name: "places\giza"; Description: "Giza Pyramids"; Types: full custom
@@ -67,6 +68,7 @@ Source: "{#Src}\Skins\eviltwin.jpg"; DestDir: "{commonappdata}\Billet Audio Work
 Source: "{#Src}\Skins\eldorado59.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: cars\eldorado59; Flags: ignoreversion
 Source: "{#Src}\Skins\cuda70.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: cars\cuda70; Flags: ignoreversion
 Source: "{#Src}\Skins\gto67.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: cars\gto67; Flags: ignoreversion
+Source: "{#Src}\Skins\impala64.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: cars\impala64; Flags: ignoreversion
 Source: "{#Src}\Skins\rome.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: places\rome; Flags: ignoreversion
 Source: "{#Src}\Skins\giza.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: places\giza; Flags: ignoreversion
 Source: "{#Src}\Skins\aztec.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: places\aztec; Flags: ignoreversion

@@ -3240,7 +3240,7 @@
       delorean:    { img:false, bg:'#111317', accent:'#94A3B8', accent2:'#38BDF8', bezel:'#64748B' },
       nsx91:       { img:false, bg:'#16090B', accent:'#DC2626', accent2:'#FBBF24', bezel:'#27272A' },
       skyline99:   { img:false, bg:'#080E1E', accent:'#2563EB', accent2:'#38BDF8', bezel:'#1E293B' },
-      impala64:    { img:false, bg:'#120C18', accent:'#C084FC', accent2:'#FDE047', bezel:'#D4AF37' },
+      impala64:    { img:true,  bg:'#120C18', accent:'#C084FC', accent2:'#FDE047', bezel:'#D4AF37' , plate:'impala64' },
       cobra65:     { img:false, bg:'#091220', accent:'#38BDF8', accent2:'#F8FAFC', bezel:'#475569' },
       transam77:   { img:false, bg:'#0B0A08', accent:'#D4AF37', accent2:'#F59E0B', bezel:'#78350F' },
       f40:         { img:false, bg:'#180707', accent:'#EF4444', accent2:'#FACC15', bezel:'#450A0A' },
@@ -3632,6 +3632,8 @@
       PLATES['hw_' + id] = hwPlate(id, 'left'); PLATES['hw_' + id + '_f'] = hwPlate(id, 'front'); PLATES['hw_' + id + '_r'] = hwPlate(id, 'right'); ISO_FACE[id] = 'hw_' + id;
       SKINS['hw_' + id] = { img: false, hw: id, bg: h.bg, accent: h.accent, accent2: h.accent2, bezel: h.bezel }; }
     setTimeout(() => { if (!BUILTIN_PLATES) BUILTIN_PLATES = JSON.parse(JSON.stringify(PLATES)); }, 0);
+    // The '64 Impala SS plate was made from the GTO plate, so it shares the GTO's socket map exactly (own copy: maps get edited per skin).
+    PLATES.impala64 = JSON.parse(JSON.stringify(PLATES.gto67));
     function plateFor() { if (isoFace && ISO_FACE[xKey] && PLATES[ISO_FACE[xKey]]) { const k = typeof isoKeyFor === 'function' ? isoKeyFor(isoView) : ISO_FACE[xKey]; return PLATES[k] || PLATES[ISO_FACE[xKey]]; } return PLATES[(SKINS[currentSkin] || {}).plate] || PLATES[currentSkin]; }
     let isoFace = true;
     document.addEventListener('pointerdown', e => { if (globeBig && !e.target.closest('#plate [data-win]')) { globePinned = false; setGlobeBig(false); } }, true);
@@ -5466,7 +5468,7 @@
           window._defaultSkinDone = true;
           // (the 11 Billet hardware units are their modules' own faces; the older photo skins are still in the menu)
           const MODULE_SKIN = { stage: 'hw_stage', bunker: 'camaro71', land: 'hw_land', loft: 'hw_loft', orbit: 'hw_orbit', bridge: 'hw_bridge', void: 'hw_void',
-                                anchor: 'hw_anchor', aether: 'hw_aether', mosaic: 'hw_mosaic', innerspace: 'hw_innerspace', matrix: 'cuda70', scope: 'hw_scope', crate: 'gto67', pitwall: 'pitwall' };
+                                anchor: 'hw_anchor', aether: 'hw_aether', mosaic: 'hw_mosaic', innerspace: 'hw_innerspace', matrix: 'cuda70', scope: 'hw_scope', crate: 'impala64', pitwall: 'pitwall' };
           const k = MODULE_SKIN[xKey];
           if (k && SKINS[k] && skinsEnabled) { const sel = document.getElementById('skinSelect'); if (sel) sel.value = k; applySkin(k); if (hasHardware() && isoFace && sel) sel.value = '__hw'; }
         }
