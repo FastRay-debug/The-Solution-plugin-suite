@@ -365,7 +365,7 @@
                      border-radius: 6px; padding: 7px 9px; margin-bottom: 5px; color: #E5E7EB; cursor: pointer; }
     .fr-hub button:hover { border-color: rgba(255,138,28,0.7); background: rgba(255,138,28,0.08); }
     .fr-hub button b { display: block; font-size: 12px; }
-    .fr-hub button span { display: block; font-size: 10px; color: #94A3B8; margin-top: 2px; }
+    .fr-hub button span { display: block; font-size: 10px; color: #94A3B8; margin-top: 2px; white-space: normal; }
     .fr-hub button.fr-danger b { color: #FCA5A5; }
     .ribbon-title {
       font-weight: 800; letter-spacing: 0.13em; color: var(--gold); font-size: 11px;
@@ -1456,6 +1456,7 @@
       <button class="fr-util" onclick="document.getElementById('fastRayHub').classList.remove('open'); startTour()"><b>🧭 Guided tour</b><span>The real controls, step by step (Ctrl+F1)</span></button>
       <button class="fr-util" onclick="document.getElementById('fastRayHub').classList.remove('open'); openTimeSavers()"><b>⏱ Time-savers</b><span>Copy / send settings, groups, actions, recall, templates (Ctrl+Shift+X)</span></button>
       <button class="fr-util" onclick="document.getElementById('fastRayHub').classList.remove('open'); openBiz()"><b>🛈 Updates &amp; crash reports</b><span>All off until you switch them on (Ctrl+Shift+F)</span></button>
+      <button class="fr-util" onclick="document.getElementById('fastRayHub').classList.remove('open'); openXr()"><b>🥽 Headset over Wi-Fi (VR)</b><span>Your tracks around you in the headset's browser (Ctrl+Alt+Shift+V)</span></button>
     </div>
     <button id="voiceBtn" class="voice-btn" onclick="toggleVoice()" oncontextmenu="event.preventDefault(); openVoiceSettings();" title="Voice control (Shift+V) · right-click for settings">🎤</button>
     <div class="ribbon-title" id="moduleTitle"><span id="secretTrigger" onclick="openSecretMenu(event)" title="Secret Menu" style="cursor:pointer;">T</span><span id="moduleTitleRest" onclick="toggleCalTone()" title="Click title for Tape Calibration Tone (-18 dBFS)">HE SOLUTION · SUITE MODULE</span></div>
@@ -2208,7 +2209,44 @@
       </div>
       <div id="remoteErr" style="font-size:11px;color:#EF4444;"></div>
       <div style="font-size:10px;color:var(--mute);line-height:1.5;">Only devices with the code can connect, and it stops when you press STOP or close the plugin. Use it on your own trusted network (it isn't encrypted). Windows may ask once to allow your DAW through the firewall - allow <b>private networks</b> only.</div>
+      <button onclick="document.getElementById('remoteModal').classList.remove('open'); openXr()" data-tip="Headset over Wi-Fi: your tracks around you in 3D in the headset's own browser (Ctrl+Alt+Shift+V)">🥽 HEADSET OVER WI-FI (VR)…</button>
       <button onclick="document.getElementById('remoteModal').classList.remove('open')">CLOSE</button>
+    </div>
+  </div>
+  <div class="modal" id="xrModal" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="modal-box" style="width:560px;max-width:92vw;">
+      <strong style="color:var(--gold);letter-spacing:0.1em;">HEADSET OVER WI-FI (VR)</strong>
+      <div style="font-size:11px;color:var(--mute);line-height:1.5;">Every Solution track in this session around you in 3D, in the headset's own browser - nothing to install on the headset or the computer. Grab a track to move it; the floating panel turns its main controls. Same Wi-Fi only; off until you switch it on.</div>
+      <button id="xrBtn" onclick="xrToggle()" data-tip="Headset link on / off (Ctrl+Alt+Shift+L)">▶ SWITCH ON (Ctrl+Alt+Shift+L)</button>
+      <div id="xrInfo" style="display:none;flex-direction:column;gap:8px;">
+        <div style="display:flex;gap:14px;align-items:flex-start;">
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">
+            <div style="font-size:11px;color:var(--mute);">1. In the headset's browser, go to:</div>
+            <div id="xrShort" style="font:600 17px monospace;color:var(--accent2);user-select:all;overflow-wrap:anywhere;"></div>
+            <div style="font-size:11px;color:var(--mute);margin-top:4px;">2. Type this code:</div>
+            <div id="xrCode" style="font:700 28px monospace;letter-spacing:0.1em;color:var(--gold);"></div>
+            <div style="font-size:11px;color:var(--mute);margin-top:4px;">Or open the full link (scan the code with a phone, or type it):</div>
+            <div id="xrUrl" style="font:10px monospace;color:var(--accent2);user-select:all;overflow-wrap:anywhere;"></div>
+          </div>
+          <canvas id="xrQr" width="140" height="140" style="flex:0 0 140px;width:140px;height:140px;background:#fff;border-radius:6px;"></canvas>
+        </div>
+        <div id="xrClients" style="font-size:11px;color:var(--accent2);"></div>
+        <div style="font-size:11px;line-height:1.5;border:1px solid #7c5a17;border-radius:8px;padding:8px 10px;">
+          <div style="color:var(--gold);font-weight:700;">FIRST TIME ONLY, in the headset</div>
+          <div>Its browser hides VR on pages that come from your own computer until you allow this address once:</div>
+          <ol style="margin:4px 0;padding-left:20px;">
+            <li>Open <b>chrome://flags</b> in the headset's browser</li>
+            <li>Search for <b>Insecure origins treated as secure</b></li>
+            <li>Type <b id="xrOrigin" style="user-select:all;color:var(--accent2);"></b> in its box</li>
+            <li>Set it to <b>Enabled</b> and tap <b>Relaunch</b></li>
+          </ol>
+          <div>Next time it just works (do it again only if the computer's network address changes).</div>
+        </div>
+        <button onclick="xrNew()" data-tip="A new link and code; the old ones stop working (Ctrl+Alt+Shift+N)">↻ NEW CODE (Ctrl+Alt+Shift+N)</button>
+      </div>
+      <div id="xrMsg" style="font-size:11px;color:var(--mute);"></div>
+      <div style="font-size:10px;color:var(--mute);line-height:1.5;">No sound goes to the headset, and it never touches play / stop - you hear the mix in the studio as always (The Crate's phone monitor can play the artist cue mix in a browser, about 0.3 s late). Local network only and not encrypted: use it on your own Wi-Fi.</div>
+      <button onclick="document.getElementById('xrModal').classList.remove('open')">CLOSE</button>
     </div>
   </div>
 
@@ -3167,7 +3205,8 @@
         <div><h4>IMMERSIVE EXPORT, UPDATES <i>(every plug-in)</i></h4>
           <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>W</kbd> Send to Atmos: every Solution track records while the DAW plays, then objects (ADM BWF) + a speaker bed are written (again = stop and write)</p>
           <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd> Speaker set for a multichannel output (height 9.1-13.1, cinema 7.1.4 / 9.1.6, 22.2)</p>
-          <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> Updates, crash reports &amp; licence (all off) · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> check for a new version now</p></div>
+          <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> Updates, crash reports &amp; licence (all off) · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> check for a new version now</p>
+          <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> Headset over Wi-Fi (VR) panel · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> headset link on / off · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> new headset code</p></div>
         <div><h4>THE PIT WALL <i>(in The Pit Wall)</i></h4>
           <p><kbd>W</kbd> LEVEL IT (press, play the loudest part, press again to lock) · <kbd>Shift</kbd>+<kbd>W</kbd> LEVEL ALL (every Pit Wall in the session)</p>
           <p><kbd>Alt</kbd>+<kbd>R</kbd> SET / RIDE · <kbd>Alt</kbd>+<kbd>1</kbd> target -18 · <kbd>Alt</kbd>+<kbd>2</kbd> target -20 · <kbd>Alt</kbd>+<kbd>X</kbd> Simple / Expert · <kbd>B</kbd> A/B</p>
@@ -4806,6 +4845,7 @@
       if (unit3dOn && !mod && !e.altKey && e.key === 'Escape') { e.preventDefault(); toggleUnit3d(false); return; }
       if (unit3dOn && !mod && !e.altKey && !e.shiftKey && !typing && keyLetter(e) === 'c') { e.preventDefault(); toggleUnit3dControls(); return; }
       if (unit3dOn && !mod && !e.altKey && !typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); window.unit3d.turn(e.key === 'ArrowLeft' ? 30 : -30); return; }
+      if (!typing && e.ctrlKey && e.altKey && e.shiftKey && newKeys4Dec(e)) return;   // Ctrl+Alt+Shift combos first (headset link, speaker sets)
       if (typeof crKey === 'function' && crKey(e)) return;
       if (typeof pwKey === 'function' && pwKey(e)) return;              // The Pit Wall's own keys (only in The Pit Wall)
       if (!typing && newKeys4Dec(e)) return;                             // Send to Atmos, speaker sets, updates / crash reports / licence
@@ -5213,6 +5253,28 @@
     }
     const remoteCmd = (cmd) => { if (window.__JUCE__ && window.__JUCE__.backend) window.__JUCE__.backend.emitEvent('remote', { cmd }); };
     function openRemote() { remoteCmd('status'); renderRemote(); document.getElementById('remoteModal').classList.add('open'); }
+    // ---- Headset over Wi-Fi (VR): the plug-in serves a 3D page to the headset's own browser (off by default)
+    let xrSt = { on: false }, xrQrDrawn = '';
+    const xrCmd = (cmd) => { if (window.__JUCE__ && window.__JUCE__.backend) window.__JUCE__.backend.emitEvent('xr', { cmd }); };
+    function openXr() { xrCmd('status'); renderXr(); document.getElementById('xrModal').classList.add('open'); }
+    function xrToggle() { if (!document.getElementById('xrModal').classList.contains('open')) openXr(); xrCmd('toggle'); }
+    function xrNew() { if (!xrSt.on) { openXr(); flashHint('Switch the headset link on first (Ctrl+Alt+Shift+L)'); return; } xrCmd('new'); openXr(); }
+    function renderXr() {
+      const m = xrSt || { on: false }, $ = (id) => document.getElementById(id);
+      $('xrBtn').textContent = m.on ? '■ SWITCH OFF (Ctrl+Alt+Shift+L)' : '▶ SWITCH ON (Ctrl+Alt+Shift+L)';
+      $('xrBtn').classList.toggle('active', !!m.on);
+      $('xrInfo').style.display = m.on ? 'flex' : 'none';
+      $('xrShort').textContent = m.shortUrl || ''; $('xrCode').textContent = m.code || ''; $('xrUrl').textContent = m.url || ''; $('xrOrigin').textContent = m.origin || '';
+      $('xrClients').textContent = m.on ? (m.clients ? `${m.clients} headset / browser connected` : 'Waiting for the headset…') + ` · ${m.tracks || 0} Solution track${m.tracks === 1 ? '' : 's'} in this session` + (m.lan === false ? ' · no Wi-Fi address found: only this computer can open it' : '') : '';
+      const msg = String(m.msg || ''); $('xrMsg').textContent = msg.replace(/^OK:/, ''); $('xrMsg').style.color = msg && !msg.startsWith('OK:') ? '#EF4444' : '';
+      const cv = $('xrQr'), rows = m.qr;
+      if (cv && Array.isArray(rows) && rows.length && rows.join('') !== xrQrDrawn) {
+        xrQrDrawn = rows.join('');
+        const c = cv.getContext('2d'), n = rows.length, q = 4, cell = Math.floor(cv.width / (n + 2 * q)), off = Math.floor((cv.width - cell * n) / 2);
+        c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = '#000';
+        rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === '1') c.fillRect(off + x * cell, off + y * cell, cell, cell); });
+      }
+    }
     function renderRemote() {
       const m = window._remote || { running: false };
       document.getElementById('remoteBtn').textContent = m.running ? '■ STOP REMOTE' : '▶ START REMOTE';
@@ -5512,6 +5574,7 @@
       window.__JUCE__.backend.addEventListener('alignResult', (msg) => { document.getElementById('alignMsg').textContent = msg; });
       window.__JUCE__.backend.addEventListener('roomList', (m) => { roomList = m || []; renderRooms(); });
       window.__JUCE__.backend.addEventListener('remoteState', (m) => { window._remote = m; renderRemote(); });
+      window.__JUCE__.backend.addEventListener('xrState', (m) => { const msg = m && m.msg; xrSt = Object.assign({}, m || {}, { msg: msg !== undefined ? msg : xrSt.msg }); renderXr(); if (msg) flashHint(String(msg).replace(/^OK:/, '')); });
       window.__JUCE__.backend.addEventListener('characterState', (m) => { window._char = m; renderCharacter(); });
       window.__JUCE__.backend.addEventListener('assistantState', (m) => { window._assist = m; if (document.getElementById('assistModal').classList.contains('open')) renderAssistant(); });
       window.__JUCE__.backend.addEventListener('rack', (m) => {
@@ -6653,12 +6716,15 @@
       ['atmos', 'Ctrl+Alt+W', 'Send to Atmos: every Solution track records while the DAW plays, then this one writes ADM BWF objects + a speaker bed + position files (press again = stop and write)', () => { openAssistant('meta'); atmosToggle(); }],
       ['bizPanel', 'Ctrl+Shift+F', 'Updates, crash reports & licence (all off until you switch them on)', () => openBiz()],
       ['updCheck', 'Ctrl+Shift+U', 'Check for a new version now (only when the update check is switched on)', () => bizCheckNow()],
+      ['xrPanel', 'Ctrl+Alt+Shift+V', 'Headset over Wi-Fi (VR): open the panel - address, code, QR and the one-time headset step', () => openXr()],
+      ['xrLink', 'Ctrl+Alt+Shift+L', 'Headset over Wi-Fi (VR): switch the link on / off (off by default; LAN only)', () => xrToggle()],
+      ['xrNewCode', 'Ctrl+Alt+Shift+N', 'Headset over Wi-Fi (VR): new link and code (the old ones stop working)', () => xrNew()],
       ['spkSet', 'Ctrl+Alt+Shift+W', 'Speaker set for a multichannel output: next one (track layout, height 9.1-13.1, cinema 7.1.4 / 9.1.6, 22.2)', () => spkSetCycle()],
       ['rackHistory', '', 'History of the whole rack', () => openHistory('rack')],
       ...Array.from({ length: 20 }, (_, i) => ['macro' + (i + 1), '', 'Recall macro ' + (i + 1), () => macro(i + 1, false)]),
     ];
     let customKeys = {};                                   // action id -> combo (only the ones the user changed)
-    const NEW_KEYS_4DEC = ['atmos', 'spkSet', 'bizPanel', 'updCheck', 'araPanel'];
+    const NEW_KEYS_4DEC = ['atmos', 'spkSet', 'bizPanel', 'updCheck', 'araPanel', 'xrPanel', 'xrLink', 'xrNewCode'];
     function newKeys4Dec(e) {
       const combo = comboOf(e); if (!combo) return false;
       const a = ACTIONS.find(x => NEW_KEYS_4DEC.includes(x[0]) && keyOf(x) === combo);
