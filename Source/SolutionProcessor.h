@@ -34,6 +34,7 @@
 #include "CinemaTools.h"
 #include "MetadataExport.h"
 #include "AtmosExport.h"
+#include "Business.h"
 #include "BunkerCore.h"
 #include "AnchorCore.h"
 #include "AetherCore.h"
@@ -514,6 +515,10 @@ public:
     static juce::File atmosFolder();
     int atmosCaptureState() const { return atmosCap.getState(); }
     void atmosTick();                                           // the 5 Hz timer: starts the export a second after the DAW stops
+    // Crash reports (off by default; Source/Business.h): a "running" marker while this plug-in is open, removed when it
+    // closes cleanly; markers left behind by a crash become report files in the Logs folder. Nothing is ever sent from here.
+    void bizCrashSet (bool on);
+    bool bizCrashOn() const { return crashOn; }
     // Speaker set for a discrete (N-channel) output: a named set from SpeakerSets.h with the same channel count; "" = the host's layout
     juce::String spatialSetCmd (const juce::String& id);
     juce::String spatialSetId() const { const int i = spatialSetHave.load(); return i >= 0 ? juce::String (SolutionDSP::speakerSets()[(size_t) i].id) : juce::String(); }
@@ -649,7 +654,9 @@ private:
     void atmosFinishHere (bool keep);
     void atmosRender();
     void atmosPush (const juce::AudioBuffer<float>& st, int len);
-    std::atomic<int> spatialSetWant { -1 }, spatialSetSeen { -1 }, spatialSetHave { -1 };   // index into speakerSets(); -1 = the host's layout
+    std::atomic<int> spatialSetWant { -1 }, spatialSetSeen { -1 }, spatialSetHave { -1 };
+    bool crashOn = false;
+    void bizTouch();   // index into speakerSets(); -1 = the host's layout
     bool trajectoryDirty = false;
     juce::uint32 lastTrajPublish = 0;
     void recordTrajectory();
@@ -665,7 +672,7 @@ private:
     void timerCallback() override
     {
         pollSessionRequests();
-        if (++tsTicks % 10 == 0) tsPublish(); else if (tsTicks % 3 == 0) tsPollInbox();
+        if (++tsTicks % 10 == 0) { tsPublish(); bizTouch(); } else if (tsTicks % 3 == 0) tsPollInbox();
         tsSmartPoll();
         pollHistory();
         pollToneJob();

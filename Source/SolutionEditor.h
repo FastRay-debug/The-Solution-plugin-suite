@@ -38,6 +38,12 @@ private:
     void sendRackState();
     void sendRoomResult();
     std::unique_ptr<juce::FileChooser> micFileChooser, referenceChooser, crateChooser;
+    // Updates, crash reports, licence (Source/Business.h; all off until switched on)
+    void handleBiz (const juce::var& d);
+    juce::var bizState (const juce::String& crashText = {});
+    void bizCheckUpdates (bool userAsked);
+    SolutionBiz::UpdateChecker updater;
+    SolutionBiz::UpdateInfo lastUpdate; bool updateAsked = false;
     juce::MemoryBlock crateDropBytes; juce::String crateDropId; int crateDropParts = 0;   // a vocal dropped on the Crate screen, arriving in pieces
     void handleCrateCommand (const juce::var& data);
     void sendCrateList();

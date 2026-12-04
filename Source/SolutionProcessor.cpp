@@ -39,6 +39,7 @@ SolutionAudioProcessor::SolutionAudioProcessor (const juce::String& moduleOverri
         if (moduleId == SolutionDSP::ModuleId::PitWall) { pitClock.tick = [this] { pitTick(); }; pitClock.startTimerHz (20); }   // LEVEL ALL + automation write
         cueClock.tick = [this] { runCues(); tsScenesTick(); tsPlaybackTick(); };
         cueClock.startTimerHz (30);
+        bizCrashSet (SolutionBiz::Settings::load().crashReports);             // off unless switched on in Updates & crash reports
     }
 
     learnableParamIds = {
@@ -60,6 +61,7 @@ SolutionAudioProcessor::~SolutionAudioProcessor()
     stopTimer();
     atmosCancel->store (true); if (atmosThread != nullptr && atmosThread->joinable()) atmosThread->join();   // Send to Atmos still writing
     atmosCap.finish();
+    if (crashOn) SolutionBiz::Crash::markClosed (tsUidStr);              // closed cleanly: no crash report
     remote.reset();      // stop serving before anything it reads goes away
     crateVerCancel.store (true); crateAlive.reset();
     crateVocLib.reset();
@@ -5838,4 +5840,37 @@ juce::String SolutionAudioProcessor::spatialSetCmd (const juce::String& id)
     const int out = getMainBusNumOutputChannels();
     if (out != s.count) return "OK:" + juce::String (s.name) + " is kept - it plays when this track's output has " + juce::String (s.count) + " channels (it has " + juce::String (out) + ")";
     return "OK:Speakers: " + juce::String (s.name);
+}
+
+//==============================================================================
+// Crash reports (off by default)
+namespace
+{
+    juce::String& standaloneModuleName() { static juce::String n; return n; }
+    void standaloneCrashHandler (void*)
+    {   // only installed in the standalone app (a plug-in never takes over its host's crash handling)
+        SolutionBiz::Crash::write (SolutionBiz::Crash::report ("crashed", standaloneModuleName(), "standalone",
+                                                               juce::Time::getMillisecondCounterHiRes() / 1000.0, juce::SystemStats::getStackBacktrace()));
+    }
+}
+
+void SolutionAudioProcessor::bizCrashSet (bool on)
+{
+    if (isMeasurementCopy) return;
+    crashOn = on;
+    if (! on) { SolutionBiz::Crash::markClosed (tsUidStr); return; }
+    SolutionBiz::Crash::collectLeftovers();
+    bizTouch();
+    if (wrapperType == wrapperType_Standalone)
+    {
+        standaloneModuleName() = SolutionDSP::moduleDisplayName (moduleId);
+        juce::SystemStats::setApplicationCrashHandler (standaloneCrashHandler);
+    }
+}
+
+void SolutionAudioProcessor::bizTouch()
+{
+    if (! crashOn || isMeasurementCopy) return;
+    SolutionBiz::Crash::markRunning (tsUidStr, SolutionDSP::moduleDisplayName (moduleId),
+                                     juce::File::getSpecialLocation (juce::File::hostApplicationPath).getFileNameWithoutExtension());
 }

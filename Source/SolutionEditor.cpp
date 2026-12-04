@@ -465,6 +465,7 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
                else if (cmd == "edit") audioProcessor.editCue (t, d.getProperty ("name", {}).toString(), (double) d.getProperty ("fade", -1.0), (double) d.getProperty ("newT", -1.0));
                sendAiState();
            })
+           .withEventListener ("biz", [this] (const juce::var& d) { handleBiz (d); })
            .withEventListener ("atmos", [this] (const juce::var& d)
            {   // Send to Atmos: { what: start / stop / cancel / reveal / bed, id }
                const auto r = audioProcessor.atmosCmd (d);
@@ -757,6 +758,10 @@ SolutionAudioProcessorEditor::SolutionAudioProcessorEditor (SolutionAudioProcess
         sizingByCode = false;
     }
     startTimerHz (60);
+    {   // update check (off by default): at most once a day, only when switched on and an address is set
+        const auto bs = SolutionBiz::Settings::load();
+        if (bs.updateCheck && SolutionBiz::urlOk (bs.updateUrl) && juce::Time::currentTimeMillis() - bs.lastUpdateCheck > 24LL * 3600 * 1000) bizCheckUpdates (false);
+    }
 }
 
 void SolutionAudioProcessorEditor::resized()
@@ -2155,4 +2160,115 @@ void SolutionAudioProcessorEditor::handleTimeSavers (const juce::var& d)
     else if (cmd == "glide") p.tsSetGlide ((double) d.getProperty ("beats", 2.0));
     else if (cmd == "tourDone") { setSuiteSetting ("tourDone", (bool) d.getProperty ("done", true)); return; }
     emitToViews ("tsState", p.tsStateJson());
+}
+
+//==============================================================================
+// Updates, crash reports, licence - every one off until the person switches it on (docs/legal/PRIVACY_DRAFT.md)
+juce::var SolutionAudioProcessorEditor::bizState (const juce::String& crashText)
+{
+    using namespace SolutionBiz;
+    const auto st = Settings::load();
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("version", productVersion()); o->setProperty ("built", licensingBuilt());
+    o->setProperty ("updateCheck", st.updateCheck); o->setProperty ("updateUrl", st.updateUrl); o->setProperty ("lastCheck", (double) st.lastUpdateCheck);
+    o->setProperty ("checking", updater.busy());
+    auto* u = new juce::DynamicObject(); u->setProperty ("ok", lastUpdate.ok); u->setProperty ("newer", lastUpdate.newer); u->setProperty ("latest", lastUpdate.latest);
+    u->setProperty ("url", lastUpdate.url); u->setProperty ("notes", lastUpdate.notes); u->setProperty ("error", lastUpdate.error); u->setProperty ("asked", updateAsked);
+    o->setProperty ("update", juce::var (u));
+    o->setProperty ("crashReports", st.crashReports); o->setProperty ("crashUrl", st.crashUrl);
+    juce::Array<juce::var> list;
+    for (auto& f : Crash::pending())
+    {
+        const auto v = juce::JSON::parse (f); auto* c = new juce::DynamicObject();
+        c->setProperty ("file", f.getFileName()); c->setProperty ("kind", v.getProperty ("kind", {})); c->setProperty ("module", v.getProperty ("module", {}));
+        c->setProperty ("time", v.getProperty ("time", {})); c->setProperty ("version", v.getProperty ("version", {})); list.add (juce::var (c));
+    }
+    o->setProperty ("crashes", list);
+    if (crashText.isNotEmpty()) o->setProperty ("crashText", crashText);
+    const bool enabled = licensingBuilt() && st.licensing;
+    const auto ls = evaluate (enabled, st.licenceKey, publicKey, st.trialStart, st.lastSeen, juce::Time::currentTimeMillis());
+    auto* l = new juce::DynamicObject(); l->setProperty ("enabled", enabled); l->setProperty ("mode", ls.modeName()); l->setProperty ("daysLeft", ls.daysLeft);
+    l->setProperty ("licensee", ls.licensee); l->setProperty ("error", ls.keyError); l->setProperty ("hasKey", juce::String (publicKey).isNotEmpty());
+    l->setProperty ("keySaved", st.licenceKey.isNotEmpty());
+    o->setProperty ("licence", juce::var (l));
+    return juce::var (o);
+}
+
+void SolutionAudioProcessorEditor::bizCheckUpdates (bool userAsked)
+{
+    auto st = SolutionBiz::Settings::load();
+    if (! st.updateCheck) { emitToViews ("bizState", bizState()); emitToViews ("roomNotice", juce::var ("Switch on the update check first (it's off by default)")); return; }
+    if (! SolutionBiz::urlOk (st.updateUrl)) { emitToViews ("roomNotice", juce::var ("Set the update address first (http / https)")); return; }
+    juce::Component::SafePointer<SolutionAudioProcessorEditor> safe (this);
+    updateAsked = userAsked;
+    updater.check (st.updateUrl, SolutionBiz::productVersion(), st.skipVersion, [safe, userAsked] (SolutionBiz::UpdateInfo r)
+    {
+        auto s2 = SolutionBiz::Settings::load(); s2.lastUpdateCheck = juce::Time::currentTimeMillis(); s2.save();
+        if (safe == nullptr) return;
+        safe->lastUpdate = r;
+        safe->emitToViews ("bizState", safe->bizState());
+        if (r.ok && r.newer) safe->emitToViews ("updateNotice", safe->bizState().getProperty ("update", {}));    // a notice; nothing is downloaded
+        else if (userAsked) safe->emitToViews ("roomNotice", juce::var (r.ok ? "You have the latest version (" + SolutionBiz::productVersion() + ")" : r.error));
+    });
+    emitToViews ("bizState", bizState());
+}
+
+void SolutionAudioProcessorEditor::handleBiz (const juce::var& d)
+{
+    using namespace SolutionBiz;
+    const auto cmd = d.getProperty ("cmd", {}).toString();
+    auto st = Settings::load();
+    auto notice = [this] (const juce::String& m) { emitToViews ("roomNotice", juce::var (m)); };
+    auto reportFile = [&d] { const auto n = juce::File::createLegalFileName (d.getProperty ("file", {}).toString());
+                             return n.startsWith ("Crash report") && n.endsWith (".json") ? Crash::logsFolder().getChildFile (n) : juce::File(); };
+    juce::String crashText;
+    if (cmd == "set")
+    {
+        const auto key = d.getProperty ("key", {}).toString(); const auto v = d.getProperty ("value", {});
+        if (key == "updateCheck") st.updateCheck = (bool) v;
+        else if (key == "updateUrl") { const auto u = v.toString().trim(); if (u.isNotEmpty() && ! urlOk (u)) { notice ("That address isn't an http / https link"); emitToViews ("bizState", bizState()); return; } st.updateUrl = u; }
+        else if (key == "crashReports") { st.crashReports = (bool) v; audioProcessor.bizCrashSet (st.crashReports); }
+        else if (key == "crashUrl") { const auto u = v.toString().trim(); if (u.isNotEmpty() && ! urlOk (u)) { notice ("That address isn't an http / https link"); emitToViews ("bizState", bizState()); return; } st.crashUrl = u; }
+        else if (key == "licensing" && licensingBuilt()) { st.licensing = (bool) v; if (st.licensing && st.trialStart == 0) st.trialStart = juce::Time::currentTimeMillis(); }
+        st.save();
+        if (key == "updateCheck" && st.updateCheck && urlOk (st.updateUrl)) bizCheckUpdates (false);
+    }
+    else if (cmd == "check") { bizCheckUpdates (true); return; }
+    else if (cmd == "skip") { st.skipVersion = lastUpdate.latest; st.save(); lastUpdate.newer = false; notice ("Version " + lastUpdate.latest + " won't be shown again"); }
+    else if (cmd == "openUpdate") { if (urlOk (lastUpdate.url)) juce::URL (lastUpdate.url).launchInDefaultBrowser(); }        // the browser opens the page; nothing is installed
+    else if (cmd == "crashShow") { const auto f = reportFile(); crashText = f.existsAsFile() ? f.loadFileAsString() : juce::String ("(that report is gone)"); }
+    else if (cmd == "crashDelete") { const auto f = reportFile(); if (f.existsAsFile()) f.deleteFile(); }
+    else if (cmd == "openLogs") { Crash::logsFolder().createDirectory(); Crash::logsFolder().revealToUser(); }
+    else if (cmd == "crashSend")
+    {
+        const auto f = reportFile();
+        if (! f.existsAsFile()) { notice ("That report is gone"); }
+        else if (! st.crashReports) notice ("Switch on crash reports first (they're off by default)");
+        else if (! urlOk (st.crashUrl)) notice ("Set the crash report address first (http / https)");
+        else
+        {
+            juce::Component::SafePointer<SolutionAudioProcessorEditor> safe (this);
+            const auto url = st.crashUrl;
+            juce::Thread::launch ([safe, f, url]
+            {
+                juce::String err; const bool ok = Crash::send (f, url, err);
+                if (ok) { const auto sent = f.getParentDirectory().getChildFile ("Sent"); sent.createDirectory(); f.moveFileTo (sent.getChildFile (f.getFileName())); }
+                juce::MessageManager::callAsync ([safe, ok, err] { if (safe == nullptr) return; safe->emitToViews ("roomNotice", juce::var (ok ? juce::String ("Crash report sent - thank you") : err)); safe->emitToViews ("bizState", safe->bizState()); });
+            });
+            notice ("Sending the crash report…");
+        }
+    }
+    else if (cmd == "activate")
+    {
+        if (! licensingBuilt()) notice ("Licences aren't used in this build");
+        else
+        {
+            const auto L = verifyKey (d.getProperty ("key", {}).toString(), publicKey, isoDay (juce::Time::getCurrentTime()));
+            if (L.valid) { st.licenceKey = d.getProperty ("key", {}).toString().removeCharacters (" \t\r\n"); st.save(); notice ("Licensed to " + L.licensee + " - thank you"); }
+            else notice (L.error);
+        }
+    }
+    else if (cmd == "removeLicence") { st.licenceKey = {}; st.save(); notice ("Licence key removed from this computer"); }
+    if (licensingBuilt() && st.licensing) { st = Settings::load(); st.lastSeen = std::max (st.lastSeen, juce::Time::currentTimeMillis()); st.save(); }
+    emitToViews ("bizState", bizState (crashText));
 }

@@ -4819,6 +4819,158 @@ static void testSpeakerSetsAndAtmos()
     dir.deleteRecursively();
 }
 
+// A tiny local web server for the update / crash report tests: answers every request with `reply`, keeps what it was sent.
+struct TinyHttp : juce::Thread
+{
+    juce::StreamingSocket listener; int port = 0; juce::String reply, lastRequest; int status = 200; std::atomic<int> hits { 0 };
+    TinyHttp() : juce::Thread ("tiny http") { for (int p = 47810; p < 47860 && port == 0; ++p) if (listener.createListener (p, "127.0.0.1")) port = p; startThread(); }
+    ~TinyHttp() override { signalThreadShouldExit(); listener.close(); stopThread (3000); }
+    void run() override
+    {
+        while (! threadShouldExit())
+        {
+            std::unique_ptr<juce::StreamingSocket> c (listener.waitForNextConnection()); if (c == nullptr) break;
+            juce::MemoryBlock in; char buf[4096]; int want = -1, headEnd = -1;
+            for (int tries = 0; tries < 400; ++tries)
+            {
+                if (c->waitUntilReady (true, 20) <= 0) { if (headEnd >= 0 && (int) in.getSize() >= headEnd + std::max (0, want)) break; continue; }
+                const int n = c->read (buf, sizeof (buf), false); if (n <= 0) break; in.append (buf, (size_t) n);
+                const auto t = in.toString(); headEnd = t.indexOf ("\r\n\r\n"); if (headEnd >= 0) { headEnd += 4; want = 0;
+                    while (t.substring (headEnd, headEnd + 2) == "\r\n") headEnd += 2;   // JUCE's Linux socket fallback (no curl) sends one extra blank line before a POST body
+                    for (auto& l : juce::StringArray::fromLines (t.substring (0, headEnd))) if (l.startsWithIgnoreCase ("Content-Length:")) want = l.fromFirstOccurrenceOf (":", false, false).trim().getIntValue();
+                    if ((int) in.getSize() >= headEnd + want) break; }
+            }
+            lastRequest = in.toString(); ++hits;
+            juce::String r; r << "HTTP/1.1 " << status << " OK\r\nContent-Type: application/json\r\nContent-Length: " << (int) reply.getNumBytesAsUTF8() << "\r\nConnection: close\r\n\r\n" << reply;
+            c->write (r.toRawUTF8(), (int) r.getNumBytesAsUTF8());
+        }
+    }
+};
+
+// Licence keys (signature check), trial, update checker, crash reports - built, tested, switched off by default
+static void testBusiness()
+{
+    std::printf ("Licence, update checker, crash reports (all off by default)...\n");
+    using namespace SolutionBiz;
+    juce::TemporaryFile tmp; const auto dir = tmp.getFile(); dir.createDirectory();
+    Settings::fileOverride() = dir.getChildFile ("business.json"); Crash::folderOverride() = dir.getChildFile ("Logs");
+    {   // defaults: everything off
+        const auto s = Settings::load();
+        EXPECT (! s.updateCheck && ! s.crashReports && ! s.licensing && s.updateUrl.isEmpty() && s.crashUrl.isEmpty(), "every business setting starts OFF");
+        EXPECT (! licensingBuilt(), "the licence activation screen isn't built by default (SOLUTION_LICENSING=OFF)");
+        EXPECT (juce::String (publicKey).isEmpty(), "no licence key pair is in the repo yet (Fast Ray makes his own)");
+        Settings t; t.updateCheck = true; t.updateUrl = "https://example.invalid/u.json"; t.crashUrl = "http://x.invalid/c"; t.save();
+        const auto r = Settings::load(); EXPECT (r.updateCheck && r.updateUrl == t.updateUrl && r.crashUrl == t.crashUrl && ! r.crashReports, "settings round trip");
+        Settings().save();
+    }
+    // ---- versions
+    EXPECT (compareVersions ("1.10.0", "1.9.3") > 0 && compareVersions ("v1.2", "1.2.0") == 0 && compareVersions ("1.4.0-beta2", "1.4.0") < 0 && compareVersions ("1.4.0-beta10", "1.4.0-beta2") > 0
+            && compareVersions ("0.2.0", "0.2.1") < 0 && compareVersions ("2", "1.99.99") > 0 && compareVersions ("1.0.0+build7", "1.0.0") == 0, "version compare (1.10 > 1.9, v-prefix, pre-releases, build tags)");
+    {
+        const auto a = parseUpdate ("{\"latest\":\"0.3.0\",\"url\":\"https://billet.example/dl\",\"notes\":\"New stuff\"}", "0.2.0");
+        EXPECT (a.ok && a.newer && a.latest == "0.3.0" && a.url == "https://billet.example/dl" && a.notes == "New stuff", "update JSON: a newer version is found");
+        EXPECT (parseUpdate ("{\"latest\":\"0.2.0\"}", "0.2.0").ok && ! parseUpdate ("{\"latest\":\"0.2.0\"}", "0.2.0").newer && ! parseUpdate ("{\"latest\":\"0.1.9\"}", "0.2.0").newer, "same or older = no notice");
+        EXPECT (! parseUpdate ("{\"latest\":\"0.3.0\"}", "0.2.0", "0.3.0").newer, "a skipped version isn't shown again");
+        EXPECT (! parseUpdate ("<html>", "0.2.0").ok && ! parseUpdate ("{\"latest\":\"\"}", "0.2.0").ok, "junk answers are refused");
+        EXPECT (parseUpdate ("{\"latest\":\"9\",\"url\":\"javascript:alert(1)\"}", "0.2.0").url.isEmpty(), "only http / https download links are kept");
+        const auto q = updateQuery ("https://billet.example/u.json", "0.2.0").toString (true);
+        EXPECT (q.contains ("product=The") && q.contains ("version=0.2.0") && q.indexOf ("&") == q.lastIndexOf ("&"), "the check sends the product and version, nothing else (%s)", q.toRawUTF8());
+        EXPECT (fetchUpdate ("", "0.2.0").error.isNotEmpty() && fetchUpdate ("ftp://x", "0.2.0").error.isNotEmpty(), "no address = no request");
+        TinyHttp srv; srv.reply = "{\"latest\":\"1.0.0\",\"url\":\"https://billet.example/dl\"}";
+        const auto f = fetchUpdate ("http://127.0.0.1:" + juce::String (srv.port) + "/latest.json", "0.2.0");
+        EXPECT (srv.port > 0 && f.ok && f.newer && f.latest == "1.0.0", "update check over HTTP finds 1.0.0 (%s)", f.error.toRawUTF8());
+        EXPECT (srv.lastRequest.startsWith ("GET /latest.json?product=The") && srv.lastRequest.contains ("version=0.2.0"), "it asked with product + version only");
+        srv.status = 500; EXPECT (! fetchUpdate ("http://127.0.0.1:" + juce::String (srv.port) + "/latest.json", "0.2.0").ok, "a server error is reported, not a fake update");
+        const auto dead = fetchUpdate ("http://127.0.0.1:1/latest.json", "0.2.0", {}, 1500);
+        EXPECT (! dead.ok && dead.error.isNotEmpty(), "unreachable address = a clear message");
+    }
+    // ---- licence keys: a throw-away key pair made here (no private key is stored anywhere)
+    {
+        juce::RSAKey pub, priv; juce::RSAKey::createKeyPair (pub, priv, 1024);
+        const auto P = pub.toString(), Q = priv.toString();
+        const juce::String payload = "v=1\nproduct=The Solution\nlicensee=Test Studio\nid=T-77\nedition=full\nissued=2026-12-04\nexpires=\n";
+        const auto key = signKey (payload, Q);
+        const auto L = verifyKey (key, P, "2026-12-04");
+        EXPECT (key.startsWith ("BAW1-") && L.valid && L.licensee == "Test Studio" && L.id == "T-77" && L.edition == "full", "a signed key checks out (%s)", L.error.toRawUTF8());
+        EXPECT (verifyKey (key.substring (0, 40) + "\n  " + key.substring (40), P, "2026-12-04").valid, "spaces / line breaks from copying don't matter");
+        juce::MemoryBlock pl; unb64url (key.substring (5).upToLastOccurrenceOf (".", false, false), pl);
+        auto forged = pl.toString().replace ("Test Studio", "Someone Else");
+        const auto tampered = "BAW1-" + b64url (forged.toRawUTF8(), forged.getNumBytesAsUTF8()) + "." + key.fromLastOccurrenceOf (".", false, false);
+        EXPECT (! verifyKey (tampered, P, "2026-12-04").valid, "a changed licensee breaks the signature");
+        juce::RSAKey pub2, priv2; juce::RSAKey::createKeyPair (pub2, priv2, 1024);
+        EXPECT (! verifyKey (signKey (payload, priv2.toString()), P, "2026-12-04").valid, "a key signed with another private key is refused");
+        EXPECT (! verifyKey (signKey (payload.replace ("The Solution", "Other Plug-in"), Q), P, "2026-12-04").valid, "a key for another product is refused");
+        const auto exp = signKey (payload.replace ("expires=", "expires=2026-12-01"), Q);
+        EXPECT (! verifyKey (exp, P, "2026-12-04").valid && verifyKey (exp, P, "2026-11-30").valid, "an expiry date is honoured");
+        EXPECT (! verifyKey ("BAW1-@@@.###", P, "2026-12-04").valid && ! verifyKey ("hello", P, "2026-12-04").valid && verifyKey (key, "", "2026-12-04").error.isNotEmpty(),
+                "damaged keys and a build without a public key are refused with a reason");
+        // trial mode
+        const juce::int64 day = 24LL * 3600 * 1000, t0 = juce::Time (2026, 11, 1, 12, 0).toMilliseconds();
+        EXPECT (evaluate (false, key, P, t0, 0, t0).mode == State::off, "licensing switched off = nothing is checked or limited");
+        auto s = evaluate (true, {}, P, t0, 0, t0 + 3 * day + 5);
+        EXPECT (s.mode == State::trial && s.daysLeft == 11, "trial: day 3 of 14 -> 11 days left (%d)", s.daysLeft);
+        EXPECT (evaluate (true, {}, P, t0, 0, t0 + 14 * day + 5).mode == State::trialEnded, "trial ends after 14 days");
+        s = evaluate (true, {}, P, t0, t0 + 20 * day, t0 + 2 * day);
+        EXPECT (s.clockBack && s.mode == State::trialEnded, "turning the clock back doesn't restart the trial");
+        s = evaluate (true, key, P, t0, 0, t0 + 40 * day);
+        EXPECT (s.mode == State::licensed && s.licensee == "Test Studio", "a valid key = licensed, also after the trial");
+        s = evaluate (true, tampered, P, t0, 0, t0 + 1 * day);
+        EXPECT (s.mode == State::trial && s.keyError.isNotEmpty(), "a bad key falls back to the trial and says why");
+    }
+    {   // the Python tool Fast Ray uses makes keys the plug-in accepts (skipped if this machine has no python3)
+        juce::ChildProcess py;
+        const auto tool = juce::File (__FILE__).getParentDirectory().getParentDirectory().getChildFile ("packaging/licence/licence_tool.py");
+        if (tool.existsAsFile() && py.start (juce::StringArray { "python3", "-I", tool.getFullPathName(), "selftest-json" }))
+        {
+            const auto out = py.readAllProcessOutput(); const auto j = juce::JSON::parse (out);
+            if (j.isObject()) EXPECT (verifyKey (j["key"].toString(), j["public"].toString(), "2026-12-04").valid, "a key from packaging/licence/licence_tool.py checks out in the plug-in");
+            else std::printf ("  (python3 licence tool not run: %s)\n", out.substring (0, 80).toRawUTF8());
+        }
+        else std::printf ("  (no python3: licence tool cross-check skipped)\n");
+    }
+    // ---- crash reports
+    {
+        const auto scrubbed = Crash::scrub ("Access violation in C:\\Users\\" + juce::SystemStats::getLogonName() + "\\Music\\My Song.wav at /home/" + juce::SystemStats::getLogonName()
+                                            + "/beats/secret.wav\n3: C:\\Program Files\\Common Files\\VST3\\The Stage.vst3!processBlock + 0x1a\nmail me@example.com");
+        EXPECT (! scrubbed.contains ("Music") && ! scrubbed.contains ("secret.wav") && ! scrubbed.contains ("me@example.com") && ! scrubbed.contains ("Program Files")
+                && scrubbed.contains ("Stage.vst3!processBlock") && (juce::SystemStats::getLogonName().length() <= 2 || ! scrubbed.contains (juce::SystemStats::getLogonName())),
+                "crash text keeps the code location, drops folders, file names, the user name and e-mail (%s)", scrubbed.toRawUTF8());
+        const auto rep = Crash::report ("crashed", "The Stage", "C:\\Users\\x\\DAW\\Host.exe", 12.4, "0: a\n1: b");
+        EXPECT (rep["version"].toString() == productVersion() && rep["module"].toString() == "The Stage" && rep["host"].toString() == "[path]/Host.exe" && rep["stack"].toString().contains ("1: b"),
+                "a report has version, module, host program (no folders) and the stack");
+        const auto js = juce::JSON::toString (rep);
+        EXPECT (! js.containsIgnoreCase ("audio\":") && ! js.contains ("Users"), "no audio and no folders in the report");
+        // markers: a clean close leaves nothing; one left behind (not touched for a while) becomes a report
+        Crash::markRunning ("live-1", "The Loft", "DAW"); Crash::markRunning ("dead-1", "The Void", "DAW");
+        EXPECT (Crash::collectLeftovers() == 0 && Crash::pending().isEmpty(), "running plug-ins are not reported");
+        Crash::marker ("dead-1").setLastModificationTime (juce::Time::getCurrentTime() - juce::RelativeTime::minutes (10));
+        EXPECT (Crash::collectLeftovers() == 1 && Crash::pending().size() == 1 && ! Crash::marker ("dead-1").exists() && Crash::marker ("live-1").exists(), "a plug-in that didn't close cleanly = one report");
+        const auto pend = juce::JSON::parse (Crash::pending()[0]);
+        EXPECT (pend["module"].toString() == "The Void" && pend["kind"].toString() == "closed unexpectedly", "the report names the module and what happened");
+        Crash::markClosed ("live-1"); EXPECT (! Crash::marker ("live-1").exists(), "closing cleanly removes the marker");
+        TinyHttp srv; srv.reply = "{}"; juce::String err;
+        EXPECT (! Crash::send (Crash::pending()[0], "", err) && err.isNotEmpty(), "no address = nothing sent");
+        EXPECT (Crash::send (Crash::pending()[0], "http://127.0.0.1:" + juce::String (srv.port) + "/crash", err), "a report is sent when asked (%s)", err.toRawUTF8());
+        const auto body = srv.lastRequest.fromFirstOccurrenceOf ("\r\n\r\n", false, false).trimCharactersAtStart ("\r\n");
+        EXPECT (srv.lastRequest.startsWith ("POST /crash") && juce::JSON::parse (body)["module"].toString() == "The Void" && body == Crash::pending()[0].loadFileAsString(),
+                "exactly the report file is POSTed, as JSON");
+        // through the plug-in: off by default (no marker); on = a marker while open, gone when it closes cleanly
+        Crash::pending()[0].deleteFile();
+        {
+            SolutionAudioProcessor p ("TheStage");
+            EXPECT (! p.bizCrashOn() && Crash::runningFolder().getNumberOfChildFiles (juce::File::findFiles, "*.txt") == 0, "crash reports off: the plug-in leaves no files");
+        }
+        Settings on; on.crashReports = true; on.save();
+        {
+            SolutionAudioProcessor p ("TheStage");
+            EXPECT (p.bizCrashOn() && Crash::marker (p.tsUid()).existsAsFile(), "crash reports on: a running marker while the plug-in is open");
+        }
+        EXPECT (Crash::runningFolder().getNumberOfChildFiles (juce::File::findFiles, "*.txt") == 0 && Crash::pending().isEmpty(), "closing cleanly: no marker, no report");
+    }
+    Settings::fileOverride() = juce::File(); Crash::folderOverride() = juce::File();
+    dir.deleteRecursively();
+}
+
 static void testDiagnostics()
 {
     std::printf ("Diagnostics: real counters + real system readings\n");
@@ -4933,6 +5085,7 @@ int main()
     testLoftCore();
     testInnerspaceCore();
     testSpeakerSetsAndAtmos();
+    testBusiness();
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(SOLUTION_BUILD_TESTS "Build the automated DSP test program (SuiteTests)" OFF)
+option(SOLUTION_LICENSING "Build the licence activation screen (off until a store is chosen; the licence code is always compiled and tested)" OFF)
 option(BUNDLE_SKINS "Embed skin faceplates in every plugin (OFF = plugins load them from the shared Skins folder)" OFF)
 
 # Persistent dependency cache outside build/ so cleaning build/ never re-downloads JUCE/CLAP/RTNeural
@@ -467,6 +468,7 @@ function(add_solution_module TARGET_NAME PLUGIN_CODE PRODUCT_NAME CLAP_ID)
             JUCE_VST3_CAN_REPLACE_VST2=0
             JUCE_PLUGINHOST_VST3=1
             JUCE_PLUGINHOST_AU=1
+            SOLUTION_LICENSING=$<IF:$<BOOL:${SOLUTION_LICENSING}>,1,0>
             SOLUTION_CEILING_DBFS=-0.5
             SOLUTION_TOOLTIP_DELAY_MS=600
             SOLUTION_BUNDLE_SKINS=${SOLUTION_BUNDLE_SKINS_VAL}
@@ -487,6 +489,7 @@ function(add_solution_module TARGET_NAME PLUGIN_CODE PRODUCT_NAME CLAP_ID)
             juce::juce_dsp
             juce::juce_osc
             juce::juce_gui_extra
+            juce::juce_cryptography
         PUBLIC
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags
@@ -611,5 +614,6 @@ if(SOLUTION_BUILD_TESTS)
         juce::juce_audio_formats
         juce::juce_dsp
         juce::juce_osc
+        juce::juce_cryptography
         juce::juce_recommended_config_flags)
 endif()

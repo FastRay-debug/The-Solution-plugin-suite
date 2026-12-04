@@ -409,6 +409,22 @@
     #unit3dHost .u3d-t { border-radius: 50%; cursor: pointer; border: 2px solid rgba(255,255,255,.35); background: rgba(0,0,0,.25); box-shadow: 0 0 4px rgba(0,0,0,.7); }
     #unit3dHost .u3d-t.on { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 35%, rgba(0,0,0,.2) 60%); box-shadow: 0 0 10px var(--accent); }
     #unit3dHost .u3d-t:hover { border-color: #fff; }
+    #bizModal .biz-p { font-size: 11px; margin: 6px 0 10px; line-height: 1.45; }
+    #bizModal .biz-sec { border: 1px solid var(--bezel); border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; font-size: 11px; }
+    #bizModal .biz-h { display: flex; justify-content: space-between; gap: 8px; color: var(--gold); letter-spacing: .08em; margin-bottom: 4px; }
+    #bizModal .biz-h span { color: var(--mute); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #bizModal .biz-row { display: flex; gap: 6px; align-items: center; margin: 4px 0; line-height: 1.35; }
+    #bizModal .biz-row input[type=text], #bizModal textarea { flex: 1; min-width: 0; font-size: 11px; }
+    #bizModal textarea { width: 100%; font-family: monospace; }
+    #bizModal .biz-l { width: 52px; flex: none; color: var(--mute); }
+    #bizModal .biz-msg { color: var(--mute); line-height: 1.4; overflow-wrap: anywhere; }
+    #bizModal .biz-list > div { display: flex; gap: 6px; align-items: center; margin: 3px 0; }
+    #bizModal .biz-list > div > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute); }
+    #bizModal .biz-pre { max-height: 160px; overflow: auto; font-size: 10px; background: rgba(0,0,0,.3); padding: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    #updToast { position: fixed; right: 12px; bottom: 12px; z-index: 9500; display: flex; gap: 6px; align-items: center; max-width: min(520px, 92vw); padding: 7px 10px; border-radius: 8px;
+                background: rgba(12,14,18,.96); border: 1px solid var(--accent); box-shadow: 0 6px 24px rgba(0,0,0,.6); font-size: 11px; }
+    #updToast span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    #updToast button { flex: none; font-size: 10px; }
     #atmosCard { border: 1px solid var(--bezel); border-radius: 6px; padding: 6px 8px; margin-bottom: 10px; font-size: 11px; background: rgba(0,0,0,.18); }
     #atmosCard .atm-head { display: flex; justify-content: space-between; gap: 8px; color: var(--gold); letter-spacing: .08em; margin-bottom: 4px; }
     #atmosCard .atm-head span { color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -1433,6 +1449,7 @@
       <button class="fr-util" onclick="frHub('keys')"><b>⌨ Shortcuts &amp; Manual</b><span>Everything the keyboard can do</span></button>
       <button class="fr-util" onclick="document.getElementById('fastRayHub').classList.remove('open'); startTour()"><b>🧭 Guided tour</b><span>The real controls, step by step (Ctrl+F1)</span></button>
       <button class="fr-util" onclick="document.getElementById('fastRayHub').classList.remove('open'); openTimeSavers()"><b>⏱ Time-savers</b><span>Copy / send settings, groups, actions, recall, templates (Ctrl+Shift+X)</span></button>
+      <button class="fr-util" onclick="document.getElementById('fastRayHub').classList.remove('open'); openBiz()"><b>🛈 Updates &amp; crash reports</b><span>All off until you switch them on (Ctrl+Shift+F)</span></button>
     </div>
     <button id="voiceBtn" class="voice-btn" onclick="toggleVoice()" oncontextmenu="event.preventDefault(); openVoiceSettings();" title="Voice control (Shift+V) · right-click for settings">🎤</button>
     <div class="ribbon-title" id="moduleTitle"><span id="secretTrigger" onclick="openSecretMenu(event)" title="Secret Menu" style="cursor:pointer;">T</span><span id="moduleTitleRest" onclick="toggleCalTone()" title="Click title for Tape Calibration Tone (-18 dBFS)">HE SOLUTION · SUITE MODULE</span></div>
@@ -2914,6 +2931,35 @@
     </div>
   </div>
 
+  <div class="modal" id="bizModal" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="modal-box" style="width:600px;max-width:94vw;max-height:88vh;overflow-y:auto;">
+      <strong style="color:var(--gold);letter-spacing:0.1em;">🛈 UPDATES, CRASH REPORTS &amp; LICENCE</strong>
+      <div class="dg-hint biz-p">Everything here is <b>off</b> until you switch it on. Nothing about you or your music is ever sent: the update check sends only the product name and version; a crash report is sent only when you press <b>Send</b>. <span id="bizVersion"></span></div>
+      <div class="biz-sec">
+        <div class="biz-h"><b>UPDATES</b><span id="bizUpdState">off</span></div>
+        <label class="biz-row"><input type="checkbox" id="bizUpdOn" onchange="emit('biz', { cmd: 'set', key: 'updateCheck', value: this.checked })"> Check for a new version (at most once a day; it shows a note, it never downloads or installs anything)</label>
+        <div class="biz-row"><span class="biz-l">Address</span><input id="bizUpdUrl" type="text" placeholder="https://…/latest.json (set when a store is chosen)" onchange="emit('biz', { cmd: 'set', key: 'updateUrl', value: this.value })"><button onclick="emit('biz', { cmd: 'check' })" data-tip="Check now (Ctrl+Shift+U)">CHECK NOW</button></div>
+        <div id="bizUpdInfo" class="biz-msg"></div>
+      </div>
+      <div class="biz-sec">
+        <div class="biz-h"><b>CRASH REPORTS</b><span id="bizCrashState">off</span></div>
+        <label class="biz-row"><input type="checkbox" id="bizCrashOn" onchange="emit('biz', { cmd: 'set', key: 'crashReports', value: this.checked })"> Keep a report when a Solution plug-in closes unexpectedly (version, module, host program, system, stack - no audio, no file names, no personal details)</label>
+        <div class="biz-row"><span class="biz-l">Address</span><input id="bizCrashUrl" type="text" placeholder="https://… (where Send goes; set when a store is chosen)" onchange="emit('biz', { cmd: 'set', key: 'crashUrl', value: this.value })"><button onclick="emit('biz', { cmd: 'openLogs' })" data-tip="Open the Logs folder">📂 LOGS</button></div>
+        <div id="bizCrashList" class="biz-list"></div>
+        <pre id="bizCrashText" class="biz-pre" style="display:none"></pre>
+      </div>
+      <div class="biz-sec" id="bizLicSec" style="display:none">
+        <div class="biz-h"><b>LICENCE</b><span id="bizLicState">off</span></div>
+        <label class="biz-row"><input type="checkbox" id="bizLicOn" onchange="emit('biz', { cmd: 'set', key: 'licensing', value: this.checked })"> Use licensing (trial, then a key)</label>
+        <div class="biz-row"><textarea id="bizLicKey" rows="3" placeholder="Paste your licence key (BAW1-…)"></textarea></div>
+        <div class="biz-row"><button onclick="emit('biz', { cmd: 'activate', key: document.getElementById('bizLicKey').value })">ACTIVATE</button><button onclick="emit('biz', { cmd: 'removeLicence' })">REMOVE KEY</button></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:10px;"><button onclick="document.getElementById('bizModal').classList.remove('open')">CLOSE</button></div>
+    </div>
+  </div>
+  <div id="updToast" style="display:none" data-tip="A new version is out. Nothing has been downloaded - the button opens the download page in your browser.">
+    <span id="updToastTxt"></span><button onclick="emit('biz', { cmd: 'openUpdate' }); hideUpdToast()">DOWNLOAD PAGE</button><button onclick="emit('biz', { cmd: 'skip' }); hideUpdToast()">SKIP</button><button onclick="hideUpdToast()">LATER</button>
+  </div>
   <div class="modal" id="lanModal" onclick="if(event.target===this)this.classList.remove('open')">
     <div class="modal-box" style="width:560px;max-height:620px;overflow-y:auto;">
       <strong style="color:var(--gold);letter-spacing:0.1em;">🖧 LAN / LOCAL DSP SERVER</strong>
@@ -3074,6 +3120,10 @@
           <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> Linked group (relative) Off / A-D · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> record / stop an action</p>
           <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> Notes + to-do · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> export the recall sheet · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> session templates</p>
           <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> Smart start (listen &amp; suggest) · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> song-section scenes</p></div>
+        <div><h4>IMMERSIVE EXPORT, UPDATES <i>(every plug-in)</i></h4>
+          <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>W</kbd> Send to Atmos: every Solution track records while the DAW plays, then objects (ADM BWF) + a speaker bed are written (again = stop and write)</p>
+          <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd> Speaker set for a multichannel output (height 9.1-13.1, cinema 7.1.4 / 9.1.6, 22.2)</p>
+          <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> Updates, crash reports &amp; licence (all off) · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> check for a new version now</p></div>
         <div><h4>THE PIT WALL <i>(in The Pit Wall)</i></h4>
           <p><kbd>W</kbd> LEVEL IT (press, play the loudest part, press again to lock) · <kbd>Shift</kbd>+<kbd>W</kbd> LEVEL ALL (every Pit Wall in the session)</p>
           <p><kbd>Alt</kbd>+<kbd>R</kbd> SET / RIDE · <kbd>Alt</kbd>+<kbd>1</kbd> target -18 · <kbd>Alt</kbd>+<kbd>2</kbd> target -20 · <kbd>Alt</kbd>+<kbd>X</kbd> Simple / Expert · <kbd>B</kbd> A/B</p>
@@ -5366,6 +5416,8 @@
       });
       window.__JUCE__.backend.addEventListener('roomNotice', (msg) => flashHint(msg));
       window.__JUCE__.backend.addEventListener('atmosNotice', (msg) => flashHint(String(msg).replace(/^OK:/, '')));
+      window.__JUCE__.backend.addEventListener('bizState', (b) => bizRender(b));
+      window.__JUCE__.backend.addEventListener('updateNotice', (u) => showUpdToast(u));
       window.__JUCE__.backend.addEventListener('plateMaps', (all) => applyPlateMaps(all));
       window.__JUCE__.backend.addEventListener('uiSize', (p) => showUiSize(+p || 100));
       // Skin Studio: skins sent from a phone (any plugin) show up in every plugin's skin list.
@@ -6512,6 +6564,8 @@
       ['aiMood', '', 'AI Analyze: emotional resonance', () => openAssistant('mood')],
       ['aiMeta', '', 'AI Analyze: metadata embedding', () => openAssistant('meta')],
       ['atmos', 'Ctrl+Alt+W', 'Send to Atmos: every Solution track records while the DAW plays, then this one writes ADM BWF objects + a speaker bed + position files (press again = stop and write)', () => { openAssistant('meta'); atmosToggle(); }],
+      ['bizPanel', 'Ctrl+Shift+F', 'Updates, crash reports & licence (all off until you switch them on)', () => openBiz()],
+      ['updCheck', 'Ctrl+Shift+U', 'Check for a new version now (only when the update check is switched on)', () => bizCheckNow()],
       ['spkSet', 'Ctrl+Alt+Shift+W', 'Speaker set for a multichannel output: next one (track layout, height 9.1-13.1, cinema 7.1.4 / 9.1.6, 22.2)', () => spkSetCycle()],
       ['rackHistory', '', 'History of the whole rack', () => openHistory('rack')],
       ...Array.from({ length: 20 }, (_, i) => ['macro' + (i + 1), '', 'Recall macro ' + (i + 1), () => macro(i + 1, false)]),
@@ -6910,6 +6964,34 @@
       if (a.phase === 'collecting' || a.phase === 'writing') { flashHint('Send to Atmos is writing the files - one moment'); return; }
       emit('atmos', { what: 'start' });
     }
+    // ===================== UPDATES, CRASH REPORTS, LICENCE (all off until switched on) =====================
+    let bizLast = {};
+    function openBiz() { document.getElementById('bizModal').classList.add('open'); emit('biz', { cmd: 'get' }); }
+    function bizCheckNow() { emit('biz', { cmd: 'check' }); flashHint(bizLast.updateCheck ? 'Checking for a new version…' : 'Switch on the update check first (Ctrl+Shift+F)'); if (!bizLast.updateCheck) openBiz(); }
+    function bizRender(b) {
+      bizLast = b || {}; const $ = (id) => document.getElementById(id);
+      $('bizVersion').textContent = 'This is version ' + (b.version || '?') + '.';
+      $('bizUpdOn').checked = !!b.updateCheck; if (document.activeElement !== $('bizUpdUrl')) $('bizUpdUrl').value = b.updateUrl || '';
+      $('bizCrashOn').checked = !!b.crashReports; if (document.activeElement !== $('bizCrashUrl')) $('bizCrashUrl').value = b.crashUrl || '';
+      const u = b.update || {};
+      $('bizUpdState').textContent = !b.updateCheck ? 'off' : b.checking ? 'checking…' : u.ok ? (u.newer ? 'NEW: ' + u.latest : 'up to date') : (b.lastCheck ? 'on' : 'on · not checked yet');
+      $('bizUpdInfo').textContent = !b.updateCheck ? 'Off: nothing is asked.' : u.error ? u.error : u.ok ? (u.newer ? 'Version ' + u.latest + ' is out' + (u.notes ? ': ' + u.notes : '') : 'You have the latest version.') : (b.updateUrl ? 'Checks once a day when a Solution plug-in opens.' : 'Set the address first.');
+      $('bizCrashState').textContent = !b.crashReports ? 'off' : (b.crashes || []).length + ' report' + ((b.crashes || []).length === 1 ? '' : 's');
+      const list = (b.crashes || []).map(c => `<div><span>${escapeHtml(c.module || '?')} · ${escapeHtml(c.kind || '')} · ${escapeHtml(String(c.time || '').replace('T', ' ').slice(0, 16))} · v${escapeHtml(c.version || '?')}</span>`
+        + `<button onclick="emit('biz', { cmd: 'crashShow', file: '${escapeHtml(c.file)}' })">SHOW</button><button onclick="emit('biz', { cmd: 'crashSend', file: '${escapeHtml(c.file)}' })">SEND</button><button onclick="emit('biz', { cmd: 'crashDelete', file: '${escapeHtml(c.file)}' })">DELETE</button></div>`).join('');
+      if ($('bizCrashList').dataset.h !== list) { $('bizCrashList').innerHTML = list || '<div><span>No reports.</span></div>'; $('bizCrashList').dataset.h = list; }
+      $('bizCrashText').style.display = b.crashText ? 'block' : 'none'; if (b.crashText) $('bizCrashText').textContent = b.crashText;
+      const L = b.licence || {};
+      $('bizLicSec').style.display = b.built ? '' : 'none';          // the activation screen only exists in a licensing build
+      $('bizLicOn').checked = !!L.enabled;
+      $('bizLicState').textContent = !L.enabled ? 'off' : L.mode === 'licensed' ? 'licensed to ' + (L.licensee || '?') : L.mode === 'trial' ? 'trial · ' + L.daysLeft + ' days left' : L.mode === 'trial ended' ? 'trial ended' : L.mode;
+    }
+    function showUpdToast(u) {
+      if (!u || !u.newer) return;
+      document.getElementById('updToastTxt').textContent = 'The Solution ' + u.latest + ' is out' + (u.notes ? ' - ' + u.notes : '') + '. Nothing was downloaded.';
+      document.getElementById('updToast').style.display = 'flex';
+    }
+    function hideUpdToast() { document.getElementById('updToast').style.display = 'none'; }
     // ===================== FOLEY FROM PICTURE (The Aether) =====================
     let foleyVid = null, foleyPrev = null, foleyAvg = 0.02, foleyCx = 0.5, foleyLast = 0, foleyStream = null;
     function foleyLoad(inp) {
