@@ -10,6 +10,7 @@
 
 #include "../Source/ModuleEngines.h"
 #include "../Source/SolutionProcessor.h"
+#include "../Source/PitWallFiles.h"
 #include "../Source/SkinStore.h"
 #include "../Source/SystemMonitor.h"
 #include "../Source/Vendor.h"
@@ -3259,6 +3260,36 @@ static void testCrateClipAudio()
     dir.deleteRecursively();
 }
 
+static void testPitWallFiles()
+{
+    std::printf ("The Pit Wall app: a file goes to -18 in a Gain staged folder, the original is untouched\n");
+    auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("pitwall_files_test"); dir.deleteRecursively(); dir.createDirectory();
+    const double fs = 44100.0; const int n = (int) (3 * fs);
+    juce::AudioBuffer<float> b (2, n); for (int c = 0; c < 2; ++c) for (int i = 0; i < n; ++i) b.setSample (c, i, 0.05f * (float) std::sin (2 * juce::MathConstants<double>::pi * 330.0 * i / fs));
+    auto in = dir.getChildFile ("vocal take.wav");
+    { juce::WavAudioFormat wav; auto* os = new juce::FileOutputStream (in);
+      std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os, fs, 2, 24, {}, 0)); w->writeFromAudioSampleBuffer (b, 0, n); }
+    const auto before = in.getSize(); const auto beforeHash = in.hashCode64();
+    juce::AudioFormatManager fm; fm.registerBasicFormats();
+    SolutionDSP::PitWallCore::Params p;
+    const auto r = PitWallFiles::processFile (in, p, fm);
+    EXPECT (r.ok, "the file was levelled (%s)", r.message.toRawUTF8());
+    EXPECT (r.out == dir.getChildFile ("Gain staged").getChildFile ("vocal take.wav"), "it lands in Gain staged with the same name");
+    EXPECT (in.getSize() == before && in.hashCode64() == beforeHash, "the original file is untouched");
+    std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (r.out));
+    EXPECT (rd != nullptr && rd->bitsPerSample == 24 && (int) rd->numChannels == 2, "same format: 24-bit stereo WAV");
+    if (rd != nullptr)
+    {
+        juce::AudioBuffer<float> o (2, n); rd->read (&o, 0, n, 0, true, true);
+        double ms = 0; for (int c = 0; c < 2; ++c) for (int i = 0; i < n; ++i) ms += (double) o.getSample (c, i) * o.getSample (c, i);
+        const double db = 10 * std::log10 (ms / (2.0 * n));
+        std::printf ("  -29 dBFS RMS in -> %.2f dBFS RMS out\n", db);
+        EXPECT (std::abs (db + 18.0) < 0.1, "the output sits at -18 dBFS RMS");
+    }
+    EXPECT (PitWallFiles::outputFor (dir.getChildFile ("beat.mp3")).getFileName() == "beat.wav", "MP3s come out as WAV (no built-in MP3 encoder)");
+    rd.reset(); dir.deleteRecursively();
+}
+
 static void testPitWallCore()
 {
     std::printf ("The Pit Wall: off = untouched, only gain, SET learns and sleeps, RIDE follows, ceiling, gate, freeze, offline\n");
@@ -3741,6 +3772,7 @@ int main()
     testCrateDj();
     testCrateAlign();
     testPitWallCore();
+    testPitWallFiles();
     testPitWallPlugin();
     testLoftCore();
     testInnerspaceCore();

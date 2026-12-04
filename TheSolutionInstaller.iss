@@ -53,6 +53,7 @@ Name: "formats\aax";        Description: "AAX  (Pro Tools)";                    
 #endif
 Name: "formats\standalone"; Description: "Standalone apps + Start Menu shortcuts"; Types: full
 Name: "utility";            Description: "Solution Utility (diagnostics: CPU cores, GPU, every Solution plugin)"; Types: full custom
+Name: "pitwallapp";         Description: "The Pit Wall app: level whole files to -18 / -20, right-click menu on audio files, watch folder"; Types: full custom
 Name: "skins";              Description: "Default skin (more skins + the Skin Editor: separate Skins installer)"; Types: full custom
 Name: "facetrack";          Description: "Webcam head tracking (offline face model, about 23 MB)"; Types: full custom
 Name: "models3d";           Description: "3D models: every unit in real 3D, plus The Crate's real turntables and mixer (about 54 MB)"; Types: full custom
@@ -122,6 +123,8 @@ Type: dirifempty; Name: "{commoncf64}\CLAP\Fast Ray Media"
 ; Clean up leftovers: kept with the suite (Start menu + uninstaller) and run before installing (the "cleanold" task)
 Source: "packaging\cleanup\SolutionCleanup.ps1"; DestDir: "{app}\Cleanup"; Flags: ignoreversion
 Source: "packaging\cleanup\SolutionCleanup.ps1"; Flags: dontcopy
+Source: "{#Src}\PitWall\Pit Wall.exe"; DestDir: "{app}\PitWall"; Components: pitwallapp; Flags: ignoreversion skipifsourcedoesntexist
+Source: "docs\legal\*"; DestDir: "{app}\Licenses"; Flags: ignoreversion recursesubdirs
 Source: "{#Src}\Utility\Solution Utility.exe"; DestDir: "{app}\Utility"; Components: utility; Flags: ignoreversion skipifsourcedoesntexist
 ; The Bunker
 Source: "{#Src}\VST3\The Bunker.vst3\*"; DestDir: "{commoncf64}\VST3\The Solution\The Bunker.vst3"; Components: formats\vst3 and modules\bunker; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
@@ -237,7 +240,85 @@ Source: "packaging\models3d\*.glb"; DestDir: "{commonappdata}\Billet Audio Works
 ; AI stems (off unless ticked): the setup, its cleanup and the helper script. The model itself is fetched by the setup.
 Source: "packaging\ai-stems\*"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\AI Stems"; Components: aistems; Flags: ignoreversion
 
+
+[Registry]
+; The Pit Wall right-click menu on audio files: The Pit Wall > Level to -18 / Level to -20 / Custom... (removed on uninstall)
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wav\shell\BilletPitWall"; ValueType: string; ValueName: "MUIVerb"; ValueData: "The Pit Wall"; Components: pitwallapp; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wav\shell\BilletPitWall"; ValueType: string; ValueName: "SubCommands"; ValueData: ""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wav\shell\BilletPitWall"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\PitWall\Pit Wall.exe"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wav\shell\BilletPitWall\shell\1_18"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Level to -18"; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wav\shell\BilletPitWall\shell\1_18\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --target -18 ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wav\shell\BilletPitWall\shell\2_20"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Level to -20"; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wav\shell\BilletPitWall\shell\2_20\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --target -20 ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wav\shell\BilletPitWall\shell\3_custom"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Custom..."; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wav\shell\BilletPitWall\shell\3_custom\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --custom ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aif\shell\BilletPitWall"; ValueType: string; ValueName: "MUIVerb"; ValueData: "The Pit Wall"; Components: pitwallapp; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aif\shell\BilletPitWall"; ValueType: string; ValueName: "SubCommands"; ValueData: ""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aif\shell\BilletPitWall"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\PitWall\Pit Wall.exe"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aif\shell\BilletPitWall\shell\1_18"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Level to -18"; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aif\shell\BilletPitWall\shell\1_18\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --target -18 ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aif\shell\BilletPitWall\shell\2_20"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Level to -20"; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aif\shell\BilletPitWall\shell\2_20\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --target -20 ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aif\shell\BilletPitWall\shell\3_custom"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Custom..."; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aif\shell\BilletPitWall\shell\3_custom\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --custom ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aiff\shell\BilletPitWall"; ValueType: string; ValueName: "MUIVerb"; ValueData: "The Pit Wall"; Components: pitwallapp; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aiff\shell\BilletPitWall"; ValueType: string; ValueName: "SubCommands"; ValueData: ""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aiff\shell\BilletPitWall"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\PitWall\Pit Wall.exe"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aiff\shell\BilletPitWall\shell\1_18"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Level to -18"; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aiff\shell\BilletPitWall\shell\1_18\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --target -18 ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aiff\shell\BilletPitWall\shell\2_20"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Level to -20"; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aiff\shell\BilletPitWall\shell\2_20\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --target -20 ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aiff\shell\BilletPitWall\shell\3_custom"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Custom..."; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.aiff\shell\BilletPitWall\shell\3_custom\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --custom ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.flac\shell\BilletPitWall"; ValueType: string; ValueName: "MUIVerb"; ValueData: "The Pit Wall"; Components: pitwallapp; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.flac\shell\BilletPitWall"; ValueType: string; ValueName: "SubCommands"; ValueData: ""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.flac\shell\BilletPitWall"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\PitWall\Pit Wall.exe"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.flac\shell\BilletPitWall\shell\1_18"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Level to -18"; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.flac\shell\BilletPitWall\shell\1_18\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --target -18 ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.flac\shell\BilletPitWall\shell\2_20"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Level to -20"; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.flac\shell\BilletPitWall\shell\2_20\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --target -20 ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.flac\shell\BilletPitWall\shell\3_custom"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Custom..."; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.flac\shell\BilletPitWall\shell\3_custom\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --custom ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.ogg\shell\BilletPitWall"; ValueType: string; ValueName: "MUIVerb"; ValueData: "The Pit Wall"; Components: pitwallapp; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.ogg\shell\BilletPitWall"; ValueType: string; ValueName: "SubCommands"; ValueData: ""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.ogg\shell\BilletPitWall"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\PitWall\Pit Wall.exe"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.ogg\shell\BilletPitWall\shell\1_18"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Level to -18"; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.ogg\shell\BilletPitWall\shell\1_18\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --target -18 ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.ogg\shell\BilletPitWall\shell\2_20"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Level to -20"; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.ogg\shell\BilletPitWall\shell\2_20\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --target -20 ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.ogg\shell\BilletPitWall\shell\3_custom"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Custom..."; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.ogg\shell\BilletPitWall\shell\3_custom\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --custom ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.mp3\shell\BilletPitWall"; ValueType: string; ValueName: "MUIVerb"; ValueData: "The Pit Wall"; Components: pitwallapp; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.mp3\shell\BilletPitWall"; ValueType: string; ValueName: "SubCommands"; ValueData: ""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.mp3\shell\BilletPitWall"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\PitWall\Pit Wall.exe"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.mp3\shell\BilletPitWall\shell\1_18"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Level to -18"; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.mp3\shell\BilletPitWall\shell\1_18\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --target -18 ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.mp3\shell\BilletPitWall\shell\2_20"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Level to -20"; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.mp3\shell\BilletPitWall\shell\2_20\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --target -20 ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.mp3\shell\BilletPitWall\shell\3_custom"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Custom..."; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.mp3\shell\BilletPitWall\shell\3_custom\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --custom ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.m4a\shell\BilletPitWall"; ValueType: string; ValueName: "MUIVerb"; ValueData: "The Pit Wall"; Components: pitwallapp; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.m4a\shell\BilletPitWall"; ValueType: string; ValueName: "SubCommands"; ValueData: ""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.m4a\shell\BilletPitWall"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\PitWall\Pit Wall.exe"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.m4a\shell\BilletPitWall\shell\1_18"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Level to -18"; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.m4a\shell\BilletPitWall\shell\1_18\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --target -18 ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.m4a\shell\BilletPitWall\shell\2_20"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Level to -20"; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.m4a\shell\BilletPitWall\shell\2_20\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --target -20 ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.m4a\shell\BilletPitWall\shell\3_custom"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Custom..."; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.m4a\shell\BilletPitWall\shell\3_custom\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --custom ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wma\shell\BilletPitWall"; ValueType: string; ValueName: "MUIVerb"; ValueData: "The Pit Wall"; Components: pitwallapp; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wma\shell\BilletPitWall"; ValueType: string; ValueName: "SubCommands"; ValueData: ""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wma\shell\BilletPitWall"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\PitWall\Pit Wall.exe"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wma\shell\BilletPitWall\shell\1_18"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Level to -18"; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wma\shell\BilletPitWall\shell\1_18\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --target -18 ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wma\shell\BilletPitWall\shell\2_20"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Level to -20"; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wma\shell\BilletPitWall\shell\2_20\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --target -20 ""%1"""; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wma\shell\BilletPitWall\shell\3_custom"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Custom..."; Components: pitwallapp
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wma\shell\BilletPitWall\shell\3_custom\command"; ValueType: string; ValueName: ""; ValueData: """{app}\PitWall\Pit Wall.exe"" --custom ""%1"""; Components: pitwallapp
+
 [Icons]
+Name: "{group}\The Pit Wall (level files)"; Filename: "{app}\PitWall\Pit Wall.exe"; Components: pitwallapp
+Name: "{group}\Licences and credits"; Filename: "{app}\Licenses"
 Name: "{group}\Solution Utility"; Filename: "{app}\Utility\Solution Utility.exe"; Components: utility
 Name: "{group}\The Bunker"; Filename: "{app}\Standalone\The Bunker.exe"; Components: formats\standalone and modules\bunker; Check: StandaloneExists('The Bunker')
 Name: "{group}\The Stage"; Filename: "{app}\Standalone\The Stage.exe"; Components: formats\standalone and modules\stage; Check: StandaloneExists('The Stage')

@@ -367,3 +367,11 @@ Automatic gain staging, its own plug-in ("The Pit Wall", code Ptw1, CLAP com.fas
 - [ ] Not in the plug-in: writing the gain as DAW clip gain needs ARA (separate item)
 - [ ] Not in the plug-in: render a whole file at the right level to a new file - done by the separate right-click tool / standalone app (separate item; PitWallCore::gainForBuffer is ready for it)
 - [ ] Photo plates, 3D model and look-inside for The Pit Wall (none yet)
+
+## The Pit Wall app (4 Dec 2026)
+- [x] Standalone app (Source/PitWallApp.cpp, target PitWallApp, "Pit Wall.exe"): drop files / folders, -18 / -20 / Custom, LEVEL THEM
+- [x] Windows right-click menu on WAV / AIFF / FLAC / OGG / MP3 / M4A / WMA: The Pit Wall > Level to -18 / -20 / Custom...; progress
+  window that closes itself when done (installer [Registry], removed on uninstall; the cleanup tool removes orphaned entries)
+- [x] Watch folder (new files levelled once they stop growing); results in "Gain staged" next to the originals, originals untouched
+- [x] Numbered logs in %LOCALAPPDATA%\Billet Audio Works\Logs; shortcuts; test (file at -18.00 dBFS RMS, original byte-identical)
+- [x] Installer component "pitwallapp" + Licences and credits (docs/legal -> {app}\Licenses); CI collects Pit Wall.exe

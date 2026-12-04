@@ -570,6 +570,26 @@ if(WIN32)
 endif()
 target_link_libraries(SkinEditor PRIVATE SkinEditorUI juce::juce_gui_extra juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
+# 3d. The Pit Wall app - standalone gain staging for files, the Windows right-click menu (-18 / -20 / Custom...)
+#     and the watch folder. Plain JUCE window (no web view). Writes into a "Gain staged" folder; originals untouched.
+juce_add_gui_app(PitWallApp
+    PRODUCT_NAME      "Pit Wall"
+    COMPANY_NAME      "Billet Audio Works"
+    BUNDLE_ID         "com.fastraymedia.thesolution.pitwallapp"
+    ICON_BIG          "${CMAKE_CURRENT_SOURCE_DIR}/UI/icon.png"
+    ICON_SMALL        "${CMAKE_CURRENT_SOURCE_DIR}/UI/icon.png")
+target_sources(PitWallApp PRIVATE Source/PitWallApp.cpp Source/PitWallFiles.h Source/PitWallCore.h)
+target_compile_definitions(PitWallApp PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_USE_FLAC=1
+    JUCE_USE_OGGVORBIS=1
+    JUCE_USE_MP3AUDIOFORMAT=1
+    JUCE_USE_WINDOWS_MEDIA_FORMAT=1
+    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:PitWallApp,JUCE_PRODUCT_NAME>"
+    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:PitWallApp,JUCE_VERSION>")
+target_link_libraries(PitWallApp PRIVATE juce::juce_gui_extra juce::juce_audio_formats juce::juce_dsp juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
 # 4. Automated tests (cmake -B build -DSOLUTION_BUILD_TESTS=ON && cmake --build build --target SuiteTests)
 if(SOLUTION_BUILD_TESTS)
     juce_add_console_app(SuiteTests PRODUCT_NAME "SuiteTests")

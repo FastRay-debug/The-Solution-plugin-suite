@@ -575,9 +575,21 @@ never coloured, squashed or limited. The level it reads is VU-style RMS (300 ms)
 - **The brain**: the first Pit Wall in the session shows a table of every Pit Wall track (name, in, out, gain, locked / riding /
   listening) and **LEVEL ALL** (**Shift+W**): every Pit Wall starts listening; press again and they all lock.
 
-**What's not inside the plug-in (yet):** writing the gain into your DAW's clip gain needs ARA, which is a separate item; and
-"render the whole file at the right level to a new file" is done by the separate right-click tool / standalone app (also a
-separate item). The Pit Wall has no photo faceplate yet: it uses its own racing-orange face.
+**The Pit Wall app (whole files, outside the DAW).** Installed with the suite (Start menu: *The Pit Wall (level files)*).
+- **Right-click any audio file** (WAV, AIFF, FLAC, OGG, MP3, M4A, WMA) → **The Pit Wall** → **Level to -18**, **Level to -20** or
+  **Custom...** (asks for your target). A small progress window shows, then closes by itself when it's done. On Windows 11 the
+  menu is under *Show more options*.
+- The levelled copy goes into a **Gain staged** folder next to the original, with the same name and format (MP3 / M4A / WMA come
+  out as WAV). **Your original is never touched.** One fixed gain per file, peaks kept under -6 dBFS, quiet bits ignored.
+- **The app window:** drop files or folders on it, pick **-18 / -20 / Custom**, press **LEVEL THEM**.
+- **Watch folder:** pick a folder and switch it on: every new audio file that lands there (an export, a bounce) is levelled
+  into its Gain staged folder automatically once it's finished copying.
+- Shortcuts: **Ctrl+O** add files, **Enter** level them, **1** / **2** / **3** target -18 / -20 / custom, **W** watch folder on/off,
+  **Ctrl+Shift+W** pick the watch folder, **Delete** clear the list, **Esc** stop.
+- Every run writes a numbered log: `%LOCALAPPDATA%\Billet Audio Works\Logs\Pit Wall log N.txt` (never deleted).
+
+**What's not inside the plug-in (yet):** writing the gain into your DAW's clip gain needs ARA, which is a separate item.
+The Pit Wall has no photo faceplate yet: it uses its own racing-orange face.
 
 ## 14. Safety, recovery and performance
 

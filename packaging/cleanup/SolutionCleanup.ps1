@@ -144,6 +144,20 @@ if (-not $Test) {
     }
   }
 }
+# The Pit Wall right-click menu entries whose app is gone (failed install, or a copy deleted by hand)
+if (-not $Test) {
+  foreach ($root in @('HKLM:\SOFTWARE\Classes\SystemFileAssociations', 'HKCU:\SOFTWARE\Classes\SystemFileAssociations')) {
+    Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object {
+      $pw = Join-Path $_.PSPath 'shell\BilletPitWall'
+      if (-not (Test-Path $pw)) { return }
+      $cmd = (Get-ItemProperty (Join-Path $pw 'shell\1_18\command') -ErrorAction SilentlyContinue).'(default)'
+      $exe = "$cmd" -replace '^"([^"]+)".*$', '$1'
+      if (-not $exe -or -not (Test-Path -LiteralPath $exe) -or $Mode -eq 'Uninstall') {
+        Add-Found 'registry' ((Get-Item $pw).Name) "The Pit Wall right-click menu entry whose app is gone"
+      }
+    }
+  }
+}
 foreach ($sm in $StartMenus) {
   foreach ($g in @('Fast Ray Media', 'Billet Audio', 'Billet Audio Works', 'The Solution')) {
     $dir = Join-Path $sm $g
