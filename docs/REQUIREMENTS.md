@@ -146,7 +146,8 @@ Nothing is removed from this list; items only move from ☐ to ✅. Build order 
 - [ ] One-click "Send to Atmos" export + extra speaker sets (Auro-3D overheads, cinema arrays)
 - [ ] Licensing, update checker, crash reporting (built switched off until a store is chosen)
 - [ ] Third-party credits file, EULA and privacy drafts, factory presets per module
-- [ ] Skin photo prompts for the remaining slots; standalone Meta Quest over Wi-Fi
+- [ ] Skin photo prompts for the remaining slots
+- [x] Standalone Meta Quest over Wi-Fi - done 4 Dec 2026 ("Headset over Wi-Fi", see below; not yet tried on a real headset)
 
 ## NEW STANDARD (Fast Ray, after The Crate's photoreal rig): hardware looks for every plugin
 Everything we have stays. On top of it, every plugin (all 14, and every future one) gets the Crate treatment, and the user can
@@ -210,6 +211,7 @@ switch between all the looks at any time:
      standalone apps.
   2. If DAW plugin windows block it, VR lives in the standalone apps (Solution Utility / The Garage), linked live to the plugins.
   3. Meta Quest standalone over Wi-Fi: the Quest browser connects to the computer the way the phone remote does.
+     - built 4 Dec 2026 ("Headset over Wi-Fi (VR)", see the dated section below); needs a check on a real headset
 - **Needs:** a headset to test with (ask Fast Ray which one).
 
 ## The Crate - first LUNA test fixes (29 Nov 2026)
@@ -472,3 +474,40 @@ Part 2 of The Crate's 4 Dec batch. Engine in Source/CrateSession.h (hum search, 
       Loft 2.5%, Orbit 2.1%, Bridge 2.9%, Void 2.1%, Anchor 3.0%, Aether 2.5%, Mosaic 2.8%, Innerspace 2.2%, Matrix 2.0%,
       Scope 2.0%, Crate 2.4%, Pit Wall 2.2% (all 15: 36%). About 2% of each is the shared chain every module runs; no module's
       own DSP costs more than ~1% on top, so hand SIMD would save well under 1% per track - skipped, not worth the risk
+
+## Headset over Wi-Fi - standalone Quest headset (4 Dec 2026)
+Nothing installed on the headset or the computer beyond the plug-ins: the headset's own browser opens a page the plug-in serves on
+the local network. Engine Source/XrLink.h (+ routes in Source/RemoteControl.cpp, wiring in SolutionProcessor / SolutionEditor), page
+UI/xr.html + UI/stage3d/xr.js (three.js, bundled to UI/xr.bundle.js; npm run build builds both bundles), panel in UI/index.html.
+- [x] Off by default, never saved as on; LAN only, on the existing remote server (started if needed, port 47790 tried first so the
+      headset's one-time setting keeps working; the phone link, cue monitor and headset share it - the last one off stops it)
+- [x] Opening it: full link /x/<128-bit token>/ (QR code in the panel) or the short address /vr + an 8-character code (31 letters /
+      digits that can't be mixed up, any case / dash; 5 wrong tries lock the form for a minute); NEW CODE kills the old link and code;
+      link off = 404; the headset token doesn't open the paired remote API
+- [x] Immersive WebXR session (ENTER VR, PASSTHROUGH when the browser offers immersive-ar; local-floor, hand tracking optional):
+      every Solution track in the session at its real position (posAz / posEl / posDist -> metres, x right, y up, -z ahead, 0.5-40 m),
+      momentary loudness + true peak as a live halo / label, labels stacked when tracks line up
+- [x] Grab and move: controller trigger / grip or hand pinch (WebXR select / squeeze), ray or reach-in grab, thumbstick pushes /
+      pulls; the page sends metres, the plug-in turns them into stage_azimuth / stage_elevation / stage_distance on that track through
+      the rack's request path (the serving track directly); a full request queue keeps the newest move and retries
+- [x] Floating panel: the focused track's main controls (the Simple-view list per module, published by every copy into its rack slot
+      while any copy serves), trigger on a bar sets it; the plug-in refuses anything else (403) - no transport, presets, monitoring
+- [x] No audio over this link, said plainly in the panel, the page and the manual (The Crate's phone monitor is the way to hear sound
+      on a device, ~0.3 s late)
+- [x] Fallback without WebXR (computer, phone, or the headset before the one-time step): normal 3D view - mouse / touch drag across
+      the floor, Shift / second finger for height, orbit, wheel / pinch zoom, click / list / Tab focus, the same controls panel; labels
+      never on top of each other or the boxes; on a non-secure page the chrome://flags step is shown with the exact address
+- [x] Secure context, solved honestly: the headset browser's "Insecure origins treated as secure" setting with the plug-in's address
+      (one time, explained step by step in the panel, on the page and in the manual). A self-signed HTTPS certificate was not used:
+      the plug-in has no TLS server (JUCE has none; it would need OpenSSL / the OS's TLS added to every plug-in) - so no keys exist
+- [x] Shortcuts (ACTIONS, shortcut sheet, manual; no clashes): Ctrl+Alt+Shift+V panel, Ctrl+Alt+Shift+L link on / off,
+      Ctrl+Alt+Shift+N new code; hub entry and a button in the phone remote panel
+- [x] Tests: SuiteTests testXrLink (position mapping + round trip + clamps, allowed controls, every listed control is a real
+      parameter, short code, routes / 404s / redirect / no transport route, scene with names, positions and live levels, moves and
+      control changes from the page into another track through the remote path, queued move retried, 403 / 400s, code lockout, new
+      code, link off stops the server, shared server with the phone link); tests/ui_xr_page.py (the real engine serving three live
+      tracks via SUITE_XR_SERVE, headless browser: fallback note, drag / Shift-drag / slider change the plug-in, focus, Tab, orbit,
+      zoom, the VR grab and panel code driven with a stand-in controller object, the one-time step on the LAN address, no overlaps at
+      desktop and phone sizes); tests/ui_xr_panel.py (the plug-in panel: keys, hub, address / code / QR / one-time step, no overlaps)
+- [ ] Not tested here: a real headset (none available) - the immersive session itself (controllers, hand pinch, passthrough) has only
+      been exercised through the stand-in controller; a WebXR emulator package could not be installed in this environment

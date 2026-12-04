@@ -23,6 +23,7 @@ Fourteen plugins that share one engine, one look and one set of shortcuts. Learn
    - [Time-savers](#time-savers)
 11. [Surround, Atmos beds and ambisonics](#11-surround-atmos-beds-and-ambisonics)
 12. [Control from anywhere](#12-control-from-anywhere)
+   - [Headset over Wi-Fi (VR in the headset's own browser)](#headset-over-wi-fi-vr-in-the-headsets-own-browser)
 13. [The 15 modules](#13-the-15-modules)
    - [The Crate: swap the beat under your vocals](#the-crate-swap-the-beat-under-your-vocals)
    - [The Pit Wall: automatic gain staging](#the-pit-wall-automatic-gain-staging)
@@ -414,7 +415,60 @@ Things to know (honestly):
 - **Phone or tablet (📱):** control the plugin from a phone on the same Wi-Fi, using a pairing code. Also includes the Mobile Skin
   Studio.
 - **VR:** ENTER VR shows the 3D stage in a headset, using the system's OpenXR runtime. **Display / VR cycle:** **Ctrl+Alt+V**.
+- **Headset over Wi-Fi (Ctrl+Alt+Shift+V):** a standalone headset (for example a Quest headset) shows your tracks around you
+  in its own browser - no cable, no app. See below.
 - **LAN DSP:** offload processing to another computer running Solution Utility.
+
+### Headset over Wi-Fi (VR in the headset's own browser)
+
+Every Solution track in your session floats around you in 3D at its real place (its azimuth, elevation and distance in metres),
+with its live level. Grab one with a controller (or pinch it with your hand) and move it: the track's own position controls
+follow, exactly as if you dragged it on the 3D stage. The floating panel shows the main controls of the track you last touched.
+Nothing gets installed on the headset or on the computer - the plug-in itself serves the page.
+
+**Switch it on.** Billet Audio Works hub → **🥽 Headset over Wi-Fi (VR)** (or the 📱 remote panel → **HEADSET OVER WI-FI**, or
+**Ctrl+Alt+Shift+V**), then **SWITCH ON** (**Ctrl+Alt+Shift+L**). It is **off** every time you open a session; any one Solution
+plug-in can serve it and the page shows every Solution track in the session.
+
+**Open it in the headset.** In the headset's browser go to the short address the panel shows (for example
+`http://192.168.1.20:47790/vr`) and type the 8-character code (like `K7QM-3PXA`; capitals, dash and spaces don't matter).
+On a phone or computer you can scan the QR code or open the full link instead. **↻ NEW CODE** (**Ctrl+Alt+Shift+N**) makes a
+new link and code; the old ones stop working at once. Five wrong codes lock the form for a minute.
+
+**The one-time step in the headset (do this once).** Headset browsers only allow VR on "secure" pages, and a page that comes
+from your own computer over Wi-Fi doesn't count as secure on its own. You tell the headset's browser once that your computer
+is fine:
+
+1. Put the headset on and open its **browser**.
+2. In the address bar type **chrome://flags** and open it.
+3. In the search box at the top type **insecure**. The setting is called **Insecure origins treated as secure**
+   (its code name is `unsafely-treat-insecure-origin-as-secure`).
+4. In the text box under it type the address the plug-in shows under *FIRST TIME ONLY* - for example
+   `http://192.168.1.20:47790` (just the start: `http://`, the numbers, the colon and the port, nothing after it).
+5. Change the setting next to it from *Default* to **Enabled**.
+6. Tap outside the text box, then press **Relaunch** at the bottom. The browser restarts. (If you like, open
+   **chrome://flags** again afterwards and check the address is still there.)
+7. Open the short address again and type the code. Now **ENTER VR** appears (and **PASSTHROUGH**, to see your room).
+
+You only do this again if your computer's network address changes (the plug-in always tries the same port, 47790, so the
+setting keeps working). Until it's done, the page still works as a normal 3D view - it tells you this step right on the page.
+
+**In VR:** point at a track and pull the **trigger** (or pinch with your hand) to grab it; the **grip** grabs too; push the
+thumbstick forward / back to send the track farther / closer while you hold it; let go to drop it. Reach into a track to grab
+it directly. Point at the floating panel and pull the trigger on a bar to set that control (hold and slide). Distances are real
+metres (0.5 to 40 m); the ring on the floor is 2 m.
+
+**Without VR** (a computer, a phone, or before the one-time step): drag a track with the mouse or a finger to move it across the
+floor; **Shift**-drag (or a second finger) to raise or lower it; drag empty space to look around; wheel or pinch to zoom; click a
+track (or pick it in the list) for its controls; **Tab** = next track.
+
+**What it never does:** no sound goes to the headset, and it never touches play / stop or anything else in your DAW - it can only
+move tracks and turn each track's main controls (the same ones as in Simple view). You hear the mix in the studio as always.
+If you want sound on a device, The Crate's phone monitor (artist cue mix) plays in a browser too, about 0.3 s late.
+
+**Good to know:** same Wi-Fi only, and the link isn't encrypted - use it on your own network. Windows may ask once to let your
+DAW through the firewall: allow **private networks**. Moves arrive at the other tracks a few times a second, so a track you
+let go of may glide into place.
 
 ---
 
@@ -935,6 +989,9 @@ on, and stays that way until a store is chosen.
 | Ctrl+Shift+B | Song-section scenes |
 | Ctrl+Alt+W | Send to Atmos: arm every Solution track / stop and write |
 | Ctrl+Alt+Shift+W | Speaker set for a multichannel output: next one |
+| Ctrl+Alt+Shift+V | Headset over Wi-Fi (VR): open the panel (address, code, QR, one-time step) |
+| Ctrl+Alt+Shift+L | Headset over Wi-Fi: link on / off (off by default) |
+| Ctrl+Alt+Shift+N | Headset over Wi-Fi: new link and code (the old ones stop working) |
 | Ctrl+Shift+F | Updates, crash reports & licence (all off) |
 | Ctrl+Alt+Q | Clips from the session (ARA) - The Pit Wall and The Crate |
 | Ctrl+Shift+U | Check for a new version now (when switched on) |
@@ -1136,6 +1193,6 @@ new company name.
 | Update / crash report settings | `%APPDATA%\Billet Audio Works\The Solution\Settings\business.json` | same folder on the Mac |
 | The Crate: DJ controller mappings | `%APPDATA%\Billet Audio Works\The Solution\Crate\Controllers` | `~/Library/Application Support/Billet Audio Works/The Solution/Crate/Controllers` |
 
-Everything stays on your computer. Nothing is sent anywhere (The Crate's phone link, its phone cue monitor and the phone
-remote only serve your own Wi-Fi, and only while you have them on). The only exceptions are ones you switch on yourself: the
+Everything stays on your computer. Nothing is sent anywhere (The Crate's phone link, its phone cue monitor, the phone
+remote and the headset link only serve your own Wi-Fi, and only while you have them on; the headset link saves nothing). The only exceptions are ones you switch on yourself: the
 update check (product name and version only) and a crash report when you press **Send**.
