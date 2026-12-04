@@ -128,7 +128,7 @@ juce::String RemoteServer::previewPage()
      if (r.ok) {
        const i = await r.json();
        document.getElementById('n').textContent = i.name || 'No beat playing';
-       document.getElementById('m').textContent = i.ready ? [i.bpm ? i.bpm + ' BPM' : '', i.key || '', i.seconds ? Math.round(i.seconds) + ' s' : ''].filter(Boolean).join(' · ') : (i.name ? 'getting it ready…' : '');
+       document.getElementById('m').textContent = i.battle ? 'BLIND BATTLE · names are hidden until the vote is done' : i.ready ? [i.bpm ? i.bpm + ' BPM' : '', i.key || '', i.seconds ? Math.round(i.seconds) + ' s' : ''].filter(Boolean).join(' · ') : (i.name ? 'getting it ready…' : '');
        if (i.ready && i.serial !== serial) { if (serial < 0 || a.paused) load(i.serial); else { nb.dataset.s = i.serial; nb.style.display = 'inline-block'; } }
      } else document.getElementById('m').textContent = 'The link was turned off in The Crate';
    } catch (e) { document.getElementById('m').textContent = 'Can't reach the computer - same Wi-Fi?'; }

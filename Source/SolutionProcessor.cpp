@@ -2863,7 +2863,7 @@ void SolutionAudioProcessor::cratePlay (const juce::String& path, bool immediate
         if (restartSpot) crateLoopRestart.store (true);              // hook check / A/B lock: every beat plays the same bars from the top
         crateCore.requestBeat (b.get(), immediate || restartSpot);
         apvts.state.setProperty ("crateBeat", b->path, nullptr);
-        crateDigAdd (b->path, b->name);
+        if (! crateBattle.active()) crateDigAdd (b->path, b->name);     // a blind battle leaves no names in the dig history
         if (crateLib != nullptr) crateLib->notePlayed (b->path);
         if (done) done ({});
     });
@@ -2929,6 +2929,7 @@ juce::String SolutionAudioProcessor::crateRenderClip (double startPpq, double se
 // ---- export pack: one folder to hand to the artist - the beat, its stems, the vocal, a rough mix and a sheet
 juce::String SolutionAudioProcessor::crateExportPack (std::function<void (juce::String, juce::File)> done)
 {
+    if (crateBattle.active()) return "The pack waits until the blind battle ends - its folder and sheet would give the beat away";
     if (crateNow == nullptr) return "Play a beat first - the pack is made from the beat that's playing";
     if (crateLib == nullptr) return "The Crate isn't ready yet";
     if (crateClipBusy.exchange (true)) return "A clip or pack is already being made";
@@ -3872,7 +3873,8 @@ juce::String SolutionAudioProcessor::crateSendToDaw (std::function<void (juce::S
     bars = juce::jlimit (8, 400, bars);
     const int vk = (int) pv ("crate_vocal_key") - 1 >= 0 ? (int) pv ("crate_vocal_key") - 1 : crateVocalKey.load();
     const int heardKey = cp.keyMode == SolutionDSP::Crate::CrateCore::keyMoveBeat && vk >= 0 ? vk : beat->a.key;
-    const auto name = juce::File::createLegalFileName (beat->name + " - " + juce::String (bpm, std::abs (bpm - std::round (bpm)) < 0.05 ? 0 : 1) + " BPM"
+    const auto name = crateBattle.active() ? juce::File::createLegalFileName ("Blind battle - " + crateBattle.hiddenName (beat->path))     // no name, tempo or key while a battle runs
+                                           : juce::File::createLegalFileName (beat->name + " - " + juce::String (bpm, std::abs (bpm - std::round (bpm)) < 0.05 ? 0 : 1) + " BPM"
                                                        + (heardKey >= 0 ? " " + SolutionDSP::Crate::keyName (heardKey) : juce::String()));
     const double sr = preparedSampleRate > 0 ? preparedSampleRate : 48000.0;
     crateSendProgress.store (0.0f);
@@ -3948,7 +3950,12 @@ juce::var SolutionAudioProcessor::cratePreviewInfo() const
 {
     auto* o = new juce::DynamicObject();
     const juce::ScopedLock sl (cratePhoneLock);
-    o->setProperty ("name", cratePhoneName); o->setProperty ("bpm", std::round (cratePhoneBpm * 10.0) / 10.0); o->setProperty ("key", cratePhoneKey);
+    if (crateBattle.active())
+    {   // blind battle: the phone page shows the letter only (no name, tempo or key) - same as the plug-in's screen
+        o->setProperty ("name", "Beat " + (crateBattleLetter >= 0 ? SolutionDSP::Crate::Battle::letter (crateBattleLetter) : juce::String ("?")));
+        o->setProperty ("battle", true);
+    }
+    else { o->setProperty ("name", cratePhoneName); o->setProperty ("bpm", std::round (cratePhoneBpm * 10.0) / 10.0); o->setProperty ("key", cratePhoneKey); }
     o->setProperty ("seconds", cratePhoneSec); o->setProperty ("serial", cratePhoneSerial); o->setProperty ("ready", cratePhoneWav != nullptr);
     return juce::var (o);
 }
@@ -4010,6 +4017,7 @@ juce::String SolutionAudioProcessor::crateFlip (int kind, std::function<void (ju
 {
     if (crateNow == nullptr) return "Play a beat first - Flip makes a new version of the beat that's playing";
     if (crateLib == nullptr) return "The Crate isn't ready yet";
+    if (crateBattle.active()) return "Flip waits until the blind battle ends - its file and note would give the beat away";
     if (crateFlipBusy.exchange (true)) return "Already making a flip - one moment";
     SolutionDSP::Crate::BeatPtr beat = crateNow;
     kind = juce::jlimit (0, (int) SolutionDSP::Crate::Flip::numKinds - 1, kind);
@@ -5356,7 +5364,7 @@ juce::String SolutionAudioProcessor::crateRescue (const juce::var& args)
     if (b - a < (juce::int64) (0.2 * crateRescueRing.sampleRate())) return "Nothing to save yet";
     const auto mark = crateRescueRing.markAt (sec > 0 ? a : juce::jmin (b, a + (juce::int64) (0.5 * crateRescueRing.sampleRate())));   // the bar the singing starts on
     const auto* beat = crateCore.playingBeat();
-    const auto f = crateRescueFolder().getChildFile (SolutionDSP::Crate::RollingTake::fileName (beat != nullptr ? beat->name : juce::String(), mark, juce::Time::getCurrentTime()));
+    const auto f = crateRescueFolder().getChildFile (SolutionDSP::Crate::RollingTake::fileName (beat != nullptr ? crateShownName (beat->path, beat->name) : juce::String(), mark, juce::Time::getCurrentTime()));
     const auto audio = crateRescueRing.read (a, b);
     f.getParentDirectory().createDirectory(); f.deleteFile();
     std::unique_ptr<juce::OutputStream> os (f.createOutputStream()); if (os == nullptr) return "Couldn't write " + f.getFullPathName();

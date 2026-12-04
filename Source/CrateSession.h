@@ -379,6 +379,13 @@ namespace SolutionDSP { namespace Crate {
         int size() const { return paths.size(); }
         static juce::String letter (int i) { return juce::String::charToString ((juce::juce_wchar) ('A' + i)); }
         juce::String pathOf (int letterIdx) const { return letterIdx >= 0 && letterIdx < (int) order.size() ? paths[order[(size_t) letterIdx]] : juce::String(); }
+        int letterOf (const juce::String& path) const
+        {
+            for (int l = 0; l < (int) order.size(); ++l) if (paths[order[(size_t) l]] == path) return l;
+            return -1;
+        }
+        // what a beat may be called anywhere (screens, phone page, file names) while the battle runs: its letter, never its name
+        juce::String hiddenName (const juce::String& path) const { const int l = letterOf (path); return l >= 0 ? "Beat " + letter (l) : juce::String ("Blind battle"); }
         // a vote for the beat behind `letterIdx`: next round (new hidden order) or the end
         bool vote (int letterIdx)
         {

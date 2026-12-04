@@ -367,6 +367,7 @@ public:
     juce::var crateBattleState() const;
     static juce::File crateBattleFolder();
     bool crateBattleHiding() const { return crateBattle.active(); }
+    juce::String crateShownName (const juce::String& path, const juce::String& name) const { return crateBattle.active() ? crateBattle.hiddenName (path) : name; }   // a battle hides every name
     // Artist cue mix: beat / vocal / click / reverb for the artist's headphones: the "Artist cue" output (if the host
     // gives the plug-in its second output) or a phone / LAN monitor through the remote server
     juce::String crateCue (const juce::var& args);              // { on, beat, vocal, click, reverb (dB / 0-1), phone (bool) }

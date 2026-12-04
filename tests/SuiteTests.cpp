@@ -4507,6 +4507,21 @@ static void testCrateSession()
         pumpUntil ([&] { buf.clear(); proc.processBlock (buf, midi); return proc.crateStatus()["beatLevel"].isDouble() && (double) proc.crateStatus()["beatLevel"] > 0.0; }, 15000.0);
         const auto s = proc.crateStatus();
         EXPECT (s["name"].toString() == "Beat A" && s["path"].toString() == "battle:A" && ! s.hasProperty ("bpm") && ! s.hasProperty ("key"), "battle hides the beat: '%s' (no name, path, tempo or key on screen)", s["name"].toString().toRawUTF8());
+        {   // the phone preview link and everything else that could name the beat
+            EXPECT (proc.cratePhoneLink (true).startsWith ("OK:"), "battle: phone link on");
+            pumpUntil ([&] { buf.clear(); proc.processBlock (buf, midi); return (bool) proc.cratePhoneState()["ready"]; }, 60000.0);
+            const auto url = proc.cratePhoneState()["url"].toString();
+            const int port = url.fromFirstOccurrenceOf ("://", false, false).fromFirstOccurrenceOf (":", false, false).getIntValue();
+            const auto path = "/" + url.fromFirstOccurrenceOf ("://", false, false).fromFirstOccurrenceOf ("/", false, false);
+            const auto body = http (port, "GET", path + "info").body; const auto info = juce::JSON::parse (body);
+            EXPECT (info["name"].toString() == "Beat A" && (bool) info["battle"] && ! info.hasProperty ("bpm") && ! info.hasProperty ("key")
+                    && ! body.contains ("One") && ! body.contains ("Two"), "battle: the phone page shows the letter only (%s)", body.toRawUTF8());
+            EXPECT (http (port, "GET", path).body.contains ("BLIND BATTLE"), "battle: the phone page says names are hidden");
+            proc.cratePhoneLink (false);
+            const auto dig = proc.crateStatus()["dig"].toString();
+            EXPECT (! dig.contains ("One") && ! dig.contains ("Two"), "battle: no names in the dig history");
+            EXPECT (proc.crateFlip (0, nullptr).contains ("battle") && proc.crateExportPack (nullptr).contains ("battle"), "battle: flip / pack wait (their files would name the beat)");
+        }
         juce::DynamicObject::Ptr v = new juce::DynamicObject(); v->setProperty ("what", "vote"); v->setProperty ("letter", 0);
         proc.crateBattleCmd (juce::var (v.get())); const auto res = proc.crateBattleCmd (juce::var (v.get()));
         const auto bs = proc.crateBattleState();
