@@ -105,7 +105,7 @@ Nothing is removed from this list; items only move from ☐ to ✅. Build order 
 - [x] Three angles: from the left, straight on, from the right (Ctrl+Alt+←/→, FX → View); the controls never swap places between views.
 - [x] Exploded view (E, chrome stud on the plate, ⇲ EXPLODE): lid, board and five circuit cards fly apart with labels; each card glows with its stage's real activity; click = solo the stage (sub, what the shelf removes, side), double-click = bypass (saved with the session); the SAFETY LIMITER card turns the ceiling off.
 - [x] Halo VU: futuristic ring meter with real VU ballistics replaces the photo gauges.
-- [ ] 3D faces for the other 12 modules (Gemini packs per module, front view included).
+- [x] 3D faces for the other modules: done as the PDF-matched iso plates in three views (1 Dec) plus a real 3D model of every unit (packaging/3d/models, 14 units, 4 Dec)
 
 ## Learning curve & sizing
 - [x] Info strip (describes what's under the mouse), fixed tooltip box (never clipped), words under top-bar icons, Help mode (F1 / ?), hold Ctrl for shortcuts, smart hints, plain-English search intents ("make it wider").
@@ -132,9 +132,9 @@ Nothing is removed from this list; items only move from ☐ to ✅. Build order 
 - [x] Capture the vocal take; versions pack (offline renders + contact sheet); dig history; play counts; beat notes / licence; phone swipe card (keep / skip / next / stars)
 - [x] Beat galaxy: 3D star field (energy / brightness / mood), key colours, fit sizes, constellations to similar beats, pulsing now-playing ring, tour, 2D fallback
 - [x] DJ mode: two decks (stretch, pitch, key lock, sync/master with phase lock, loops, beat jump, hot cues, jog scratch + nudge), 3-band EQ with kills + filter, crossfader curves, FX (echo/reverb/flanger, beat-synced), 8-pad quantised sampler, vocal channel, REC, automix, follow-DAW clock, MIDI-mappable parameters + generic DJ preset, rekordbox / iTunes / Serato import
-- [ ] (rest:), dig history, licence notes UI, phone swipe · beat galaxy · DJ mode
-  (two decks, jog, pitch, loops, FX, sampler, automix, controller presets, library import) · stems (model download, stem control,
-  Flip, tag mute, beat swap from a full song) · hum/beatbox search, never miss a take, blind beat battle, artist cue mix, lyrics
+- [ ] Crate, still to build: Flip; stems on the DJ decks; tag mute; beat swap from a full song (split the song, swap the beat under its vocal);
+  DJ automix, controller presets, library import; hum / beatbox search; never miss a take; blind beat battle; artist cue mix; lyrics
+  (dig history, licence notes, phone swipe, beat galaxy, DJ mode and stems are done - see the lines above and the Stems section)
 - [ ] Impala skin photo for The Crate (uses the '67 GTO faceplate until then)
 
 ## The Drive (15th module, remote mix check) - approved, after The Crate
@@ -243,8 +243,8 @@ switch between all the looks at any time:
 - [x] Matrix photoreal hardware wired live (front view: switches, knobs, scopes, VUs, jacks, patch bay with live cables)
 - [x] Matrix explode (E): faceplate lifts, the real parts fan out, labelled (first-zip parts: enclosure, LFO boards, env board, patch-bay bus, VU block, cables)
 - [x] Matrix VU meters: printed needles removed from the photo; the live needle uses the meter's own pivot and length
-- [ ] Matrix 3D: run matrix_front.png (single image) through Pixal3D / TRELLIS 2 in ComfyUI on Ryzen9Tower (Gemini 'angle' shots drifted into a different machine; not used)
-- [ ] Gemini packs + photoreal faces for the other modules, each per its PDF page
+- [x] Matrix 3D: built on Ryzen9Tower with Pixal3D / TRELLIS 2 (packaging/3d/models/matrix.glb)
+- [x] Photoreal faces for the other modules (replaced the Gemini packs with the PDF-matched plates and real 3D models)
 - [x] The Loft and Innerspace: real DSP of their own (done 1 Dec 2026, commit 5f5b917: LoftCore.h, InnerspaceCore.h, tested)
 - [x] Look remembered: per session, and your last look is the starting look of new copies of each plugin (view, face, skin, size, SPACE, Crate layout)
 - [x] Faceplate flip switches visibly flip in every plugin (the photo's own lever, mirrored), and follow the setting
