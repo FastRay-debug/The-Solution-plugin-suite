@@ -17,8 +17,59 @@
 #include <signalsmith-stretch/signalsmith-stretch.h>
 #include <atomic>
 #include <memory>
+#include <vector>
 
 namespace SolutionDSP { namespace Crate {
+
+    // Song loops (hook check, A/B lock, practice): The Crate's own clock plays [startPpq, startPpq + lenPpq) over and over,
+    // with an optional count-in before it (the beat is silent there and a click counts you in).
+    struct SongLoop
+    {
+        double startPpq = 0.0, lenPpq = 0.0;       // lenPpq 0 = no loop
+        double countInBeats = 0.0;
+        bool countEveryTake = false;               // count in again before every pass
+        bool active() const { return lenPpq > 0.0; }
+        double begin() const { return startPpq - countInBeats; }
+        bool counting (double ppq) const { return active() && countInBeats > 0.0 && ppq < startPpq; }
+        // the clock after `dq` beats from `ppq`; every pass that ends adds one to `takes`
+        double advance (double ppq, double dq, int& takes) const
+        {
+            double q = ppq + dq;
+            if (! active()) return q;
+            const double end = startPpq + lenPpq;
+            for (int guard = 0; q >= end && guard < 64; ++guard)
+            {
+                ++takes;
+                const double over = q - end;
+                q = (countEveryTake && countInBeats > 0.0 ? begin() : startPpq) + over;
+            }
+            return q;
+        }
+    };
+
+    // Producer-tag mute: regions of a beat (file samples) where its vocal stem is taken out, 10 ms ramps each side.
+    struct TagRegion { double startSec = 0, endSec = 0; };
+    struct TagMute
+    {
+        std::vector<std::pair<juce::int64, juce::int64>> r; juce::int64 ramp = 441;
+        static std::shared_ptr<const TagMute> make (const std::vector<TagRegion>& regions, double fs)
+        {
+            auto t = std::make_shared<TagMute>(); t->ramp = juce::jmax ((juce::int64) 1, (juce::int64) (0.01 * fs));
+            for (auto& x : regions) t->r.push_back ({ (juce::int64) (x.startSec * fs), (juce::int64) (x.endSec * fs) });
+            return t;
+        }
+        float gainAt (juce::int64 k) const        // 1 = untouched, 0 = muted
+        {
+            float g = 1.0f;
+            for (auto& [s, e] : r)
+            {
+                if (k < s - ramp || k > e + ramp) continue;
+                if (k >= s && k <= e) return 0.0f;
+                g = juce::jmin (g, k < s ? (float) (s - k) / (float) ramp : (float) (k - e) / (float) ramp);
+            }
+            return g;
+        }
+    };
 
     struct Beat
     {
@@ -31,6 +82,9 @@ namespace SolutionDSP { namespace Crate {
         mutable std::shared_ptr<const StemSet> stemsKeep;
         mutable std::atomic<const StemSet*> stems { nullptr };
         mutable int stemsAsked = -1, stemsUsed = -1;   // the split asked for / the one you got (FAST 0 / CLEAN 1); message thread only
+        // Producer-tag mute regions (published like the stems; the message thread keeps them alive)
+        mutable std::shared_ptr<const TagMute> tagMuteKeep;
+        mutable std::atomic<const TagMute*> tagMute { nullptr };
     };
     using BeatPtr = std::shared_ptr<const Beat>;
 
@@ -41,10 +95,11 @@ namespace SolutionDSP { namespace Crate {
         // Stem levels: when set, every sample read is the file with each stem moved by (its gain - the music gain);
         // the gains glide from g0 (at index 0) to g1 (at index rampLen) so a change never clicks.
         const StemSet* stems = nullptr; std::array<float, 4> g0 { 1, 1, 1, 1 }, g1 { 1, 1, 1, 1 }; int rampLen = 0;
+        const TagMute* mute = nullptr;             // the vocal stem is taken out in these regions (needs `stems`)
         struct Channel
         {
             const float* p; juce::int64 len, start, loopStart, loopLen;
-            const StemSet* st; int ch; const std::array<float, 4>* g0; const std::array<float, 4>* g1; int rampLen;
+            const StemSet* st; int ch; const std::array<float, 4>* g0; const std::array<float, 4>* g1; int rampLen; const TagMute* mute;
             float operator[] (int i) const
             {
                 juce::int64 k = start + i;
@@ -57,7 +112,8 @@ namespace SolutionDSP { namespace Crate {
                     auto gain = [&] (int s) { return (*g0)[(size_t) s] + ((*g1)[(size_t) s] - (*g0)[(size_t) s]) * a; };
                     const float gm = gain (StemSet::music);
                     v *= gm;
-                    for (int s = 0; s < StemSet::numStored; ++s) v += (gain (s) - gm) * st->get (s, ch, k);
+                    const float mg = mute != nullptr ? mute->gainAt (k) : 1.0f;
+                    for (int s = 0; s < StemSet::numStored; ++s) v += (gain (s) * (s == StemSet::vocal ? mg : 1.0f) - gm) * st->get (s, ch, k);
                 }
                 return v;
             }
@@ -65,7 +121,7 @@ namespace SolutionDSP { namespace Crate {
         Channel operator[] (int c) const
         {
             const int ch = juce::jmin (c, b->audio.getNumChannels() - 1);
-            return { b->audio.getReadPointer (ch), (juce::int64) b->audio.getNumSamples(), start, loopStart, loopLen, stems, ch, &g0, &g1, rampLen };
+            return { b->audio.getReadPointer (ch), (juce::int64) b->audio.getNumSamples(), start, loopStart, loopLen, stems, ch, &g0, &g1, rampLen, mute };
         }
     };
 
@@ -90,9 +146,15 @@ namespace SolutionDSP { namespace Crate {
             double pocket = 0.0;              // swing to add to the beat's off-beat 8ths (fraction of a beat): follows the singer's pocket
             const std::int16_t* barMap = nullptr; int barMapLen = 0;   // auto-arrange: song bar -> beat bar (-1 = straight through)
             bool stemsOn = false; std::array<float, 4> stemGain { 1, 1, 1, 1 };   // drums, bass, vocal, music (used once a beat's stems are ready)
+            bool tagMuteOn = false;           // take the producer tag out (the beat's tag regions, once its stems are ready)
         };
         static constexpr int maxBars = 1024;
-        struct Transport { bool playing = false; double ppq = 0.0, bpm = 120.0, beatsPerBar = 4.0; };
+        struct Transport
+        {
+            bool playing = false; double ppq = 0.0, bpm = 120.0, beatsPerBar = 4.0;
+            const SongLoop* loop = nullptr;   // own-clock loop: the block is split exactly where it wraps / the count-in ends
+            bool silent = false;              // (set per chunk) inside the count-in: no beat
+        };
 
         void prepare (double sampleRate, int maxBlock)
         {
@@ -148,12 +210,23 @@ namespace SolutionDSP { namespace Crate {
         // audio thread
         void process (float* l, float* r, int numSamples, const Transport& t, const Params& p, int vocalLatencyReported)
         {
+            const bool looping = t.loop != nullptr && t.loop->active() && t.playing && t.bpm > 1.0;
+            double q = t.ppq; int takes = 0;
             for (int done = 0; done < numSamples; )
             {
-                const int n = juce::jmin (maxN, numSamples - done);
+                int n = juce::jmin (maxN, numSamples - done);
                 Transport tt = t;
-                tt.ppq = t.ppq + done / sr * t.bpm / 60.0;
+                tt.ppq = looping ? q : t.ppq + done / sr * t.bpm / 60.0;
+                if (looping)
+                {   // stop the chunk exactly where the count-in ends or the loop wraps
+                    const double qEnd = q + n / sr * t.bpm / 60.0, end = t.loop->startPpq + t.loop->lenPpq;
+                    double cut = -1.0;
+                    if (q < t.loop->startPpq && qEnd > t.loop->startPpq) cut = t.loop->startPpq; else if (qEnd > end) cut = end;
+                    if (cut > q) n = juce::jlimit (1, n, (int) std::ceil ((cut - q) * 60.0 / t.bpm * sr - 1e-6));
+                    tt.silent = t.loop->counting (q);
+                }
                 processChunk (l + done, r + done, n, tt, p, vocalLatencyReported);
+                if (looping) q = t.loop->advance (q, n / sr * t.bpm / 60.0, takes);
                 done += n;
             }
         }
@@ -194,6 +267,7 @@ namespace SolutionDSP { namespace Crate {
         std::atomic<int> currentDeck { -1 };
         std::atomic<double> posSec { 0.0 }, barsLeft { 0.0 }, shownRate { 1.0 };
         std::atomic<float> shownShift { 0.0f }, beatPeak { 0.0f }, vocalLevel { 0.0f };
+        float beatIn = 1.0f;               // fade back in after a count-in
         juce::SmoothedValue<float> gBeat { 1.0f }, gVocal { 1.0f };
         // vocal ring for key detection
         static constexpr double ringSeconds = 30.0;
@@ -273,7 +347,7 @@ namespace SolutionDSP { namespace Crate {
 
             // ---- beat
             for (auto& b : deckBuf) b.clear (0, n);
-            const bool playing = t.playing && t.bpm > 1.0;
+            const bool playing = t.playing && t.bpm > 1.0;          // in a count-in the decks keep running (muted) so the section starts exactly
             if (! playing) { for (auto& d : decks) d.primed = false; }
             // what the listener hears now was the input `vocalLatencyReported` samples ago: render the beat for that moment
             const double ppq0 = t.ppq - vocalLatencyReported / sr * t.bpm / 60.0;
@@ -317,6 +391,14 @@ namespace SolutionDSP { namespace Crate {
                 bl = xl; br = xr;
             }
             else if (current == 1) { bl = deckBuf[1].getWritePointer (0); br = deckBuf[1].getWritePointer (1); }
+
+            // ---- count-in: the beat is muted; it comes back on the section's first sample with a 3 ms ramp (no click)
+            if (t.silent) { std::fill (bl, bl + n, 0.0f); std::fill (br, br + n, 0.0f); beatIn = 0.0f; }
+            else if (beatIn < 1.0f)
+            {
+                const float step = 1.0f / (float) juce::jmax (1.0, 0.003 * sr);
+                for (int i = 0; i < n; ++i) { beatIn = juce::jmin (1.0f, beatIn + step); bl[i] *= beatIn; br[i] *= beatIn; }
+            }
 
             // ---- low-cut on the beat
             updateHp (p.lowCutHz);
@@ -365,8 +447,11 @@ namespace SolutionDSP { namespace Crate {
             const double bpb = juce::jmax (1.0, t.beatsPerBar);
             const bool alt = p.altBeat != nullptr && p.altBeat == (const void*) &b;
             const double offB = alt ? p.altOffsetBeats : p.offsetBeats, offMs = alt ? p.altOffsetMs : p.offsetMs;
-            auto srcAt = [&] (double q)
+            auto srcAt = [&] (double qIn)
             {
+                double q = qIn;
+                if (t.loop != nullptr && t.loop->active() && q >= t.loop->startPpq + t.loop->lenPpq)      // the look-ahead wraps with the song loop
+                    q = t.loop->startPpq + std::fmod (q - t.loop->startPpq, t.loop->lenPpq);
                 double qq = q - offB;
                 if (p.barMap != nullptr && p.barMapLen > 0 && qq >= 0)
                 {   // auto-arrange: this song bar plays that beat bar
@@ -389,9 +474,11 @@ namespace SolutionDSP { namespace Crate {
             {   // stems: the levels this block glides to (back to the file as it is when stems are off)
                 const StemSet* any = b.stems.load (std::memory_order_acquire);
                 const std::array<float, 4> want = p.stemsOn && any != nullptr ? p.stemGain : std::array<float, 4> { 1, 1, 1, 1 };
+                const TagMute* tm = p.tagMuteOn ? b.tagMute.load (std::memory_order_acquire) : nullptr;
+                const bool muting = tm != nullptr && ! tm->r.empty();
                 if (any == nullptr) d.g = want;
-                if (any == nullptr || (StemSeparator::neutral (d.g) && StemSeparator::neutral (want))) v.stems = nullptr;     // bit-exact file
-                else { v.stems = any; v.g0 = d.g; v.g1 = want; }
+                if (any == nullptr || (StemSeparator::neutral (d.g) && StemSeparator::neutral (want) && ! muting)) v.stems = nullptr;     // bit-exact file
+                else { v.stems = any; v.g0 = d.g; v.g1 = want; v.mute = muting ? tm : nullptr; }
                 d.nextG = want;
             }
             if (p.loop && b.a.bpm > 0)

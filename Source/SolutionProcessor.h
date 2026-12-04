@@ -42,6 +42,8 @@
 #include "CrateDj.h"
 #include "CrateAlign.h"
 #include "CrateAIStems.h"
+#include "CrateLive.h"
+#include "QrCode.h"
 #include "VoidCore.h"
 #include "OrbitCore.h"
 #include "LandCore.h"
@@ -316,6 +318,30 @@ public:
     juce::var crateDjStatus() const;
     bool crateDjMode() const { return crateDjOn.load(); }
     juce::var crateStatus() const;
+    // ---- The Crate live tools (4 Dec 2026). All off until you use them; nothing here is a parameter.
+    // Song loops on The Crate's own clock: hook check (the song's hook), A/B lock (a bar range every beat plays from),
+    // practice (a section with count-in, slow-down and a take counter). mode: 0 off, 1 hook, 2 lock, 3 practice.
+    enum { crateLoopOff = 0, crateLoopHook = 1, crateLoopLock = 2, crateLoopPractice = 3 };
+    juce::String crateLoopSet (int mode, const juce::var& args);
+    int crateLoopModeNow() const { return crateLoopMode.load(); }
+    // Send to DAW: the beat as you hear it, bar 1 on, to Documents/<vendor>/Sent from The Crate (drag it into the DAW)
+    juce::String crateSendToDaw (std::function<void (juce::String, juce::File)> done);
+    juce::File crateLastSent() const { return crateSentFile; }
+    static juce::File crateSentFolder();
+    // Phone preview link (LAN only, off by default): a page on the remote server that plays the current beat
+    juce::String cratePhoneLink (bool on);
+    juce::var cratePhoneState() const;
+    bool cratePreviewAudio (juce::MemoryBlock& out) const;
+    juce::var cratePreviewInfo() const;
+    // Flip: a flipped copy of the playing beat as a new file in the crate (Crate Flips folder), tagged "flip"
+    juce::String crateFlip (int kind, std::function<void (juce::String, juce::File)> done);
+    // Producer-tag mute: on / off, find, mark / unmark at the playing spot (or args.sec / args.len), clear
+    juce::String crateTagMute (const juce::String& what, const juce::var& args);
+    bool crateTagMuteOn() const { return crateTagMuteFlag.load(); }
+    // Beat swap from a full song: split it, keep its vocal (fitted to the session tempo), play it as your vocal
+    juce::String crateSwapFromSong (const juce::File& f, std::function<void (juce::String)> done);
+    // DJ decks: stems per deck (mute / solo / level), using the stems engine + cache
+    juce::String crateDjStems (int deck, const juce::var& args);
     int crateLatency() const { return crateVocalLatOn ? crateCore.vocalShiftLatency() : 0; }
     bool mosaicActive() const { return moduleId == SolutionDSP::ModuleId::Mosaic && apvts.getRawParameterValue ("mosaic_on")->load() > 0.5f; }
     int mosaicLatency() const { return mosaicLatencyOn ? SolutionDSP::MosaicCore::latency() : 0; }
@@ -770,6 +796,26 @@ private:
     std::array<int, 2> crateMapLen {}; std::atomic<int> crateMapActive { 0 }, crateMapSeen { 0 };
     bool crateSetMap (const std::vector<int>& map);
     std::shared_ptr<bool> crateAlive = std::make_shared<bool> (true);
+    // ---- live tools
+    std::atomic<int> crateLoopMode { 0 }, crateLoopTakes { 0 };
+    std::atomic<double> crateLoopStart { 0.0 }, crateLoopLen { 0.0 }, crateLoopCountIn { 0.0 }, crateLoopSpeed { 1.0 };
+    std::atomic<bool> crateLoopEvery { false }, crateLoopRestart { false }, crateLoopCounting { false };
+    juce::File crateSentFile; std::atomic<bool> crateSendBusy { false }; std::atomic<float> crateSendProgress { 0.0f };
+    bool cratePhoneOn = false, cratePhoneStartedRemote = false; juce::String cratePhoneToken, cratePhoneSig;
+    mutable juce::CriticalSection cratePhoneLock; std::shared_ptr<const juce::MemoryBlock> cratePhoneWav;
+    juce::String cratePhoneName, cratePhoneKey; double cratePhoneBpm = 0.0, cratePhoneSec = 0.0; int cratePhoneSerial = 0;
+    std::atomic<bool> cratePhoneBusy { false }; int cratePhoneTicks = 0;
+    void cratePhoneTick();
+    std::atomic<bool> crateFlipBusy { false };
+    std::atomic<bool> crateTagMuteFlag { false }; juce::String crateTagChecked, crateTagNote;
+    std::vector<std::pair<double, std::shared_ptr<const SolutionDSP::Crate::TagMute>>> crateTagGrave;
+    void crateTagPublish (const SolutionDSP::Crate::Beat& b, const std::vector<SolutionDSP::Crate::TagRegion>& r);
+    void crateTagTick();
+    std::atomic<bool> crateSwapBusy { false }; std::atomic<float> crateSwapProgress { 0.0f }; juce::String crateSwapNote;
+    std::array<std::atomic<bool>, 2> crateDjStemBusy {};
+    std::atomic<bool> crateHostPlayingA { false };
+    bool crateRunningHost() const { return crateHostPlayingA.load(); }
+    mutable juce::String cratePhoneQrFor; mutable juce::var cratePhoneQr;
     SolutionDSP::StemSplitter stemSplitter;
     juce::AudioBuffer<float> stemRest;
     SolutionDSP::IntegerDelay restDelay;

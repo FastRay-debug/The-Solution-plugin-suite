@@ -41,6 +41,9 @@ namespace SolutionDSP { namespace Crate {
             std::atomic<bool> scratching { false }; std::atomic<double> scratchPos { 0.0 };   // platter position (seconds)
             std::atomic<double> loopBeats { 0.0 };                  // 0 = no loop
             std::atomic<int> loopSerial { 0 };
+            // stems on the deck (drums, bass, vocal, other): used once the track's split is ready; levels glide, no clicks
+            std::atomic<bool> stemsOn { false };
+            std::atomic<float> stemG[4] { { 1.0f }, { 1.0f }, { 1.0f }, { 1.0f } };
             // read back
             std::atomic<double> pos { 0.0 }, tempo { 0.0 }, rate { 1.0 }; std::atomic<float> level { 0.0f };
             std::atomic<bool> looping { false };
@@ -104,6 +107,7 @@ namespace SolutionDSP { namespace Crate {
             bool wasScratching = false; double scratchRead = 0.0;
             juce::AudioBuffer<float> buf;
             std::array<Biquad, 3> eq; std::array<Biquad, 2> flt;
+            std::array<float, 4> g { 1, 1, 1, 1 };   // stem levels used last block
         };
         struct Voice { const Beat* b = nullptr; double pos = 0.0; juce::int64 startIn = -1; };
 
@@ -142,7 +146,7 @@ namespace SolutionDSP { namespace Crate {
                 d.buf.clear (0, n);
                 if (c.loadSerial.load() != d.serial)
                 {   // a new track on this deck: start from its first downbeat
-                    d.serial = c.loadSerial.load(); d.beat = c.beat.load(); d.primed = false; d.loopLen = 0;
+                    d.serial = c.loadSerial.load(); d.beat = c.beat.load(); d.primed = false; d.loopLen = 0; d.g = { 1, 1, 1, 1 };
                     d.pos = d.beat != nullptr ? d.beat->a.downbeatSec : 0.0;
                 }
                 if (d.beat == nullptr) { c.level.store (0.0f); continue; }
@@ -179,19 +183,27 @@ namespace SolutionDSP { namespace Crate {
                 c.tempo.store (tempo); c.rate.store (speed);
                 float* o[2] = { d.buf.getWritePointer (0), d.buf.getWritePointer (1) };
                 const double fileSr = b.sampleRate;
+                // stems: the levels this block glides to (the plain track when stems are off or not split yet)
+                const StemSet* ss = b.stems.load (std::memory_order_acquire);
+                std::array<float, 4> want { 1, 1, 1, 1 };
+                if (ss != nullptr && c.stemsOn.load()) for (int s = 0; s < 4; ++s) want[(size_t) s] = c.stemG[s].load();
+                if (ss == nullptr) d.g = want;
+                const bool useStems = ss != nullptr && ! (StemSeparator::neutral (d.g) && StemSeparator::neutral (want));
                 if (c.scratching.load())
                 {   // scratch: the platter is the playhead - varispeed read, forwards and backwards
                     const double target = c.scratchPos.load();
                     if (! d.wasScratching) { d.scratchRead = d.pos; d.wasScratching = true; }
                     const double step = (target - d.scratchRead) / n;
+                    SourceView sv { &b, 0, 0, 0 };
+                    if (useStems) { sv.stems = ss; sv.g0 = sv.g1 = want; }
                     for (int i = 0; i < n; ++i)
                     {
                         d.scratchRead += step;
                         const double s = wrapLoop (d, d.scratchRead) * fileSr; const juce::int64 i0 = (juce::int64) std::floor (s); const float fr = (float) (s - (double) i0);
                         for (int ch = 0; ch < 2; ++ch)
                         {
-                            const float* p = b.audio.getReadPointer (juce::jmin (ch, b.audio.getNumChannels() - 1));
-                            auto at = [&] (juce::int64 k2) { return (k2 >= 0 && k2 < b.audio.getNumSamples()) ? p[k2] : 0.0f; };
+                            const auto src = sv[ch];
+                            auto at = [&] (juce::int64 k2) { return (k2 >= 0 && k2 < b.audio.getNumSamples()) ? src[(int) k2] : 0.0f; };
                             o[ch][i] = at (i0) + (at (i0 + 1) - at (i0)) * fr;
                         }
                     }
@@ -205,6 +217,7 @@ namespace SolutionDSP { namespace Crate {
                         const double rate = speed * fileSr / sr;                       // input samples per output sample
                         d.st.setTransposeFactor ((float) ((c.keyLock.load() ? 1.0 : speed) * fileSr / sr));
                         SourceView v { &b, 0, (juce::int64) std::llround (d.loopStart * fileSr), (juce::int64) std::llround (d.loopLen * fileSr) };
+                        if (useStems) { v.stems = ss; v.g0 = d.g; v.g1 = want; }
                         const double latSec = d.st.outputLatency() / sr * speed;
                         const double endPos = d.pos + dt * speed;
                         const double target = (endPos + latSec) * fileSr + d.st.inputLatency();
@@ -212,16 +225,19 @@ namespace SolutionDSP { namespace Crate {
                         if (! d.primed || std::abs (seekEnd - (double) d.feedPos) > 0.03 * fileSr)
                         {
                             const int len = d.st.seekLength();
-                            v.start = (juce::int64) std::floor (seekEnd) - len; d.st.seek (v, len, rate);
+                            v.start = (juce::int64) std::floor (seekEnd) - len;
+                            const auto g0 = v.g0; v.g0 = v.g1; v.rampLen = 0;      // a jump: no glide
+                            d.st.seek (v, len, rate); v.g0 = g0;
                             d.feedPos = (juce::int64) std::floor (seekEnd); d.primed = true;
                         }
                         const int nIn = (int) juce::jlimit ((juce::int64) 0, (juce::int64) (n * rate * 2 + 64), (juce::int64) std::floor (target) - d.feedPos);
-                        v.start = d.feedPos; d.st.process (v, nIn, o, n); d.feedPos += nIn;
+                        v.start = d.feedPos; v.rampLen = nIn; d.st.process (v, nIn, o, n); d.feedPos += nIn;
                         d.pos = endPos;
                         if (d.loopLen > 0 && d.pos >= d.loopStart + 64 * d.loopLen) { d.pos = wrapLoop (d, d.pos); d.primed = false; }   // keep numbers small
                     }
                     else d.primed = false;
                 }
+                d.g = want;
                 c.pos.store (wrapLoop (d, d.pos));
                 // EQ + filter
                 setShelf (d.eq[0], 250.0, m.eq[k][0], true); setPeak (d.eq[1], 1000.0, m.eq[k][1]); setShelf (d.eq[2], 4000.0, m.eq[k][2], false);

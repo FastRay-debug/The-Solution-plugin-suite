@@ -1626,11 +1626,32 @@ void SolutionAudioProcessor::processStereoCoreAwake (juce::AudioBuffer<float>& b
                     if (auto b = pos->getBpm()) ct.bpm = *b;
                     if (auto ts = pos->getTimeSignature()) ct.beatsPerBar = ts->numerator * 4.0 / std::max (1, ts->denominator);
                 }
-            if (hostPlay) { ct.playing = true; cratePreviewPpq = ct.ppq; }
-            else if (cratePreview.load())
+            // live tools: a song loop on our own clock (hook check, A/B lock, practice)
+            SolutionDSP::Crate::SongLoop loop;
+            const int loopMode = crateLoopMode.load (std::memory_order_relaxed);
+            double loopSpeed = 1.0;
+            if (loopMode != crateLoopOff)
+            {
+                loop.startPpq = crateLoopStart.load (std::memory_order_relaxed); loop.lenPpq = crateLoopLen.load (std::memory_order_relaxed);
+                loop.countInBeats = crateLoopCountIn.load (std::memory_order_relaxed); loop.countEveryTake = crateLoopEvery.load (std::memory_order_relaxed);
+                if (loopMode == crateLoopPractice) loopSpeed = juce::jlimit (0.5, 1.0, crateLoopSpeed.load (std::memory_order_relaxed));
+            }
+            crateHostPlayingA.store (hostPlay, std::memory_order_relaxed);
+            if (hostPlay) { ct.playing = true; cratePreviewPpq = ct.ppq; crateLoopCounting.store (false, std::memory_order_relaxed); }
+            else if (cratePreview.load() || loop.active())
             {   // DAW stopped (or the Standalone app): run from our own clock so you can still audition beats
-                ct.playing = true; ct.bpm = hostBpm.load() > 1.0 ? hostBpm.load() : 120.0; ct.ppq = cratePreviewPpq;
-                cratePreviewPpq += numSamples / preparedSampleRate * ct.bpm / 60.0;
+                ct.playing = true; ct.bpm = (hostBpm.load() > 1.0 ? hostBpm.load() : 120.0) * loopSpeed;
+                if (loop.active())
+                {
+                    if (crateLoopRestart.exchange (false, std::memory_order_acq_rel)) cratePreviewPpq = loop.begin();
+                    else if (cratePreviewPpq < loop.begin() || cratePreviewPpq >= loop.startPpq + loop.lenPpq) cratePreviewPpq = loop.begin();
+                    ct.loop = &loop;
+                }
+                ct.ppq = cratePreviewPpq;
+                int takes = 0;
+                cratePreviewPpq = loop.advance (cratePreviewPpq, numSamples / preparedSampleRate * ct.bpm / 60.0, takes);
+                if (takes > 0) crateLoopTakes.fetch_add (takes, std::memory_order_relaxed);
+                crateLoopCounting.store (loop.counting (ct.ppq), std::memory_order_relaxed);
             }
             SolutionDSP::Crate::CrateCore::Params cp;
             cp.beatGain = juce::Decibels::decibelsToGain (pv ("crate_beat_level"), -59.9f);
@@ -1646,6 +1667,7 @@ void SolutionAudioProcessor::processStereoCoreAwake (juce::AudioBuffer<float>& b
             cp.switchOnBar = pv ("crate_switch_bar") > 0.5f; cp.loop = pv ("crate_loop") > 0.5f;
             cp.lowCutHz = pv ("crate_lowcut"); cp.xfadeMs = pv ("crate_xfade"); cp.loudMatch = pv ("crate_loudmatch") > 0.5f;
             crateStemParams (cp);
+            cp.tagMuteOn = crateTagMuteFlag.load (std::memory_order_relaxed);
             // duck the beat while the vocal is singing (smooth, up to -12 dB)
             const float duck = pv ("crate_duck") / 100.0f;
             {   // pocket lock: the beat's swing follows the singer's
@@ -1667,14 +1689,16 @@ void SolutionAudioProcessor::processStereoCoreAwake (juce::AudioBuffer<float>& b
                     if (crateWriter->write (ch, numSamples)) crateCapSamples.fetch_add (numSamples);
                 }
             }
-            if (ct.playing && crateTakeOn.load (std::memory_order_relaxed))
+            if (ct.playing && crateTakeOn.load (std::memory_order_relaxed) && loopSpeed == 1.0)     // practice slowed down: the guide vocal rests
                 if (const auto* tk = crateTakePlay.load (std::memory_order_acquire))
                 {   // the loaded vocal, read at the song position (constant tempo), resampled to the session rate
                     const double start = crateTakePpq.load (std::memory_order_relaxed), bpm = juce::jmax (1.0, ct.bpm);
                     const int chs = tk->audio.getNumChannels(), len = tk->audio.getNumSamples();
+                    int noTakes = 0;
                     for (int i = 0; i < numSamples; ++i)
                     {
-                        const double q = ct.ppq + i / preparedSampleRate * bpm / 60.0;
+                        const double q = ct.loop != nullptr ? loop.advance (ct.ppq, i / preparedSampleRate * bpm / 60.0, noTakes) : ct.ppq + i / preparedSampleRate * bpm / 60.0;
+                        if (ct.loop != nullptr && loop.counting (q)) continue;
                         const double pos = (q - start) * 60.0 / bpm * tk->sampleRate;
                         if (pos < 0.0 || pos >= len - 1) continue;
                         const int k = (int) pos; const float fr = (float) (pos - k);
@@ -1686,7 +1710,17 @@ void SolutionAudioProcessor::processStereoCoreAwake (juce::AudioBuffer<float>& b
                     }
                 }
             crateCore.process (buffer.getWritePointer (0), buffer.getWritePointer (1), numSamples, ct, cp, crateVocalLatOn ? crateCore.vocalShiftLatency() : 0);
-            crateHostPpq.store (ct.ppq); crateHostBpm.store (ct.bpm); crateHostBar.store (ct.beatsPerBar); crateRunning.store (ct.playing);
+            if (ct.loop != nullptr && loop.countInBeats > 0.0)
+            {   // count-in clicks (the beat is silent until the section starts)
+                int noTakes = 0;
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    const double q = loop.advance (ct.ppq, i / preparedSampleRate * ct.bpm / 60.0, noTakes);
+                    const float c = SolutionDSP::Crate::countInClick (loop, q, ct.bpm, ct.beatsPerBar);
+                    if (c != 0.0f) { buffer.addSample (0, i, c); buffer.addSample (1, i, c); }
+                }
+            }
+            crateHostPpq.store (ct.ppq); crateHostBpm.store (ct.bpm / loopSpeed); crateHostBar.store (ct.beatsPerBar); crateRunning.store (ct.playing);
             if (crateDjOn.load (std::memory_order_relaxed))
             {
                 SolutionDSP::Crate::DjEngine::Mix m;
@@ -2160,7 +2194,10 @@ bool SolutionAudioProcessor::startRemote (const juce::String& bindAddress)
         juce::MessageManager::callAsync ([fn = std::move (fn), alive = std::weak_ptr<bool> (aliveFlag)] { if (! alive.expired()) fn(); });
     };
     host.command = [this] (const juce::String& cmd, const juce::var& args) { crateRemoteCommand (cmd, args); };
+    host.previewInfo = [this] { return cratePreviewInfo(); };
+    host.previewAudio = [this] (juce::MemoryBlock& mb) { return cratePreviewAudio (mb); };
     remote = std::make_unique<SolutionDSP::RemoteServer> (std::move (host));
+    if (cratePhoneOn) remote->setPreviewToken (cratePhoneToken);
     const int firstPort = 47800 + std::max (0, rackSlot) % 64;
     return remote->start (firstPort, 100, bindAddress);
 }
@@ -2611,6 +2648,7 @@ void SolutionAudioProcessor::setStateInformation (const void* data, int sizeInBy
         crateMapSeen.store (crateMapActive.load()); crateSetMap (mp);
     }
     if (isCrate()) crateOffsetsPath = apvts.state.getProperty ("crateBeat").toString();     // the restored offsets belong to that beat
+    if (isCrate()) crateTagMuteFlag.store ((bool) apvts.state.getProperty ("crateTagMute", false));
     if (isCrate())
     {   // the loaded vocal comes back with the session, where it was, on or off
         const juce::File vf (apvts.state.getProperty ("crateVocalFile").toString());
@@ -2739,7 +2777,15 @@ void SolutionAudioProcessor::cratePlay (const juce::String& path, bool immediate
         }
         crateKeep.push_back (b); crateNow = b;
         if (wrapperType == wrapperType_Standalone) crateSetPreview (true);
-        crateCore.requestBeat (b.get(), immediate);
+        {   // producer-tag regions saved for this beat (found earlier or marked by hand)
+            SolutionDSP::Crate::Entry te;
+            if (crateLib->find (b->path, te) && te.tagMute.isNotEmpty() && te.tagMute != "none" && b->tagMute.load() == nullptr)
+                crateTagPublish (*b, SolutionDSP::Crate::TagFinder::fromString (te.tagMute));
+        }
+        const int lm = crateLoopMode.load();
+        const bool restartSpot = (lm == crateLoopHook || lm == crateLoopLock) && ! crateRunningHost();
+        if (restartSpot) crateLoopRestart.store (true);              // hook check / A/B lock: every beat plays the same bars from the top
+        crateCore.requestBeat (b.get(), immediate || restartSpot);
         apvts.state.setProperty ("crateBeat", b->path, nullptr);
         crateDigAdd (b->path, b->name);
         if (crateLib != nullptr) crateLib->notePlayed (b->path);
@@ -2922,12 +2968,13 @@ void SolutionAudioProcessor::crateStemsTick()
     crateStemGrave.erase (std::remove_if (crateStemGrave.begin(), crateStemGrave.end(), [now] (const auto& g) { return now - g.first > 2000.0; }), crateStemGrave.end());
     if (crateAiCheckTicks-- <= 0) { crateAiCheckTicks = 300; crateAiHelper.store (SolutionDSP::Crate::AIStems::findHelper().ok()); crateAiSetupThere.store (crateAiSetupFile().existsAsFile()); }   // every ~10 s: picks up a fresh setup
     const int mode = crateStemModeWanted();
+    const bool wantStems = pv ("crate_stems") > 0.5f || crateTagMuteFlag.load();     // tag mute needs the vocal stem too
     if (crateStemBusy.load())
     {   // the beat changed (or stems went off, or FAST/CLEAN flipped) while splitting: stop that split, the new one starts next tick
-        if (pv ("crate_stems") < 0.5f || crateNow == nullptr || crateNow->path != crateStemPath || crateNow->stemsAsked != mode) crateStemGen.fetch_add (1);
+        if (! wantStems || crateNow == nullptr || crateNow->path != crateStemPath || crateNow->stemsAsked != mode) crateStemGen.fetch_add (1);
         return;
     }
-    if (pv ("crate_stems") < 0.5f || crateNow == nullptr || crateLib == nullptr) return;
+    if (! wantStems || crateNow == nullptr || crateLib == nullptr) return;
     SolutionDSP::Crate::BeatPtr b = crateNow;
     if (b->stems.load() != nullptr && b->stemsAsked == mode) return;
     crateStemBusy.store (true); crateStemProgress.store (0.0f); crateStemPath = b->path; b->stemsAsked = mode; crateStemNote = {};
@@ -2971,6 +3018,8 @@ void SolutionAudioProcessor::crateTick()
                          return true; }), crateDjKeep.end());
     crateLearn();
     crateStemsTick();
+    crateTagTick();
+    cratePhoneTick();
     crateDropMatchTick();
     crateRememberOffsets();
     if (++crateAlignTicks % 60 == 0 && crateNow != nullptr)
@@ -3047,6 +3096,25 @@ juce::var SolutionAudioProcessor::crateStatus() const
     o->setProperty ("dj", crateDjStatus());
     o->setProperty ("ppq", crateHostPpq.load()); o->setProperty ("bpmHost", crateHostBpm.load()); o->setProperty ("beatsPerBar", crateHostBar.load()); o->setProperty ("running", crateRunning.load());
     o->setProperty ("error", crateError);
+    {   // live tools
+        const double bpb = juce::jmax (1.0, crateHostBar.load());
+        o->setProperty ("loopMode", crateLoopMode.load());
+        o->setProperty ("loopStartBar", std::round (crateLoopStart.load() / bpb * 100.0) / 100.0 + 1.0);
+        o->setProperty ("loopBars", std::round (crateLoopLen.load() / bpb * 100.0) / 100.0);
+        o->setProperty ("loopTakes", crateLoopTakes.load()); o->setProperty ("loopCounting", crateLoopCounting.load());
+        o->setProperty ("loopSpeed", crateLoopSpeed.load()); o->setProperty ("loopCountIn", std::round (crateLoopCountIn.load() / bpb));
+        o->setProperty ("loopEvery", crateLoopEvery.load());
+        o->setProperty ("hostPlaying", crateRunningHost());
+        o->setProperty ("sentPath", crateSentFile.getFullPathName()); o->setProperty ("sentName", crateSentFile.getFileName());
+        o->setProperty ("sendBusy", crateSendBusy.load()); o->setProperty ("sendProgress", std::round (crateSendProgress.load() * 100.0f));
+        o->setProperty ("phone", cratePhoneState());
+        o->setProperty ("flipBusy", crateFlipBusy.load());
+        o->setProperty ("tagMute", crateTagMuteFlag.load()); o->setProperty ("tagNote", crateTagNote);
+        int tagN = 0; juce::Array<juce::var> tagR;
+        if (crateNow != nullptr) if (auto* tm = crateNow->tagMute.load()) for (auto& [a, b] : tm->r) { ++tagN; tagR.add (std::round ((double) a / crateNow->sampleRate * 100.0) / 100.0); tagR.add (std::round ((double) b / crateNow->sampleRate * 100.0) / 100.0); }
+        o->setProperty ("tagRegions", tagN); o->setProperty ("tagSpans", tagR);
+        o->setProperty ("swapBusy", crateSwapBusy.load()); o->setProperty ("swapProgress", std::round (crateSwapProgress.load() * 100.0f)); o->setProperty ("swapNote", crateSwapNote);
+    }
     o->setProperty ("stemsReady", crateNow != nullptr && crateNow->stems.load() != nullptr);
     o->setProperty ("stemsBusy", crateStemBusy.load()); o->setProperty ("stemsProgress", std::round (crateStemProgress.load() * 100.0f));
     o->setProperty ("stemsUsed", crateNow != nullptr && crateNow->stems.load() != nullptr ? crateNow->stemsUsed : -1);
@@ -3568,7 +3636,8 @@ void SolutionAudioProcessor::crateDjCommand (const juce::var& d)
         });
         return;
     }
-    if (cmd == "play") c.playing.store ((bool) d.getProperty ("on", ! c.playing.load()));
+    if (cmd == "stems") { const auto err = crateDjStems (deck, d); if (err.isNotEmpty()) crateError = err; return; }
+        if (cmd == "play") c.playing.store ((bool) d.getProperty ("on", ! c.playing.load()));
     else if (cmd == "seek") c.seekTo.store (juce::jmax (0.0, (double) d.getProperty ("sec", 0.0)));
     else if (cmd == "bend") c.bend.store (juce::jlimit (-1, 1, (int) d.getProperty ("dir", 0)));
     else if (cmd == "scratch") { c.scratchPos.store ((double) d.getProperty ("sec", c.pos.load())); c.scratching.store ((bool) d.getProperty ("on", false)); }
@@ -3614,6 +3683,11 @@ juce::var SolutionAudioProcessor::crateDjStatus() const
         d->setProperty ("pos", std::round (c.pos.load() * 1000.0) / 1000.0); d->setProperty ("tempo", std::round (c.tempo.load() * 100.0) / 100.0);
         d->setProperty ("level", c.level.load()); d->setProperty ("playing", c.playing.load()); d->setProperty ("looping", c.looping.load()); d->setProperty ("loopBeats", c.loopBeats.load());
         d->setProperty ("keylock", c.keyLock.load()); d->setProperty ("sync", c.sync.load()); d->setProperty ("fx", c.fxOn.load());
+        {   // stems on the deck
+            juce::Array<juce::var> sg; for (int s = 0; s < 4; ++s) sg.add (std::round (c.stemG[s].load() * 1000.0f) / 1000.0f);
+            d->setProperty ("stemsOn", c.stemsOn.load()); d->setProperty ("stemG", sg); d->setProperty ("stemsBusy", crateDjStemBusy[(size_t) k].load());
+            d->setProperty ("stemsReady", crateDjDeck[(size_t) k] != nullptr && crateDjDeck[(size_t) k]->stems.load() != nullptr);
+        }
         decks.add (juce::var (d));
     }
     o->setProperty ("decks", decks);
@@ -3622,6 +3696,447 @@ juce::var SolutionAudioProcessor::crateDjStatus() const
     o->setProperty ("rec", crateDjWriter != nullptr); o->setProperty ("recSec", preparedSampleRate > 0 ? (double) crateDjRecSamples.load() / preparedSampleRate : 0.0);
     o->setProperty ("out", crateDj.outLevel.load());
     return juce::var (o);
+}
+
+// ===================== The Crate: live tools (4 Dec 2026) =====================
+// Song loops: hook check, A/B lock on a spot, practice mode (The Crate's own clock; the DAW's playhead can't be moved by a plug-in)
+juce::String SolutionAudioProcessor::crateLoopSet (int mode, const juce::var& args)
+{
+    if (! isCrate()) return "This isn't The Crate";
+    const double bpb = juce::jmax (1.0, crateHostBar.load());
+    if (mode == crateLoopOff)
+    {
+        const int was = crateLoopMode.exchange (crateLoopOff);
+        crateLoopLen.store (0.0); crateLoopCounting.store (false);
+        return was == crateLoopPractice ? "OK:Practice over - " + juce::String (crateLoopTakes.load()) + " take" + (crateLoopTakes.load() == 1 ? "" : "s") : "OK:Loop off";
+    }
+    auto num = [&] (const char* k, double def) { return args.hasProperty (k) ? (double) args.getProperty (k, def) : def; };
+    if (mode == crateLoopPractice && crateLoopMode.load() == crateLoopPractice && (bool) args.getProperty ("keep", false))
+    {   // practice settings changed while it runs: no restart, the take count stays
+        crateLoopSpeed.store (juce::jlimit (0.5, 1.0, num ("speed", crateLoopSpeed.load())));
+        crateLoopCountIn.store (juce::jlimit (0, 2, (int) num ("countIn", crateLoopCountIn.load() / bpb)) * bpb);
+        crateLoopEvery.store ((bool) args.getProperty ("every", crateLoopEvery.load()));
+        return {};
+    }
+    const int curBar = juce::jmax (0, (int) std::floor (crateHostPpq.load() / bpb + 1e-6));
+    int startBar = curBar, bars = 4, countIn = 0; double speed = 1.0; bool every = false;
+    int hookStart = -1, hookBars = 0;
+    const bool hookKnown = ! crateSong.empty() && SolutionDSP::Crate::hookRange (crateVocalHook, crateSong.begin()->first, crateVocalPhrases, hookStart, hookBars);
+    juce::String msg;
+    if (mode == crateLoopHook)
+    {
+        if (! hookKnown) return "The Crate hasn't found your hook yet - play your song through once, or load your vocal (V) so it can learn it";
+        startBar = hookStart; bars = hookBars;
+        msg = "Hook check: bars " + juce::String (startBar + 1) + "-" + juce::String (startBar + bars) + " loop - every beat you pick plays under your hook";
+    }
+    else if (mode == crateLoopLock)
+    {
+        bars = juce::jlimit (1, 64, (int) num ("bars", 4));
+        if (args.hasProperty ("startBar")) startBar = (int) num ("startBar", 1) - 1;
+        msg = "A/B lock: bars " + juce::String (juce::jmax (0, startBar) + 1) + "-" + juce::String (juce::jmax (0, startBar) + bars) + " - every beat you switch to plays these bars";
+    }
+    else if (mode == crateLoopPractice)
+    {
+        bars = juce::jlimit (1, 64, (int) num ("bars", 8));
+        startBar = args.hasProperty ("startBar") ? (int) num ("startBar", 1) - 1 : hookKnown ? hookStart : curBar;
+        countIn = juce::jlimit (0, 2, (int) num ("countIn", 1));
+        speed = juce::jlimit (0.5, 1.0, num ("speed", 1.0));
+        every = (bool) args.getProperty ("every", false);
+        msg = "Practice: bars " + juce::String (juce::jmax (0, startBar) + 1) + "-" + juce::String (juce::jmax (0, startBar) + bars)
+              + (countIn > 0 ? ", " + juce::String (countIn) + " bar count-in" : juce::String()) + (speed < 1.0 ? ", " + juce::String (juce::roundToInt (speed * 100)) + "% speed" : juce::String());
+    }
+    else return "Unknown loop";
+    startBar = juce::jmax (0, startBar);
+    crateLoopStart.store (startBar * bpb); crateLoopLen.store (bars * bpb);
+    crateLoopCountIn.store (countIn * bpb); crateLoopSpeed.store (speed); crateLoopEvery.store (every);
+    crateLoopTakes.store (0); crateLoopRestart.store (true); crateLoopMode.store (mode);
+    if (crateRunningHost()) msg += " (your DAW is playing: the loop runs on The Crate's own clock - stop the DAW to hear it, or loop the same bars in your DAW)";
+    return "OK:" + msg;
+}
+
+// Send to DAW: the beat exactly as you hear it, from bar 1, long enough for your song
+juce::File SolutionAudioProcessor::crateSentFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Sent from The Crate");
+}
+
+juce::String SolutionAudioProcessor::crateSendToDaw (std::function<void (juce::String, juce::File)> done)
+{
+    if (crateNow == nullptr) return "Play a beat first - Send to DAW renders the beat that's playing";
+    if (crateLib == nullptr) return "The Crate isn't ready yet";
+    if (crateSendBusy.exchange (true)) return "Already sending a beat - one moment";
+    SolutionDSP::Crate::BeatPtr beat = crateNow;
+    const double bpm = crateHostBpm.load() > 1.0 ? crateHostBpm.load() : (beat->a.bpm > 1.0 ? beat->a.bpm : 120.0);
+    const double bpb = juce::jmax (1.0, crateHostBar.load());
+    auto cp = crateOfflineParams(); cp.tagMuteOn = crateTagMuteFlag.load();
+    // long enough for the beat once through at the session tempo, the song you've played and the arrangement (8 bars at least)
+    const double eff = beat->a.bpm > 0 ? beat->a.bpm * SolutionDSP::Crate::CrateCore::tempoFold (beat->a.bpm, bpm, (int) pv ("crate_tempo")) : bpm;
+    int bars = (int) std::ceil (juce::jmax (0.0, beat->a.lengthSec - beat->a.downbeatSec) * eff / 60.0 / bpb);
+    if (! crateSong.empty()) bars = juce::jmax (bars, crateSong.rbegin()->first + 1);
+    bars = juce::jmax (bars, crateMapLen[(size_t) crateMapActive.load()]);
+    bars = juce::jlimit (8, 400, bars);
+    const int vk = (int) pv ("crate_vocal_key") - 1 >= 0 ? (int) pv ("crate_vocal_key") - 1 : crateVocalKey.load();
+    const int heardKey = cp.keyMode == SolutionDSP::Crate::CrateCore::keyMoveBeat && vk >= 0 ? vk : beat->a.key;
+    const auto name = juce::File::createLegalFileName (beat->name + " - " + juce::String (bpm, std::abs (bpm - std::round (bpm)) < 0.05 ? 0 : 1) + " BPM"
+                                                       + (heardKey >= 0 ? " " + SolutionDSP::Crate::keyName (heardKey) : juce::String()));
+    const double sr = preparedSampleRate > 0 ? preparedSampleRate : 48000.0;
+    crateSendProgress.store (0.0f);
+    std::weak_ptr<bool> alive = crateAlive;
+    crateLib->runJob ([this, alive, beat, cp, bpm, bpb, bars, sr, name, done]
+    {
+        if (alive.expired()) return;
+        auto buf = SolutionDSP::Crate::renderBeat (*beat, cp, bpm, bpb, bars, sr, &crateSendProgress, [alive] { return alive.expired(); });
+        const auto f = crateSentFolder().getChildFile (name + ".wav").getNonexistentSibling (false);
+        const bool ok = SolutionDSP::Crate::writeWav (f, buf, sr, 24);
+        juce::MessageManager::callAsync ([this, alive, f, ok, done]
+        {
+            if (alive.expired()) return;
+            crateSendBusy.store (false);
+            if (ok) crateSentFile = f;
+            if (done) done (ok ? juce::String() : "Couldn't write " + f.getFullPathName(), f);
+        });
+    });
+    return {};
+}
+
+// ---- phone preview link (LAN only)
+juce::String SolutionAudioProcessor::cratePhoneLink (bool on)
+{
+    if (! isCrate()) return "This isn't The Crate";
+    if (! on)
+    {
+        cratePhoneOn = false; cratePhoneToken = {}; cratePhoneSig = {};
+        if (remote != nullptr) remote->setPreviewToken ({});
+        if (cratePhoneStartedRemote && remote != nullptr) remote->stop();
+        cratePhoneStartedRemote = false;
+        { const juce::ScopedLock sl (cratePhoneLock); cratePhoneWav.reset(); }
+        return "OK:Phone link off - the old link doesn't work any more";
+    }
+    if (remote == nullptr || ! remote->isRunning())
+    {
+        if (! startRemote()) return "Couldn't open a network port for the phone link (a firewall?)";
+        cratePhoneStartedRemote = true;
+    }
+    cratePhoneToken = SolutionDSP::RemoteServer::makeToken();
+    remote->setPreviewToken (cratePhoneToken);
+    cratePhoneOn = true; cratePhoneSig = {};
+    return "OK:Phone link on - scan the code with a phone on the same Wi-Fi";
+}
+
+juce::var SolutionAudioProcessor::cratePhoneState() const
+{
+    auto* o = new juce::DynamicObject();
+    const auto url = cratePhoneOn && remote != nullptr ? remote->getPreviewUrl() : juce::String();
+    o->setProperty ("on", cratePhoneOn && url.isNotEmpty()); o->setProperty ("url", url);
+    if (url != cratePhoneQrFor)
+    {   // the QR code is worked out once per link
+        cratePhoneQrFor = url; cratePhoneQr = juce::var();
+        SolutionDSP::QrCode qr;
+        if (url.isNotEmpty() && qr.encode (url)) { juce::Array<juce::var> rows; for (auto& r : qr.rows()) rows.add (r); cratePhoneQr = rows; }
+    }
+    o->setProperty ("qr", cratePhoneQr);
+    { const juce::ScopedLock sl (cratePhoneLock); o->setProperty ("ready", cratePhoneWav != nullptr); }
+    o->setProperty ("busy", cratePhoneBusy.load());
+    o->setProperty ("lan", url.contains ("://127.") ? false : true);
+    return juce::var (o);
+}
+
+bool SolutionAudioProcessor::cratePreviewAudio (juce::MemoryBlock& out) const
+{
+    std::shared_ptr<const juce::MemoryBlock> w;
+    { const juce::ScopedLock sl (cratePhoneLock); w = cratePhoneWav; }
+    if (w == nullptr) return false;
+    out = *w; return true;
+}
+
+juce::var SolutionAudioProcessor::cratePreviewInfo() const
+{
+    auto* o = new juce::DynamicObject();
+    const juce::ScopedLock sl (cratePhoneLock);
+    o->setProperty ("name", cratePhoneName); o->setProperty ("bpm", std::round (cratePhoneBpm * 10.0) / 10.0); o->setProperty ("key", cratePhoneKey);
+    o->setProperty ("seconds", cratePhoneSec); o->setProperty ("serial", cratePhoneSerial); o->setProperty ("ready", cratePhoneWav != nullptr);
+    return juce::var (o);
+}
+
+// Renders the phone preview again whenever what you hear changes (beat, key, nudge, stems, tag mute, loaded vocal, tempo)
+void SolutionAudioProcessor::cratePhoneTick()
+{
+    if (! cratePhoneOn || cratePhoneBusy.load() || ++cratePhoneTicks % 3 != 0) return;      // crateTick runs 5 times a second
+    const auto beat = crateNow;
+    const auto cp = crateOfflineParams();
+    const double bpm = crateHostBpm.load() > 1.0 ? crateHostBpm.load() : 120.0, bpb = juce::jmax (1.0, crateHostBar.load());
+    juce::String sig;
+    sig << (beat != nullptr ? beat->path : juce::String()) << "|" << cp.keyMode << cp.vocalKey << "|" << cp.offsetBeats << "|" << juce::roundToInt (cp.offsetMs * 10) << "|" << (int) cp.tempoMult
+        << "|" << (cp.stemsOn ? 1 : 0) << juce::roundToInt (cp.stemGain[0] * 100) << juce::roundToInt (cp.stemGain[1] * 100) << juce::roundToInt (cp.stemGain[2] * 100) << juce::roundToInt (cp.stemGain[3] * 100)
+        << "|" << (crateTagMuteFlag.load() ? 1 : 0) << (beat != nullptr && beat->tagMute.load() != nullptr ? (int) beat->tagMute.load()->r.size() : -1)
+        << "|" << (beat != nullptr && beat->stems.load() != nullptr ? 1 : 0) << "|" << juce::roundToInt (bpm * 10) << "|" << juce::roundToInt (cp.beatGain * 100)
+        << "|" << (crateTake != nullptr && crateTakeOn.load() ? crateTake->path + juce::String (crateTakePpq.load(), 2) : juce::String());
+    if (sig == cratePhoneSig) return;
+    cratePhoneSig = sig;
+    if (beat == nullptr || crateLib == nullptr)
+    {
+        const juce::ScopedLock sl (cratePhoneLock); cratePhoneWav.reset(); cratePhoneName = {}; ++cratePhoneSerial; return;
+    }
+    std::shared_ptr<VocalTake> take = crateTakeOn.load() ? crateTake : nullptr;
+    const double takePpq = crateTakePpq.load();
+    int hs = -1, hb = 0;
+    const double startPpq = ! crateSong.empty() && SolutionDSP::Crate::hookRange (crateVocalHook, crateSong.begin()->first, crateVocalPhrases, hs, hb) ? hs * bpb : 0.0;
+    auto rcp = cp; rcp.tagMuteOn = crateTagMuteFlag.load();
+    const int vk = cp.vocalKey;
+    const int heardKey = cp.keyMode == SolutionDSP::Crate::CrateCore::keyMoveBeat && vk >= 0 ? vk : beat->a.key;
+    cratePhoneBusy.store (true);
+    std::weak_ptr<bool> alive = crateAlive;
+    crateLib->runJob ([this, alive, beat, take, takePpq, startPpq, bpm, bpb, rcp, heardKey]
+    {
+        if (alive.expired()) return;
+        const double sr = 44100.0, secs = 45.0;
+        auto buf = SolutionDSP::Crate::renderClipAudio (*beat, take != nullptr ? &take->audio : nullptr, take != nullptr ? take->sampleRate : 0.0, takePpq,
+                                                        startPpq, secs, bpm, bpb, rcp, juce::File(), 0.0f, sr, [alive] { return alive.expired(); });
+        auto mb = std::make_shared<juce::MemoryBlock>();
+        {
+            auto* mos = new juce::MemoryOutputStream (*mb, false);
+            juce::WavAudioFormat wav;
+            std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (mos, sr, 2, 16, {}, 0));
+            if (w != nullptr) w->writeFromAudioSampleBuffer (buf, 0, buf.getNumSamples()); else delete mos;
+        }
+        juce::MessageManager::callAsync ([this, alive, beat, mb, bpm, heardKey, secs]
+        {
+            if (alive.expired()) return;
+            cratePhoneBusy.store (false);
+            if (! cratePhoneOn) return;
+            const juce::ScopedLock sl (cratePhoneLock);
+            cratePhoneWav = mb; cratePhoneName = beat->name; cratePhoneBpm = bpm; cratePhoneKey = SolutionDSP::Crate::keyName (heardKey); cratePhoneSec = secs; ++cratePhoneSerial;
+        });
+    });
+}
+
+// ---- Flip: a new audio file in the crate, tagged as a flip of the original
+juce::String SolutionAudioProcessor::crateFlip (int kind, std::function<void (juce::String, juce::File)> done)
+{
+    if (crateNow == nullptr) return "Play a beat first - Flip makes a new version of the beat that's playing";
+    if (crateLib == nullptr) return "The Crate isn't ready yet";
+    if (crateFlipBusy.exchange (true)) return "Already making a flip - one moment";
+    SolutionDSP::Crate::BeatPtr beat = crateNow;
+    kind = juce::jlimit (0, (int) SolutionDSP::Crate::Flip::numKinds - 1, kind);
+    auto* lib = crateLib.get();
+    std::weak_ptr<bool> alive = crateAlive;
+    lib->runJob ([this, alive, lib, beat, kind, done]
+    {
+        if (alive.expired()) return;
+        juce::String err; juce::File f;
+        auto buf = SolutionDSP::Crate::Flip::make (*beat, kind, err);
+        if (err.isEmpty())
+        {
+            using F = SolutionDSP::Crate::Flip;
+            f = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Crate Flips")
+                    .getChildFile (juce::File::createLegalFileName (beat->name + " (" + F::kindName (kind) + " flip).wav")).getNonexistentSibling (false);
+            if (! SolutionDSP::Crate::writeWav (f, buf, beat->sampleRate, 24)) err = "Couldn't write " + f.getFullPathName();
+            else lib->addMade (f, SolutionDSP::Crate::Analyzer::analyse (buf, beat->sampleRate), "flip," + F::kindName (kind).toLowerCase(),
+                               "Flip of " + beat->name + ": " + F::describe (kind) + ". Original: " + beat->path);
+        }
+        juce::MessageManager::callAsync ([this, alive, err, f, done]
+        {
+            if (alive.expired()) return;
+            crateFlipBusy.store (false);
+            if (done) done (err, f);
+        });
+    });
+    return {};
+}
+
+// ---- producer-tag mute
+void SolutionAudioProcessor::crateTagPublish (const SolutionDSP::Crate::Beat& b, const std::vector<SolutionDSP::Crate::TagRegion>& r)
+{
+    auto tm = SolutionDSP::Crate::TagMute::make (r, b.sampleRate);
+    if (b.tagMuteKeep != nullptr) crateTagGrave.push_back ({ juce::Time::getMillisecondCounterHiRes(), b.tagMuteKeep });
+    b.tagMute.store (tm.get(), std::memory_order_release); b.tagMuteKeep = tm;
+}
+
+juce::String SolutionAudioProcessor::crateTagMute (const juce::String& what, const juce::var& args)
+{
+    if (! isCrate()) return "This isn't The Crate";
+    auto setOn = [this] (bool on) { crateTagMuteFlag.store (on); apvts.state.setProperty ("crateTagMute", on, nullptr); };
+    if (what == "on" || what == "off")
+    {
+        setOn (what == "on"); crateTagChecked = {};
+        return what == "on" ? "OK:Tag mute on - The Crate splits the beat, finds the producer tag and takes it out (it stays in the file)" : "OK:Tag mute off";
+    }
+    const auto b = crateNow;
+    if (b == nullptr || crateLib == nullptr) return "Play a beat first";
+    SolutionDSP::Crate::Entry e; crateLib->find (b->path, e);
+    auto regions = e.tagMute == "none" ? std::vector<SolutionDSP::Crate::TagRegion>() : SolutionDSP::Crate::TagFinder::fromString (e.tagMute);
+    // where the beat is now, inside the file (the beat loops on whole bars)
+    double pos = args.hasProperty ("sec") ? (double) args.getProperty ("sec", 0.0) : crateCore.positionSec();
+    if (b->a.bpm > 0 && b->a.lengthSec > 0)
+    {
+        const double barSec = 4.0 * 60.0 / b->a.bpm, start = b->a.downbeatSec, bars = std::floor ((b->a.lengthSec - start) / barSec);
+        if (bars >= 1 && pos >= start + bars * barSec) pos = start + std::fmod (pos - start, bars * barSec);
+    }
+    juce::String msg;
+    if (what == "find") { crateLib->setTagMute (b->path, {}); crateTagPublish (*b, {}); crateTagChecked = {}; setOn (true); return "OK:Looking for the producer tag again..."; }
+    else if (what == "mark")
+    {
+        const double len = juce::jlimit (0.2, 8.0, (double) args.getProperty ("len", 2.0));
+        const double at = args.hasProperty ("sec") ? pos : juce::jmax (0.0, pos - 0.25);
+        SolutionDSP::Crate::TagFinder::mark (regions, at, len);
+        msg = "OK:Tag marked at " + juce::String (at, 1) + " s - it's muted while tag mute is on (Alt+Shift+T on the same spot unmarks it)";
+        setOn (true);
+    }
+    else if (what == "unmark")
+    {
+        if (! SolutionDSP::Crate::TagFinder::unmark (regions, pos)) return "No tag marked at this spot (" + juce::String (pos, 1) + " s)";
+        msg = "OK:Tag unmarked";
+    }
+    else if (what == "clear") { regions.clear(); msg = "OK:Tag marks cleared for this beat"; }
+    else return "Unknown tag command";
+    crateLib->setTagMute (b->path, regions.empty() ? juce::String ("none") : SolutionDSP::Crate::TagFinder::toString (regions));
+    crateTagPublish (*b, regions); crateTagChecked = b->path;
+    crateTagNote = regions.empty() ? "no tag marked" : juce::String ((int) regions.size()) + " tag spot" + (regions.size() == 1 ? "" : "s");
+    return msg;
+}
+
+void SolutionAudioProcessor::crateTagTick()
+{
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    crateTagGrave.erase (std::remove_if (crateTagGrave.begin(), crateTagGrave.end(), [now] (const auto& g) { return now - g.first > 2000.0; }), crateTagGrave.end());
+    // DJ decks with stems on: split their tracks (cache first)
+    for (int k = 0; k < 2; ++k)
+    {
+        auto b = crateDjDeck[(size_t) k];
+        if (b == nullptr || ! crateDj.ctl[(size_t) k].stemsOn.load() || b->stems.load() != nullptr || crateDjStemBusy[(size_t) k].load() || crateLib == nullptr) continue;
+        crateDjStemBusy[(size_t) k].store (true);
+        std::weak_ptr<bool> alive = crateAlive; const int mode = crateStemModeWanted();
+        crateLib->runJob ([this, alive, b, k, mode]
+        {
+            int used = mode; juce::String note;
+            auto ss = SolutionDSP::Crate::AIStems::make (b->path, b->audio, b->sampleRate, mode, nullptr, [alive] { return alive.expired(); }, used, note);
+            juce::MessageManager::callAsync ([this, alive, b, ss, used, k]
+            {
+                if (alive.expired()) return;
+                if (ss != nullptr && b->stems.load() == nullptr) { b->stemsKeep = ss; b->stems.store (ss.get(), std::memory_order_release); b->stemsUsed = used; }
+                crateDjStemBusy[(size_t) k].store (false);
+            });
+        });
+    }
+    if (! crateTagMuteFlag.load() || crateNow == nullptr || crateLib == nullptr) { if (! crateTagMuteFlag.load()) crateTagNote = {}; return; }
+    const auto b = crateNow;
+    if (crateTagChecked == b->path) return;
+    SolutionDSP::Crate::Entry e; crateLib->find (b->path, e);
+    if (e.tagMute.isNotEmpty())
+    {   // known (found before or marked by hand)
+        crateTagChecked = b->path;
+        const auto r = e.tagMute == "none" ? std::vector<SolutionDSP::Crate::TagRegion>() : SolutionDSP::Crate::TagFinder::fromString (e.tagMute);
+        crateTagPublish (*b, r);
+        crateTagNote = r.empty() ? "no tag in this beat (mark one by hand)" : juce::String ((int) r.size()) + " tag spot" + (r.size() == 1 ? "" : "s");
+        return;
+    }
+    if (b->stems.load() == nullptr) { crateTagNote = "splitting the beat to find the tag..."; return; }
+    crateTagChecked = b->path; crateTagNote = "looking for the tag...";
+    std::weak_ptr<bool> alive = crateAlive; auto* lib = crateLib.get();
+    auto keep = b->stemsKeep;
+    lib->runJob ([this, alive, lib, b, keep]
+    {
+        if (alive.expired() || keep == nullptr) return;
+        juce::String why;
+        const auto r = SolutionDSP::Crate::TagFinder::find (*b, *keep, &why);
+        juce::MessageManager::callAsync ([this, alive, lib, b, r, why]
+        {
+            if (alive.expired()) return;
+            lib->setTagMute (b->path, r.empty() ? juce::String ("none") : SolutionDSP::Crate::TagFinder::toString (r));
+            crateTagPublish (*b, r);
+            crateTagNote = r.empty() ? "no tag found: " + why : "found " + juce::String ((int) r.size()) + " tag spot" + (r.size() == 1 ? "" : "s");
+        });
+    });
+}
+
+// ---- beat swap from a full song: split it, keep its vocal (fitted to the session tempo), play it as your vocal
+juce::String SolutionAudioProcessor::crateSwapFromSong (const juce::File& f, std::function<void (juce::String)> done)
+{
+    if (! isCrate()) return "This isn't The Crate";
+    if (! f.existsAsFile()) return "Can't find " + f.getFileName();
+    if (crateLib == nullptr) crateLib = std::make_unique<SolutionDSP::Crate::Library>();
+    if (crateSwapBusy.exchange (true)) return "Already splitting a song - one moment";
+    const double session = crateHostBpm.load() > 1.0 ? crateHostBpm.load() : 120.0;
+    const int tempoMode = (int) pv ("crate_tempo"), mode = crateStemModeWanted();
+    auto* lib = crateLib.get();
+    std::weak_ptr<bool> alive = crateAlive;
+    crateSwapProgress.store (0.0f); crateSwapNote = "splitting " + f.getFileNameWithoutExtension() + "...";
+    lib->runJob ([this, alive, lib, f, session, tempoMode, mode, done]
+    {
+        auto finish = [this, alive, done] (juce::String msg, juce::File vocal, double startPpq, int key, double cents)
+        {
+            juce::MessageManager::callAsync ([this, alive, done, msg, vocal, startPpq, key, cents]
+            {
+                if (alive.expired()) return;
+                crateSwapBusy.store (false); crateSwapNote = {};
+                juce::String res = msg;
+                if (vocal.existsAsFile())
+                {
+                    res = crateLoadVocalFile (vocal, "ppq:" + juce::String (startPpq, 6), 1);
+                    if (res.startsWith ("OK:"))
+                    {
+                        if (key >= 0) { crateVocalKey.store (key); crateVocalCents.store (cents); }
+                        if ((int) pv ("crate_key_mode") == SolutionDSP::Crate::CrateCore::keyOff)
+                            if (auto* prm = apvts.getParameter ("crate_key_mode")) { prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 (1.0f)); prm->endChangeGesture(); }
+                        res = msg;
+                    }
+                }
+                if (done) done (res);
+            });
+        };
+        if (alive.expired()) return;
+        juce::String err; auto song = lib->decode (f, err);
+        if (song == nullptr) return finish (err, {}, 0, -1, 0);
+        int used = mode; juce::String note;
+        auto ss = SolutionDSP::Crate::AIStems::make (song->path, song->audio, song->sampleRate, mode, &crateSwapProgress, [alive] { return alive.expired(); }, used, note);
+        if (alive.expired()) return;
+        if (ss == nullptr) return finish ("Couldn't split " + f.getFileName() + (note.isNotEmpty() ? " (" + note + ")" : juce::String()), {}, 0, -1, 0);
+        if (song->audio.getNumChannels() < 2 && used == SolutionDSP::Crate::AIStems::fast)
+            return finish ("That song is mono: the FAST split can't find a vocal in a mono file - switch stems to CLEAN (Shift+S) and try again", {}, 0, -1, 0);
+        const int n = (int) juce::jmin ((juce::int64) song->audio.getNumSamples(), ss->length), chs = ss->channels;
+        juce::AudioBuffer<float> voc (2, juce::jmax (1, n));
+        double e = 0;
+        for (int c = 0; c < 2; ++c) for (int k = 0; k < n; ++k) { const float v = ss->get (SolutionDSP::Crate::StemSet::vocal, juce::jmin (c, chs - 1), k); voc.setSample (c, k, v); e += v * v; }
+        if (n <= 0 || std::sqrt (e / (2.0 * juce::jmax (1, n))) < 1e-4) return finish ("No vocal found in " + f.getFileName() + " - is it an instrumental?", {}, 0, -1, 0);
+        // fit the vocal to the session tempo (no pitch change) so it sits on the grid; the song's first downbeat lands on bar 1
+        const auto& a = song->a;
+        const double eff = a.bpm > 0 ? a.bpm * SolutionDSP::Crate::CrateCore::tempoFold (a.bpm, session, tempoMode) : session;
+        const double factor = eff / session;
+        if (std::abs (factor - 1.0) > 0.002) voc = SolutionDSP::Crate::stretch (voc, song->sampleRate, factor);
+        const double startPpq = -(a.downbeatSec * factor) * session / 60.0;
+        const auto out = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Crate Vocals From Songs")
+                             .getChildFile (juce::File::createLegalFileName (song->name + " - vocal (" + juce::String (session, 0) + " BPM).wav"));
+        if (! SolutionDSP::Crate::writeWav (out, voc, song->sampleRate, 24)) return finish ("Couldn't write " + out.getFullPathName(), {}, 0, -1, 0);
+        juce::String msg = "OK:" + song->name + ": its vocal now plays over your beats";
+        if (a.bpm > 0 && std::abs (factor - 1.0) > 0.002) msg += " (fitted from " + juce::String (eff, 1) + " to " + juce::String (session, 1) + " BPM, same key)";
+        if (a.key >= 0) msg += " · song key " + SolutionDSP::Crate::keyName (a.key) + " - key match moves each beat to it";
+        if (note.isNotEmpty()) msg += " · " + note;
+        finish (msg, out, startPpq, a.keyConfidence > 0.1 ? a.key : -1, a.tuningCents);
+    });
+    return {};
+}
+
+// ---- DJ decks: stems per deck
+juce::String SolutionAudioProcessor::crateDjStems (int deck, const juce::var& args)
+{
+    deck = juce::jlimit (0, 1, deck);
+    auto& c = crateDj.ctl[(size_t) deck];
+    if (crateDjDeck[(size_t) deck] == nullptr) return juce::String ("Load a track on deck ") + (deck == 0 ? "A" : "B") + " first";
+    const auto what = args.getProperty ("what", "mute").toString();
+    const int s = juce::jlimit (0, 3, (int) args.getProperty ("stem", 0));
+    std::array<float, 4> g; for (int i = 0; i < 4; ++i) g[(size_t) i] = c.stemG[i].load();
+    if (what == "mute") g[(size_t) s] = g[(size_t) s] > 0.001f ? 0.0f : 1.0f;
+    else if (what == "solo")
+    {
+        bool soloed = g[(size_t) s] > 0.001f; for (int i = 0; i < 4; ++i) if (i != s && g[(size_t) i] > 0.001f) soloed = false;
+        for (int i = 0; i < 4; ++i) g[(size_t) i] = soloed || i == s ? 1.0f : 0.0f;
+    }
+    else if (what == "level") g[(size_t) s] = juce::Decibels::decibelsToGain ((float) (double) args.getProperty ("db", 0.0), -59.9f);
+    else if (what == "reset") g = { 1, 1, 1, 1 };
+    else if (what == "off") { c.stemsOn.store (false); return {}; }
+    for (int i = 0; i < 4; ++i) c.stemG[i].store (g[(size_t) i]);
+    c.stemsOn.store (true);          // the split starts on the next tick if this track hasn't been split yet
+    return {};
 }
 
 // ===================== The Pit Wall: automatic gain staging =====================

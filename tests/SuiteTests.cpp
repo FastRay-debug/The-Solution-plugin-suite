@@ -3726,6 +3726,385 @@ static void testCrateAlign()
     }
 }
 
+// ===================== The Crate: live tools (4 Dec 2026) =====================
+namespace juce { namespace detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); } }
+// Runs the message loop (timers, callAsync) until `done` or `ms` milliseconds.
+static bool pumpUntil (std::function<bool()> done, double ms)
+{
+    const double t0 = juce::Time::getMillisecondCounterHiRes();
+    while (! done())
+    {
+        if (juce::Time::getMillisecondCounterHiRes() - t0 > ms) return false;
+        juce::detail::dispatchNextMessageOnSystemQueue (true);
+        juce::Thread::sleep (2);
+    }
+    return true;
+}
+
+static void testCrateLive()
+{
+    using namespace CrateTest;
+    std::printf ("The Crate live tools (loops, flip, tag mute, send to DAW, phone link, DJ stems, QR)...\n");
+    auto rms = [] (const juce::AudioBuffer<float>& b, double sr, double a, double z, int ch = 0)
+    { const int i0 = (int) (a * sr), i1 = juce::jmin (b.getNumSamples(), (int) (z * sr)); double e = 0; for (int i = i0; i < i1; ++i) e += b.getSample (ch, i) * b.getSample (ch, i); return std::sqrt (e / juce::jmax (1, i1 - i0)); };
+
+    // ---- song loop clock: wrap, take counter, count-in
+    {
+        SongLoop L; L.startPpq = 16; L.lenPpq = 8; L.countInBeats = 4;
+        int takes = 0; double q = L.begin();
+        EXPECT (q == 12.0 && L.counting (q), "loop starts with the count-in (%.2f)", q);
+        q = L.advance (q, 3, takes); EXPECT (q == 15.0 && L.counting (q) && takes == 0, "still counting in at 15");
+        q = L.advance (q, 9, takes); EXPECT (std::abs (q - 16.0) < 1e-9 && takes == 1 && ! L.counting (q), "loop wraps to its start and counts a take (%.3f, %d)", q, takes);
+        L.countEveryTake = true; q = L.advance (23.0, 2.0, takes);
+        EXPECT (std::abs (q - 13.0) < 1e-9 && takes == 2, "count-in before every take (%.3f)", q);
+        EXPECT (std::abs (countInClick (L, 12.0005, 120.0, 4.0)) > 0.0f && countInClick (L, 12.5, 120.0, 4.0) == 0.0f && countInClick (L, 16.0, 120.0, 4.0) == 0.0f, "count-in clicks on the beat, none after the start");
+        SongLoop off; int t2 = 0; EXPECT (off.advance (3.0, 1.5, t2) == 4.5 && t2 == 0, "no loop = plain clock");
+    }
+    // ---- hook range from the learned phrases
+    {
+        int s = -1, b = 0; const std::vector<std::uint8_t> ph { 0, 0, 1, 1, 0, 1 };
+        EXPECT (hookRange (10, 2, ph, s, b) && s == 10 && b == 8, "hook range: start %d, %d bars (want 10, 8)", s, b);
+        EXPECT (! hookRange (-1, 0, ph, s, b), "no hook, no range");
+    }
+    // ---- CrateCore under a song loop: count-in silent, the section repeats sample-accurately
+    {
+        const double sr = 44100.0, bpm = 120.0;
+        auto beat = makeBeat (clickTrack (sr, bpm, 24.0, 0.0), sr, false); beat->a.bpm = bpm; beat->a.downbeatSec = 0.0;
+        CrateCore core; core.prepare (sr, 512); core.requestBeat (beat.get(), true);
+        CrateCore::Params p;
+        SongLoop L; L.startPpq = 8; L.lenPpq = 8; L.countInBeats = 4;
+        juce::AudioBuffer<float> out (2, (int) (sr * 12.0)); out.clear();
+        double q = L.begin(); int takes = 0;
+        for (int pos = 0; pos < out.getNumSamples(); pos += 512)
+        {
+            const int n = juce::jmin (512, out.getNumSamples() - pos);
+            CrateCore::Transport t; t.playing = true; t.bpm = bpm; t.ppq = q; t.loop = &L;
+            core.process (out.getWritePointer (0) + pos, out.getWritePointer (1) + pos, n, t, p, 0);
+            q = L.advance (q, n / sr * bpm / 60.0, takes);
+        }
+        EXPECT (out.getMagnitude (0, 0, (int) (1.95 * sr)) < 1e-4f, "count-in: the beat is silent (%.4f)", out.getMagnitude (0, 0, (int) (1.95 * sr)));
+        int first = -1; for (int i = (int) (1.9 * sr); i < (int) (2.5 * sr); ++i) if (std::abs (out.getSample (0, i)) > 0.1f) { first = i; break; }
+        EXPECT (first >= 0 && std::abs (first / sr - 2.0) < 0.01, "the section starts right after the count-in (%.4f s)", first / sr);
+        // the second pass plays the same bars: same hits at the same times, same level envelope (10 ms frames)
+        auto env = [&] (double from) { std::vector<double> e; for (int f = 0; f < 390; ++f) { double v = 0; for (int j = 0; j < 441; ++j) { const float y = out.getSample (0, (int) (from * sr) + f * 441 + j); v += y * y; } e.push_back (std::sqrt (v / 441)); } return e; };
+        const auto e1 = env (2.05), e2 = env (6.05);
+        double ab = 0, aa = 0, bb = 0; for (size_t i = 0; i < e1.size(); ++i) { ab += e1[i] * e2[i]; aa += e1[i] * e1[i]; bb += e2[i] * e2[i]; }
+        const double corr = ab / std::sqrt (aa * bb + 1e-12);
+        auto hitsFrom = [&] (double from) { std::vector<double> h; for (int i = (int) (from * sr); i < (int) ((from + 3.9) * sr); ++i) if (std::abs (out.getSample (0, i)) > 0.3f && (h.empty() || i / sr - from - h.back() > 0.3)) h.push_back (i / sr - from); return h; };
+        const auto h1 = hitsFrom (2.0), h2 = hitsFrom (6.0);
+        double worst = h1.size() == h2.size() && ! h1.empty() ? 0.0 : 1.0; for (size_t i = 0; i < h1.size() && i < h2.size(); ++i) worst = std::max (worst, std::abs (h1[i] - h2[i]));
+        EXPECT (corr > 0.97 && worst < 0.002, "second pass repeats the first (envelope %.3f, %d hits, worst %.2f ms apart)", corr, (int) h1.size(), worst * 1000.0);
+        EXPECT (takes == 2, "two passes counted (%d)", takes);
+    }
+    // ---- flips: chop re-sequences bars, reverse fill, half-time keeps the pitch
+    {
+        const double sr = 44100.0, bpm = 120.0, barSec = 2.0; const int bars = 8;
+        juce::AudioBuffer<float> a (2, (int) (sr * barSec * bars));
+        for (int i = 0; i < a.getNumSamples(); ++i)
+        {
+            const int bar = (int) (i / (sr * barSec)); const double f = 200.0 + 40.0 * bar;
+            const double ramp = bar % 4 == 3 ? std::fmod (i / sr, barSec) / barSec : 1.0;            // bar 4 of each 4 swells up
+            const float v = (float) (0.4 * ramp * std::sin (juce::MathConstants<double>::twoPi * f * i / sr));
+            a.setSample (0, i, v); a.setSample (1, i, v);
+        }
+        auto beat = makeBeat (a, sr, false); beat->a.bpm = bpm; beat->a.downbeatSec = 0.0;
+        juce::String err;
+        auto chop = Flip::make (*beat, Flip::chop, err);
+        const float* x = chop.getReadPointer (0);
+        auto fAt = [&] (const float* y, double t0) { return zeroCrossFreq (y, (int) ((t0 + 0.3) * sr), (int) ((t0 + 1.2) * sr), sr); };
+        EXPECT (err.isEmpty() && chop.getNumSamples() == a.getNumSamples(), "chop flip made (%s)", err.toRawUTF8());
+        EXPECT (std::abs (fAt (x, 0.0) - 200) < 2 && std::abs (fAt (x, 2.0) - 280) < 2 && std::abs (fAt (x, 4.0) - 240) < 2 && std::abs (fAt (x, 10.0) - 440) < 2,
+                "chop: bars play 1-3-2-4 (%.0f %.0f %.0f / bar 6 = %.0f Hz)", fAt (x, 0.0), fAt (x, 2.0), fAt (x, 4.0), fAt (x, 10.0));
+        float jump = 0; for (int i = 1; i < chop.getNumSamples(); ++i) jump = std::max (jump, std::abs (x[i] - x[i - 1]));
+        EXPECT (jump < 0.08f, "chop splices are click-free (largest step %.3f)", jump);
+        auto rev = Flip::make (*beat, Flip::reverse, err);
+        EXPECT (rms (rev, sr, 6.1, 6.9) > 2.0 * rms (rev, sr, 7.1, 7.9) && rms (a, sr, 6.1, 6.9) < rms (a, sr, 7.1, 7.9), "reverse fill: bar 4 plays backwards (%.3f vs %.3f)", rms (rev, sr, 6.1, 6.9), rms (rev, sr, 7.1, 7.9));
+        EXPECT (std::abs (fAt (rev.getReadPointer (0), 2.0) - 240) < 2, "reverse fill leaves the other bars alone");
+        auto half = Flip::make (*beat, Flip::halfTime, err);
+        EXPECT (std::abs (half.getNumSamples() - 2 * a.getNumSamples()) < 4, "half-time is twice as long (%d vs %d)", half.getNumSamples(), a.getNumSamples());
+        const double fh = zeroCrossFreq (half.getReadPointer (0), (int) (0.5 * sr), (int) (3.5 * sr), sr);
+        EXPECT (std::abs (fh - 200.0) < 2.0, "half-time keeps the key (%.1f Hz, want 200)", fh);
+        auto shortBeat = makeBeat (juce::AudioBuffer<float> (2, (int) (sr * 3.0)), sr, false); shortBeat->a.bpm = 120;
+        EXPECT (Flip::make (*shortBeat, Flip::chop, err).getNumSamples() == 0 && err.isNotEmpty(), "a beat under 4 bars can't be chopped");
+    }
+    // ---- producer tag: found from the vocal stem (repeated drops), not a one-off vocal chop later on
+    auto tagSound = [] (double sr, int n)
+    {
+        std::vector<float> t ((size_t) n);
+        for (int i = 0; i < n; ++i)
+        {
+            const double tt = i / sr, env = std::min (1.0, tt / 0.05) * std::min (1.0, (n / sr - tt) / 0.15) * (0.7 + 0.3 * std::sin (tt * 18.0));
+            t[(size_t) i] = (float) (0.3 * env * (std::sin (juce::MathConstants<double>::twoPi * 380 * tt) + 0.5 * std::sin (juce::MathConstants<double>::twoPi * 760 * tt) + 0.25 * std::sin (juce::MathConstants<double>::twoPi * 1520 * tt)));
+        }
+        return t;
+    };
+    {
+        const double sr = 44100.0; const int n = (int) (60 * sr);
+        std::vector<float> voc ((size_t) n, 0.0f), mix ((size_t) n);
+        const auto tag = tagSound (sr, (int) (0.8 * sr));
+        for (double at : { 1.0, 21.0, 41.0 }) for (size_t i = 0; i < tag.size(); ++i) voc[(size_t) (at * sr) + i] += tag[i];
+        std::mt19937 rng (3); std::uniform_real_distribution<float> u (-1.0f, 1.0f);
+        for (int i = 0; i < (int) (0.4 * sr); ++i) voc[(size_t) (30 * sr) + (size_t) i] += 0.3f * u (rng);     // a different, one-off vocal chop
+        for (int i = 0; i < n; ++i) mix[(size_t) i] = voc[(size_t) i] + 0.2f * u (rng);
+        juce::String why;
+        const auto r = TagFinder::find (voc.data(), mix.data(), n, sr, &why);
+        bool all = r.size() == 3;
+        for (size_t k = 0; k < r.size() && all; ++k) { const double want = k == 0 ? 1.0 : k == 1 ? 21.0 : 41.0; all = std::abs (r[k].startSec - want) < 0.15 && std::abs (r[k].endSec - want - 0.8) < 0.2; }
+        EXPECT (all, "tag found at 1 / 21 / 41 s, not the chop at 30 s (%d regions: %s %s)", (int) r.size(), TagFinder::toString (r).toRawUTF8(), why.toRawUTF8());
+        // a full song (vocal busy most of the time) is not guessed at
+        std::vector<float> song ((size_t) n); for (int i = 0; i < n; ++i) song[(size_t) i] = 0.3f * (float) std::sin (i * 0.05) * (float) (0.6 + 0.4 * std::sin (i / sr * 3.0));
+        EXPECT (TagFinder::find (song.data(), song.data(), n, sr, &why).empty() && why.contains ("full song"), "busy vocal = full song: nothing marked (%s)", why.toRawUTF8());
+        // marks by hand: add (merging), remove, text round trip
+        std::vector<TagRegion> m; TagFinder::mark (m, 5.0, 2.0); TagFinder::mark (m, 6.5, 2.0); TagFinder::mark (m, 20.0, 1.0);
+        EXPECT (m.size() == 2 && std::abs (m[0].endSec - 8.5) < 1e-9, "marks merge (%d)", (int) m.size());
+        EXPECT (TagFinder::unmark (m, 20.4) && m.size() == 1 && ! TagFinder::unmark (m, 40.0), "unmark removes the spot played");
+        const auto back = TagFinder::fromString (TagFinder::toString (m));
+        EXPECT (back.size() == 1 && std::abs (back[0].startSec - 5.0) < 0.01 && std::abs (back[0].endSec - 8.5) < 0.01, "tag spots saved as text and read back");
+    }
+    {   // through the real (FAST) split: a stereo beat, the tag in the centre
+        const double sr = 44100.0; const int n = (int) (45 * sr);
+        juce::AudioBuffer<float> a (2, n); a.clear();
+        std::mt19937 rng (11); std::uniform_real_distribution<float> u (-1.0f, 1.0f);
+        auto bed = clickTrack (sr, 90.0, 45.0, 0.2);
+        for (int i = 0; i < n; ++i) { a.setSample (0, i, 0.5f * bed.getSample (0, i) + 0.05f * u (rng)); a.setSample (1, i, 0.5f * bed.getSample (1, i) + 0.05f * u (rng)); }
+        const auto tag = tagSound (sr, (int) (0.9 * sr));
+        for (double at : { 0.8, 16.0, 31.0 }) for (size_t i = 0; i < tag.size(); ++i) { a.addSample (0, (int) (at * sr) + (int) i, tag[i]); a.addSample (1, (int) (at * sr) + (int) i, tag[i]); }
+        auto beat = makeBeat (a, sr, false);
+        auto ss = StemSeparator::split (beat->audio, sr);
+        juce::String why;
+        const auto r = TagFinder::find (*beat, *ss, &why);
+        int hit = 0; bool wrong = false;
+        for (auto& x : r) { bool ok = false; for (double at : { 0.8, 16.0, 31.0 }) if (std::abs (x.startSec - at) < 0.3) ok = true; if (ok) ++hit; else wrong = true; }
+        EXPECT (hit >= 2 && ! wrong, "tag found through the stems split (%d of 3, regions %s %s)", hit, TagFinder::toString (r).toRawUTF8(), why.toRawUTF8());
+    }
+    // ---- tag mute in the player: the vocal stem goes out in the regions, the rest plays
+    auto toneBeat = [] (double sr, double secs, double hz, int stemSlot)
+    {
+        const int n = (int) (sr * secs);
+        juce::AudioBuffer<float> a (2, n);
+        for (int i = 0; i < n; ++i) { const float v = 0.4f * (float) std::sin (juce::MathConstants<double>::twoPi * hz * i / sr); a.setSample (0, i, v); a.setSample (1, i, v); }
+        auto b = CrateTest::makeBeat (a, sr, false); b->a.bpm = 120.0; b->a.downbeatSec = 0.0;
+        auto st = std::make_shared<StemSet>(); st->channels = 2; st->length = n;
+        for (int s = 0; s < StemSet::numStored; ++s) for (int c = 0; c < 2; ++c)
+        {
+            st->s[(size_t) s][(size_t) c].assign ((size_t) n, 0);
+            if (s == stemSlot) for (int i = 0; i < n; ++i) st->s[(size_t) s][(size_t) c][(size_t) i] = (std::int16_t) std::lround (a.getSample (c, i) * StemSet::scale);
+        }
+        b->stemsKeep = st; b->stems.store (st.get());
+        return b;
+    };
+    {
+        const double sr = 44100.0;
+        auto beat = toneBeat (sr, 8.0, 300.0, StemSet::vocal);
+        auto tm = TagMute::make ({ { 2.0, 3.0 } }, sr); beat->tagMuteKeep = tm; beat->tagMute.store (tm.get());
+        for (int on = 0; on < 2; ++on)
+        {
+            CrateCore core; core.prepare (sr, 512); core.requestBeat (beat.get(), true);
+            CrateCore::Params p; p.tagMuteOn = on == 1;
+            auto o = render (core, sr, 120.0, 4.0, 512, p);
+            if (on) EXPECT (rms (o, sr, 2.2, 2.8) < 0.003 && rms (o, sr, 1.0, 1.8) > 0.2 && rms (o, sr, 3.3, 3.9) > 0.2, "tag mute takes the tag out and nothing else (%.4f in, %.3f / %.3f around)", rms (o, sr, 2.2, 2.8), rms (o, sr, 1.0, 1.8), rms (o, sr, 3.3, 3.9));
+            else EXPECT (rms (o, sr, 2.2, 2.8) > 0.2, "tag mute off: the beat plays as it is");
+            if (on) { float jump = 0; const float* y = o.getReadPointer (0); for (int i = (int) (1.9 * sr); i < (int) (3.1 * sr); ++i) jump = std::max (jump, std::abs (y[i] - y[i - 1])); EXPECT (jump < 0.06f, "tag mute ramps (largest step %.3f)", jump); }
+        }
+        EXPECT (tm->gainAt ((juce::int64) (2.5 * sr)) == 0.0f && tm->gainAt ((juce::int64) (1.0 * sr)) == 1.0f && std::abs (tm->gainAt ((juce::int64) (2.0 * sr) - tm->ramp / 2) - 0.5f) < 0.01f, "tag mute gain curve");
+    }
+    // ---- stems on a DJ deck: mute the drums of that deck's track
+    {
+        const double sr = 48000.0;
+        auto beat = toneBeat (44100.0, 20.0, 200.0, StemSet::drums);
+        DjEngine dj; dj.prepare (sr, 256); dj.ctl[0].beat.store (beat.get()); dj.ctl[0].loadSerial.fetch_add (1); dj.ctl[0].playing.store (true);
+        DjEngine::Mix m; m.xfade = 0.0f; m.vol[0] = 1.0f;
+        auto run = [&] (double secs) { juce::AudioBuffer<float> o (2, (int) (sr * secs)); o.clear(); for (int pos = 0; pos < o.getNumSamples(); pos += 256) dj.process (o.getWritePointer (0) + pos, o.getWritePointer (1) + pos, std::min (256, o.getNumSamples() - pos), m, {}); return o; };
+        auto o1 = run (1.0);
+        dj.ctl[0].stemsOn.store (true); dj.ctl[0].stemG[StemSet::drums].store (0.0f);
+        run (0.3); auto o2 = run (1.0);
+        dj.ctl[0].stemG[StemSet::drums].store (1.0f); run (0.3); auto o3 = run (1.0);
+        EXPECT (rms (o1, sr, 0.3, 1.0) > 0.15 && rms (o2, sr, 0.0, 1.0) < 0.003 && rms (o3, sr, 0.0, 1.0) > 0.15, "DJ deck stems: drums out and back in (%.3f / %.4f / %.3f)", rms (o1, sr, 0.3, 1.0), rms (o2, sr, 0.0, 1.0), rms (o3, sr, 0.0, 1.0));
+        allocCount = 0; trackAllocs = true; dj.ctl[0].stemG[StemSet::drums].store (0.5f); run (0.0); juce::AudioBuffer<float> sb (2, 256);
+        for (int i = 0; i < 50; ++i) { sb.clear(); dj.process (sb.getWritePointer (0), sb.getWritePointer (1), 256, m, {}); }
+        trackAllocs = false;
+        EXPECT (allocCount.load() == 0, "DJ deck stems don't allocate on the audio thread (%d)", allocCount.load());
+    }
+    // ---- send to DAW: the beat as heard, exact length, written as a WAV
+    {
+        const double sr = 48000.0;
+        auto beat = makeBeat (clickTrack (44100.0, 100.0, 30.0, 0.5), 44100.0, false); beat->a.bpm = 100.0; beat->a.downbeatSec = 0.5;
+        CrateCore::Params p;
+        auto out = renderBeat (*beat, p, 120.0, 4.0, 8, sr);
+        EXPECT (out.getNumSamples() == (int) std::llround (8 * 4 * 0.5 * sr), "send to DAW: 8 bars at 120 = 16 s (%d samples)", out.getNumSamples());
+        int first = -1; for (int i = 0; i < out.getNumSamples(); ++i) if (std::abs (out.getSample (0, i)) > 0.1f) { first = i; break; }
+        EXPECT (first >= 0 && first / sr < 0.01, "the beat's first downbeat is at bar 1 (%.4f s)", first / sr);
+        const auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("crate_send_test.wav");
+        EXPECT (writeWav (f, out, sr, 24), "WAV written");
+        juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (f));
+        EXPECT (rd != nullptr && rd->lengthInSamples == out.getNumSamples() && rd->sampleRate == sr && rd->bitsPerSample == 24, "WAV reads back (length, rate, 24-bit)");
+        rd.reset(); f.deleteFile();
+    }
+    // ---- QR code for the phone link
+    {
+        const std::vector<std::uint8_t> d { 32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17 };
+        const std::vector<std::uint8_t> want { 196, 35, 39, 119, 235, 215, 231, 226, 93, 23 };
+        EXPECT (QrCode::rsRemainder (d, QrCode::rsDivisor (10)) == want, "QR Reed-Solomon matches the published 1-M example");
+        EXPECT (QrCode::numDataCodewords (1) == 16 && QrCode::numDataCodewords (5) == 86 && QrCode::numDataCodewords (10) == 216, "QR capacities (level M)");
+        QrCode qr; const juce::String url ("http://192.168.1.20:47812/p/0123456789abcdef0123456789abcdef/");
+        EXPECT (qr.encode (url) && qr.getVersion() == 4 && qr.getSize() == 33, "QR for the link: version %d, %d modules", qr.getVersion(), qr.getSize());
+        EXPECT (qr.dark (0, 0) && ! qr.dark (1, 1) && qr.dark (3, 3) && qr.dark (6, 6) && ! qr.dark (7, 7) && qr.dark (32, 0) && qr.dark (0, 32) && qr.dark (8, 25), "QR finder patterns and dark module");
+        EXPECT (! QrCode().encode (juce::String::repeatedString ("x", 300)), "too long for a phone code: refused");
+        // pictures for the decoder check (tests/qr_decode_check.py reads them with OpenCV): versions 1-10, one per length
+        auto writePgm = [] (const QrCode& q, const juce::String& name)
+        {
+            const int scale = 8, quiet = 4, w = (q.getSize() + 2 * quiet) * scale;
+            juce::MemoryOutputStream pgm; pgm << "P5\n" << w << " " << w << "\n255\n";
+            for (int y = 0; y < w; ++y) for (int x = 0; x < w; ++x) pgm.writeByte (q.dark (x / scale - quiet, y / scale - quiet) ? (char) 0 : (char) 255);
+            juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile (name).replaceWithData (pgm.getData(), pgm.getDataSize());
+        };
+        writePgm (qr, "crate_qr_test.pgm");
+        int vSeen = 0;
+        for (int len : { 10, 20, 30, 50, 70, 100, 120, 150, 180, 213 })
+        {
+            QrCode q; juce::String t; for (int i = 0; i < len; ++i) t << juce::String::charToString ((juce::juce_wchar) ('a' + (i * 7) % 26));
+            if (q.encode (t)) { vSeen |= 1 << q.getVersion(); writePgm (q, "crate_qr_v" + juce::String (q.getVersion()) + ".pgm"); }
+        }
+        EXPECT ((vSeen & 0x7FE) == 0x7FE, "QR versions 1-10 all made (mask %x)", vSeen);
+    }
+    // ---- the phone preview route on the remote server (token in the link, Range for phone players)
+    {
+        auto wav = std::make_shared<juce::MemoryBlock> (1000); for (int i = 0; i < 1000; ++i) static_cast<char*> (wav->getData())[i] = (char) ('A' + i % 26);
+        SolutionDSP::RemoteServer::Host h;
+        h.getPage = [] { return juce::String ("x"); };
+        h.previewInfo = [] { auto* o = new juce::DynamicObject(); o->setProperty ("name", "Test Beat"); o->setProperty ("serial", 3); o->setProperty ("ready", true); return juce::var (o); };
+        h.previewAudio = [wav] (juce::MemoryBlock& mb) { mb = *wav; return true; };
+        SolutionDSP::RemoteServer srv (h);
+        EXPECT (srv.start (47790, 50, "127.0.0.1"), "preview server starts");
+        const int port = srv.getPort();
+        const auto tok = SolutionDSP::RemoteServer::makeToken();
+        EXPECT (http (port, "GET", "/p/" + tok + "/").status == 404, "preview link off = 404");
+        srv.setPreviewToken (tok);
+        EXPECT (srv.getPreviewUrl().endsWith ("/p/" + tok + "/") && tok.length() == 32, "preview URL carries the token");
+        const auto page = http (port, "GET", "/p/" + tok + "/");
+        EXPECT (page.status == 200 && page.body.contains ("BEAT PREVIEW"), "preview page served");
+        EXPECT (http (port, "GET", "/p/" + tok).status == 302, "link without the slash redirects");
+        const auto info = http (port, "GET", "/p/" + tok + "/info");
+        EXPECT (info.status == 200 && juce::JSON::parse (info.body).getProperty ("name", {}).toString() == "Test Beat", "preview info");
+        const auto au = http (port, "GET", "/p/" + tok + "/beat.wav");
+        EXPECT (au.status == 200 && au.body.length() == 1000, "preview audio (%d, %d bytes)", au.status, au.body.length());
+        {
+            juce::StreamingSocket s; s.connect ("127.0.0.1", port, 2000);
+            juce::String req; req << "GET /p/" << tok << "/beat.wav HTTP/1.1\r\nHost: x\r\nRange: bytes=10-19\r\n\r\n"; s.write (req.toRawUTF8(), (int) req.getNumBytesAsUTF8());
+            juce::MemoryBlock got; char buf[4096]; while (s.waitUntilReady (true, 3000) > 0) { const int n = s.read (buf, sizeof (buf), false); if (n <= 0) break; got.append (buf, (size_t) n); }
+            const auto text = got.toString();
+            EXPECT (text.startsWith ("HTTP/1.1 206") && text.contains ("Content-Range: bytes 10-19/1000") && text.fromFirstOccurrenceOf ("\r\n\r\n", false, false).length() == 10, "Range request answered with 206 + 10 bytes");
+        }
+        EXPECT (http (port, "GET", "/p/0123456789abcdef0123456789abcdef/beat.wav").status == 404, "wrong token = 404");
+        EXPECT (http (port, "GET", "/api/state").status == 401, "the preview token doesn't open the remote");
+        srv.setPreviewToken ({});
+        EXPECT (http (port, "GET", "/p/" + tok + "/info").status == 404, "link off again = 404");
+        srv.stop();
+    }
+}
+
+// The live tools through the plug-in: loops on its own clock, count-in, beat swap from a song, flip, send to DAW, tag marks, phone link.
+static void testCrateLivePlugin()
+{
+    std::printf ("The Crate live tools in the plug-in...\n");
+    const double sr = 48000.0; const int bs = 512;
+    SolutionAudioProcessor proc ("TheCrate"); proc.prepareToPlay (sr, bs);
+    juce::AudioBuffer<float> buf (2, bs); juce::MidiBuffer midi;
+    auto run = [&] (double secs, float* peak = nullptr) { for (int i = 0; i < (int) (secs * sr / bs); ++i) { buf.clear(); proc.processBlock (buf, midi); if (peak) *peak = std::max (*peak, buf.getMagnitude (0, 0, bs)); } };
+    auto st = [&] { return proc.crateStatus(); };
+    EXPECT (! proc.crateLoopSet (1, {}).startsWith ("OK:"), "hook check without a learned song explains why");
+    {   // practice: count-in clicks straight away (no beat needed), then the loop counts takes
+        juce::DynamicObject::Ptr a = new juce::DynamicObject(); a->setProperty ("bars", 1); a->setProperty ("startBar", 3); a->setProperty ("countIn", 1);
+        EXPECT (proc.crateLoopSet (3, juce::var (a.get())).startsWith ("OK:"), "practice starts");
+        float pk = 0; run (0.1, &pk);
+        EXPECT (pk > 0.1f, "count-in click heard (%.3f)", pk);
+        EXPECT ((int) st()["loopMode"] == 3 && std::abs ((double) st()["loopStartBar"] - 3.0) < 0.01 && (bool) st()["loopCounting"], "practice status: bar 3, counting in");
+        run (6.0);
+        EXPECT ((int) st()["loopTakes"] >= 2, "takes counted (%d)", (int) st()["loopTakes"]);
+        juce::DynamicObject::Ptr k = new juce::DynamicObject(); k->setProperty ("keep", true); k->setProperty ("speed", 0.75);
+        proc.crateLoopSet (3, juce::var (k.get()));
+        EXPECT ((int) st()["loopTakes"] >= 2 && std::abs ((double) st()["loopSpeed"] - 0.75) < 1e-6, "slowing down keeps the take count");
+        EXPECT (proc.crateLoopSet (0, {}).contains ("take"), "practice over reports the takes");
+        juce::DynamicObject::Ptr l = new juce::DynamicObject(); l->setProperty ("bars", 4); l->setProperty ("startBar", 5);
+        EXPECT (proc.crateLoopSet (2, juce::var (l.get())).startsWith ("OK:") && (int) st()["loopMode"] == 2 && std::abs ((double) st()["loopBars"] - 4.0) < 0.01, "A/B lock on bars 5-8");
+        proc.crateLoopSet (0, {});
+    }
+    // files for the plug-in: a beat and a full song (stereo: drums in the middle + a sung tone in the middle, a wide pad)
+    const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("crate_live_test"); dir.deleteRecursively(); dir.createDirectory();
+    const double fs = 44100.0;
+    {
+        auto b = CrateTest::clickTrack (fs, 120.0, 20.0, 0.0);
+        CrateTest::makeBeat (b, fs, false);
+        SolutionDSP::Crate::writeWav (dir.getChildFile ("test beat.wav"), b, fs, 16);
+        auto song = CrateTest::clickTrack (fs, 100.0, 16.0, 0.3);
+        std::mt19937 rng (5); std::uniform_real_distribution<float> u (-1.0f, 1.0f);
+        for (int i = 0; i < song.getNumSamples(); ++i)
+        {
+            const double t = i / fs; const float v = (float) (0.25 * (0.6 + 0.4 * std::sin (t * 4.0)) * std::sin (juce::MathConstants<double>::twoPi * 330.0 * t));
+            song.addSample (0, i, v + 0.03f * u (rng)); song.addSample (1, i, v + 0.03f * u (rng));
+        }
+        SolutionDSP::Crate::writeWav (dir.getChildFile ("test song.wav"), song, fs, 16);
+    }
+    {   // beat swap from a full song: its vocal becomes the loaded vocal, fitted to the session tempo
+        juce::String res; bool done = false;
+        EXPECT (proc.crateSwapFromSong (dir.getChildFile ("test song.wav"), [&] (juce::String r) { res = r; done = true; }).isEmpty(), "swap from song starts");
+        EXPECT (pumpUntil ([&] { return done; }, 120000.0), "swap from song finished");
+        const auto s = st();
+        SolutionDSP::Crate::Entry e; proc.crateLibrary()->find (dir.getChildFile ("test song.wav").getFullPathName(), e);
+        const double eff = e.a.bpm * SolutionDSP::Crate::CrateCore::tempoFold (e.a.bpm, 120.0, 0);
+        EXPECT (res.startsWith ("OK:") && s["takeName"].toString().contains ("vocal") && (bool) s["takeOn"], "the song's vocal plays as the loaded vocal (%s)", res.toRawUTF8());
+        EXPECT (std::abs ((double) s["takeSec"] - 16.0 * eff / 120.0) < 0.15, "vocal fitted to the session tempo: %.2f s (song %.1f BPM -> 120)", (double) s["takeSec"], eff);
+        EXPECT ((int) proc.apvts.getRawParameterValue ("crate_key_mode")->load() == 1, "key match turned on (the beat moves to the song's key)");
+        proc.crateTakeUnload();
+        juce::File (SolutionAudioProcessor::crateSentFolder()).getSiblingFile ("Crate Vocals From Songs").getChildFile ("test song - vocal (120 BPM).wav").deleteFile();
+    }
+    {   // play the beat, then flip it, send it to the DAW, mark its tag by hand, and share it to a phone
+        juce::String err = "?";
+        proc.cratePlay (dir.getChildFile ("test beat.wav").getFullPathName(), true, [&] (juce::String e) { err = e; });
+        EXPECT (pumpUntil ([&] { return err != "?"; }, 30000.0) && err.isEmpty(), "beat loads (%s)", err.toRawUTF8());
+        run (0.2);
+        juce::File flipped; juce::String ferr = "?";
+        EXPECT (proc.crateFlip (0, [&] (juce::String e, juce::File f) { ferr = e; flipped = f; }).isEmpty(), "flip starts");
+        EXPECT (pumpUntil ([&] { return ferr != "?"; }, 60000.0) && ferr.isEmpty() && flipped.existsAsFile(), "flip written (%s)", ferr.toRawUTF8());
+        SolutionDSP::Crate::Entry fe;
+        EXPECT (proc.crateLibrary()->find (flipped.getFullPathName(), fe) && fe.tags.contains ("flip") && fe.notes.contains ("Flip of test beat") && fe.analysed, "flip is in the crate, tagged, analysed");
+        bool inList = false; for (auto& x : proc.crateLibrary()->entries()) if (x.path == flipped.getFullPathName()) inList = true;
+        EXPECT (inList, "flip shows in the beat list");
+        proc.crateLibrary()->removeFolder (flipped.getParentDirectory().getFullPathName()); flipped.deleteFile();
+
+        juce::File sent; juce::String serr = "?";
+        EXPECT (proc.crateSendToDaw ([&] (juce::String e, juce::File f) { serr = e; sent = f; }).isEmpty(), "send to DAW starts");
+        EXPECT (pumpUntil ([&] { return serr != "?"; }, 60000.0) && serr.isEmpty() && sent.existsAsFile() && proc.crateLastSent() == sent, "send to DAW wrote %s", sent.getFileName().toRawUTF8());
+        {
+            juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (sent));
+            EXPECT (rd != nullptr && rd->sampleRate == sr && rd->lengthInSamples >= (juce::int64) (16.0 * sr) - 2 && sent.getFileName().contains ("120 BPM"), "sent file: session rate, at least 8 bars, named with the tempo");
+        }
+        sent.deleteFile();
+
+        juce::DynamicObject::Ptr m = new juce::DynamicObject(); m->setProperty ("sec", 1.0); m->setProperty ("len", 1.0);
+        EXPECT (proc.crateTagMute ("mark", juce::var (m.get())).startsWith ("OK:") && (int) st()["tagRegions"] == 1 && (bool) st()["tagMute"], "tag marked by hand (tag mute on)");
+        SolutionDSP::Crate::Entry te; proc.crateLibrary()->find (dir.getChildFile ("test beat.wav").getFullPathName(), te);
+        EXPECT (te.tagMute == "1.00-2.00", "tag spot saved in the library (%s)", te.tagMute.toRawUTF8());
+        juce::DynamicObject::Ptr u = new juce::DynamicObject(); u->setProperty ("sec", 1.5);
+        EXPECT (proc.crateTagMute ("unmark", juce::var (u.get())).startsWith ("OK:") && (int) st()["tagRegions"] == 0, "tag unmarked");
+        proc.crateTagMute ("off", {});
+
+        EXPECT (proc.cratePhoneLink (true).startsWith ("OK:"), "phone link on");
+        const auto ph = proc.cratePhoneState();
+        const auto url = ph["url"].toString();
+        EXPECT (url.contains ("/p/") && ph["qr"].isArray() && ph["qr"].size() >= 21, "phone link has a URL and a QR code");
+        EXPECT (pumpUntil ([&] { return (bool) proc.cratePhoneState()["ready"]; }, 60000.0), "phone preview rendered");
+        const int port = url.fromFirstOccurrenceOf ("://", false, false).fromFirstOccurrenceOf (":", false, false).getIntValue();
+        const auto path = "/" + url.fromFirstOccurrenceOf ("://", false, false).fromFirstOccurrenceOf ("/", false, false);
+        const auto au = http (port, "GET", path + "beat.wav");
+        EXPECT (au.status == 200 && au.body.startsWith ("RIFF"), "phone gets the beat as a WAV (%d)", au.status);
+        const auto info = juce::JSON::parse (http (port, "GET", path + "info").body);
+        EXPECT (info["name"].toString() == "test beat" && (bool) info["ready"], "phone sees the beat's name");
+        EXPECT (proc.cratePhoneLink (false).startsWith ("OK:") && http (port, "GET", path + "info").status != 200, "phone link off: the link is dead");
+    }
+    dir.deleteRecursively();
+}
+
 static void testCrateDj()
 {
     using namespace CrateTest;
@@ -3925,6 +4304,8 @@ int main()
     testCrateVersions();
     testCrateClipAudio();
     testCrateDj();
+    testCrateLive();
+    testCrateLivePlugin();
     testCrateAlign();
     testPitWallCore();
     testPitWallFiles();

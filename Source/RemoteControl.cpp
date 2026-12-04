@@ -25,6 +25,82 @@ namespace
     }
 }
 
+juce::String RemoteServer::makeToken() { return randomHex (16); }
+
+// Sends `data` (a WAV for the phone preview), honouring a single "Range: bytes=a-b" (phones' media players ask for one).
+void RemoteServer::respondBytes (juce::StreamingSocket& s, const juce::String& contentType, const juce::MemoryBlock& data, const juce::String& rangeHeader)
+{
+    const juce::int64 total = (juce::int64) data.getSize();
+    juce::int64 a = 0, b = total - 1; bool partial = false;
+    if (rangeHeader.startsWithIgnoreCase ("bytes=") && total > 0)
+    {
+        const auto spec = rangeHeader.substring (6).upToFirstOccurrenceOf (",", false, false).trim();
+        const auto lo = spec.upToFirstOccurrenceOf ("-", false, false).trim(), hi = spec.fromFirstOccurrenceOf ("-", false, false).trim();
+        if (lo.isEmpty() && hi.isNotEmpty()) { a = juce::jmax ((juce::int64) 0, total - hi.getLargeIntValue()); }
+        else { a = lo.getLargeIntValue(); if (hi.isNotEmpty()) b = juce::jmin (total - 1, hi.getLargeIntValue()); }
+        if (a < 0 || a >= total || b < a)
+        {
+            juce::String head; head << "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */" << total << "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            s.write (head.toRawUTF8(), (int) head.getNumBytesAsUTF8()); return;
+        }
+        partial = true;
+    }
+    const juce::int64 len = total > 0 ? b - a + 1 : 0;
+    juce::String head;
+    head << "HTTP/1.1 " << (partial ? "206 Partial Content" : "200 OK") << "\r\nContent-Type: " << contentType << "\r\nContent-Length: " << len
+         << "\r\nAccept-Ranges: bytes\r\n" << (partial ? "Content-Range: bytes " + juce::String (a) + "-" + juce::String (b) + "/" + juce::String (total) + "\r\n" : juce::String())
+         << "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n";
+    s.write (head.toRawUTF8(), (int) head.getNumBytesAsUTF8());
+    const auto* p = static_cast<const char*> (data.getData()) + a;
+    for (juce::int64 done = 0; done < len; )
+    {
+        const int n = s.write (p + done, (int) juce::jmin ((juce::int64) 65536, len - done));
+        if (n <= 0) break;
+        done += n;
+    }
+}
+
+juce::String RemoteServer::previewPage()
+{
+    return R"PAGE(<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Crate - beat preview</title>
+<style>
+ body{margin:0;background:#0b0d10;color:#e5e7eb;font-family:-apple-system,Segoe UI,Roboto,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
+ .card{width:min(92vw,420px);background:#14181e;border:1px solid #2a313b;border-radius:14px;padding:22px;box-sizing:border-box;text-align:center}
+ .lab{font-size:11px;letter-spacing:.18em;color:#f59e0b}
+ h1{font-size:22px;margin:10px 0 4px;word-wrap:break-word}
+ .meta{color:#9ca3af;font-size:14px;min-height:18px}
+ audio{width:100%;margin-top:16px}
+ .note{color:#6b7280;font-size:12px;margin-top:12px;line-height:1.45}
+ .new{display:none;margin-top:12px;background:#f59e0b;color:#111;border:0;border-radius:8px;padding:10px 16px;font-size:15px;font-weight:700}
+</style></head><body><div class="card">
+ <div class="lab">THE CRATE · BEAT PREVIEW</div>
+ <h1 id="n">Loading…</h1><div class="meta" id="m"></div>
+ <audio id="a" controls loop preload="auto"></audio>
+ <button class="new" id="nb">▶ NEW BEAT - TAP TO LOAD</button>
+ <div class="note">The beat as it sounds in the session right now (tempo, key, levels). Same Wi-Fi only; nothing goes online. When the producer swaps the beat, it shows up here.</div>
+</div><script>
+ const base = location.pathname.replace(/\/$/, '');
+ let serial = -1;
+ const a = document.getElementById('a'), nb = document.getElementById('nb');
+ function load(s){ serial = s; a.src = base + '/beat.wav?v=' + s; nb.style.display = 'none'; }
+ nb.onclick = () => { load(+nb.dataset.s); a.play(); };
+ async function poll(){
+   try {
+     const r = await fetch(base + '/info', { cache: 'no-store' });
+     if (r.ok) {
+       const i = await r.json();
+       document.getElementById('n').textContent = i.name || 'No beat playing';
+       document.getElementById('m').textContent = i.ready ? [i.bpm ? i.bpm + ' BPM' : '', i.key || '', i.seconds ? Math.round(i.seconds) + ' s' : ''].filter(Boolean).join(' · ') : (i.name ? 'getting it ready…' : '');
+       if (i.ready && i.serial !== serial) { if (serial < 0 || a.paused) load(i.serial); else { nb.dataset.s = i.serial; nb.style.display = 'inline-block'; } }
+     } else document.getElementById('m').textContent = 'The link was turned off in The Crate';
+   } catch (e) { document.getElementById('m').textContent = 'Can't reach the computer - same Wi-Fi?'; }
+   setTimeout(poll, 3000);
+ }
+ poll();
+</script></body></html>)PAGE";
+}
+
 juce::String RemoteServer::findLanAddress()
 {
     juce::String fallback;
@@ -145,6 +221,32 @@ void RemoteServer::handle (juce::StreamingSocket& s)
         if (line.startsWithIgnoreCase ("Authorization: Bearer "))
             token = line.fromFirstOccurrenceOf ("Bearer ", false, false).trim();
     const bool authorised = token.length() == 32 && tokens.contains (token);
+
+    // The Crate's phone preview link: the token in the link is the key (no pairing); off = 404
+    if (method == "GET" && path.startsWith ("/p/"))
+    {
+        const auto rest = path.substring (3);
+        const auto tok = rest.upToFirstOccurrenceOf ("/", false, false), sub = rest.fromFirstOccurrenceOf ("/", false, false);
+        juce::String want; { const juce::ScopedLock sl (previewLock); want = previewToken; }
+        if (want.isEmpty() || tok.length() != want.length() || tok != want) return respond (s, 404, "text/plain", "not found");
+        if (sub.isEmpty() && ! rest.endsWith ("/"))
+        {   // /p/<token> -> /p/<token>/ so the page's relative paths work
+            juce::String head; head << "HTTP/1.1 302 Found\r\nLocation: /p/" << tok << "/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            s.write (head.toRawUTF8(), (int) head.getNumBytesAsUTF8()); return;
+        }
+        if (sub.isEmpty()) return respond (s, 200, "text/html; charset=utf-8", previewPage());
+        if (sub == "info") return respond (s, 200, "application/json", juce::JSON::toString (host.previewInfo ? host.previewInfo() : juce::var(), true));
+        if (sub == "beat.wav")
+        {
+            juce::MemoryBlock mb;
+            if (! host.previewAudio || ! host.previewAudio (mb) || mb.getSize() == 0) return respond (s, 404, "text/plain", "no beat ready");
+            juce::String range;
+            for (const auto& line : juce::StringArray::fromLines (text.substring (0, headerEnd)))
+                if (line.startsWithIgnoreCase ("Range:")) range = line.fromFirstOccurrenceOf (":", false, false).trim();
+            return respondBytes (s, "audio/wav", mb, range);
+        }
+        return respond (s, 404, "text/plain", "not found");
+    }
 
     if (method == "GET" && (path == "/" || path == "/index.html"))
         return respond (s, 200, "text/html; charset=utf-8", host.getPage ? host.getPage() : juce::String ("<h1>The Solution</h1>"));

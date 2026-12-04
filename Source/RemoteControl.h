@@ -23,6 +23,9 @@ namespace SolutionDSP
             std::function<void (const juce::String&, const juce::MemoryBlock&, const juce::String&, const juce::String&)> saveSkin;   // message thread
             std::function<void (std::function<void()>)> runOnMessageThread;
             std::function<void (const juce::String&, const juce::var&)> command;   // module commands (The Crate: keep / skip / next ...), message thread
+            // The Crate's phone preview link (no pairing code: the link itself carries a 128-bit token). Any thread.
+            std::function<juce::var()> previewInfo;
+            std::function<bool (juce::MemoryBlock&)> previewAudio;
         };
 
         explicit RemoteServer (Host h) : juce::Thread ("Solution Remote"), host (std::move (h)) {}
@@ -39,10 +42,18 @@ namespace SolutionDSP
 
         static juce::String findLanAddress();
 
+        // Phone preview link: http://<lan-ip>:<port>/p/<token>/ - a page that plays The Crate's current beat.
+        // Empty token = the link is off (every /p/ request gets 404).
+        void setPreviewToken (const juce::String& t) { const juce::ScopedLock sl (previewLock); previewToken = t; }
+        juce::String getPreviewUrl() const { const juce::ScopedLock sl (previewLock); return previewToken.isEmpty() || port == 0 ? juce::String() : getUrl() + "p/" + previewToken + "/"; }
+        static juce::String makeToken();
+        static juce::String previewPage();
+
     private:
         void run() override;
         void handle (juce::StreamingSocket& client);
         void respond (juce::StreamingSocket& s, int status, const juce::String& contentType, const juce::String& body);
+        void respondBytes (juce::StreamingSocket& s, const juce::String& contentType, const juce::MemoryBlock& data, const juce::String& rangeHeader);
 
         Host host;
         juce::StreamingSocket listener;
@@ -52,5 +63,6 @@ namespace SolutionDSP
         std::atomic<int> pairedCount { 0 };
         int failedAttempts = 0;
         juce::uint32 lockedUntilMs = 0;
+        juce::CriticalSection previewLock; juce::String previewToken;
     };
 }

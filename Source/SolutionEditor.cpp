@@ -1307,7 +1307,64 @@ void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
         if (f.existsAsFile()) f.revealToUser(); else { f.getParentDirectory().createDirectory(); f.getParentDirectory().revealToUser(); }
     }
     else if (cmd == "openClips") { if (lastClipFile.existsAsFile()) lastClipFile.revealToUser(); else { auto d = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Crate Clips"); d.createDirectory(); d.revealToUser(); } }
-    else if (cmd == "preview") audioProcessor.crateSetPreview ((bool) obj->getProperty ("on"));
+    // ---- live tools (4 Dec 2026)
+    else if (cmd == "loop")
+    {
+        const auto r = audioProcessor.crateLoopSet ((int) obj->getProperty ("mode"), obj->getProperty ("args"));
+        if (r.isNotEmpty()) emitToViews ("crateError", juce::var (r));
+    }
+    else if (cmd == "sendToDaw")
+    {
+        juce::Component::SafePointer<SolutionAudioProcessorEditor> safe (this);
+        const auto err = audioProcessor.crateSendToDaw ([safe] (juce::String e, juce::File f)
+        {
+            if (safe == nullptr) return;
+            safe->emitToViews ("crateError", juce::var (e.isEmpty() ? "OK:Ready: " + f.getFileName() + " - drag ⇱ into your DAW at bar 1 (Documents / Sent from The Crate)" : e));
+        });
+        emitToViews ("crateError", juce::var (err.isNotEmpty() ? err : juce::String ("OK:Rendering the beat as you hear it for your DAW...")));
+    }
+    else if (cmd == "dragOut")
+    {   // a real file drag out of the plug-in window into the DAW (the mouse button is still down)
+        const auto f = audioProcessor.crateLastSent();
+        if (! f.existsAsFile()) { emitToViews ("crateError", juce::var ("Send the beat first (Shift+D), then drag it")); return; }
+        if (! juce::DragAndDropContainer::performExternalDragDropOfFiles ({ f.getFullPathName() }, false, this))
+        { f.revealToUser(); emitToViews ("crateError", juce::var ("OK:This host didn't take the drag - the file is shown in its folder: drag it from there")); }
+    }
+    else if (cmd == "revealSent") { const auto f = audioProcessor.crateLastSent(); if (f.existsAsFile()) f.revealToUser(); else { auto d = SolutionAudioProcessor::crateSentFolder(); d.createDirectory(); d.revealToUser(); } }
+    else if (cmd == "phone") emitToViews ("crateError", juce::var (audioProcessor.cratePhoneLink ((bool) obj->getProperty ("on"))));
+    else if (cmd == "flip")
+    {
+        juce::Component::SafePointer<SolutionAudioProcessorEditor> safe (this);
+        const auto err = audioProcessor.crateFlip ((int) obj->getProperty ("kind"), [safe] (juce::String e, juce::File f)
+        {
+            if (safe == nullptr) return;
+            safe->emitToViews ("crateError", juce::var (e.isEmpty() ? "OK:Flip ready: " + f.getFileNameWithoutExtension() + " - it's in your crate (tag #flip, folder Crate Flips)" : e));
+            if (e.isEmpty()) safe->sendCrateList();
+        });
+        if (err.isNotEmpty()) emitToViews ("crateError", juce::var (err)); else emitToViews ("crateError", juce::var ("OK:Making the flip..."));
+    }
+    else if (cmd == "tagMute")
+    {
+        const auto r = audioProcessor.crateTagMute (obj->getProperty ("what").toString(), data);
+        if (r.isNotEmpty()) emitToViews ("crateError", juce::var (r));
+    }
+    else if (cmd == "swapSong")
+    {
+        juce::Component::SafePointer<SolutionAudioProcessorEditor> safe (this);
+        auto go = [safe] (const juce::File& f)
+        {
+            if (safe == nullptr || ! f.existsAsFile()) return;
+            const auto err = safe->audioProcessor.crateSwapFromSong (f, [safe] (juce::String r) { if (safe != nullptr) safe->emitToViews ("crateError", juce::var (r)); });
+            safe->emitToViews ("crateError", juce::var (err.isNotEmpty() ? err : "OK:Splitting " + f.getFileName() + " - keeping its vocal..."));
+        };
+        if (path.isNotEmpty()) go (juce::File (path));
+        else
+        {
+            crateChooser = std::make_unique<juce::FileChooser> ("Pick a full song: The Crate keeps its vocal and swaps the beat under it", juce::File::getSpecialLocation (juce::File::userMusicDirectory), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.m4a");
+            crateChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [go] (const juce::FileChooser& fc) { go (fc.getResult()); });
+        }
+    }
+        else if (cmd == "preview") audioProcessor.crateSetPreview ((bool) obj->getProperty ("on"));
     else if (cmd == "stars") lib->setStars (path, (int) obj->getProperty ("stars"));
     else if (cmd == "cue") lib->setCue (path, (int) obj->getProperty ("slot"), (float) (double) obj->getProperty ("sec"));
     else if (cmd == "tags") { lib->setTags (path, obj->getProperty ("tags").toString()); }

@@ -24,6 +24,7 @@ namespace SolutionDSP { namespace Crate {
         juce::String notes, producer, lease, tags;   // tags: comma-separated words you pick (dark, bouncy, gospel...)
         std::array<float, 4> cues { -1.0f, -1.0f, -1.0f, -1.0f };   // hot cues (seconds into the file, -1 = empty)
         int plays = 0; juce::int64 lastPlayedMs = 0;
+        juce::String tagMute;       // producer-tag regions "start-end;..." in seconds (found or marked by hand); "none" = looked, nothing found
     };
 
     class Library : private juce::Thread
@@ -86,6 +87,23 @@ namespace SolutionDSP { namespace Crate {
         void setTags (const juce::String& path, const juce::String& tags)
         {
             { std::lock_guard<std::mutex> g (lock); auto it = byPath.find (path); if (it != byPath.end()) it->second.tags = tags; }
+            save();
+        }
+        void setTagMute (const juce::String& path, const juce::String& regions)
+        {
+            { std::lock_guard<std::mutex> g (lock); auto it = byPath.find (path); if (it != byPath.end()) it->second.tagMute = regions; }
+            save();
+        }
+        // A file The Crate made (a flip): analysed already, tagged, with a note, and its folder joins the crate.
+        void addMade (const juce::File& f, const Analysis& a, const juce::String& tags, const juce::String& notes)
+        {
+            store (f, a);
+            {
+                std::lock_guard<std::mutex> g (lock);
+                auto& e = byPath[f.getFullPathName()]; e.tags = tags; e.notes = notes;
+                const auto dir = f.getParentDirectory().getFullPathName();
+                if (! inFolders (f.getFullPathName())) folders.add (dir);
+            }
             save();
         }
         void notePlayed (const juce::String& path)
@@ -291,6 +309,7 @@ namespace SolutionDSP { namespace Crate {
                     o->setProperty ("lufs", e.a.lufs); o->setProperty ("len", e.a.lengthSec);
                     o->setProperty ("ch", arr (e.a.chroma.data(), 12)); o->setProperty ("tb", arr (e.a.timbre.data(), 8)); o->setProperty ("th", arr (e.a.thumb.data(), 160)); o->setProperty ("cu", arr (e.cues.data(), 4)); o->setProperty ("pl", e.plays); o->setProperty ("lp", e.lastPlayedMs);
                     o->setProperty ("st", e.stars); o->setProperty ("no", e.notes); o->setProperty ("pr", e.producer); o->setProperty ("le", e.lease); o->setProperty ("tg", e.tags);
+                    if (e.tagMute.isNotEmpty()) o->setProperty ("tm", e.tagMute);
                     items.add (juce::var (o));
                 }
             }
@@ -319,6 +338,7 @@ namespace SolutionDSP { namespace Crate {
                     if (auto* c = o["cu"].getArray()) for (int i = 0; i < 4 && i < c->size(); ++i) e.cues[(size_t) i] = (float) (double) (*c)[i];
                     e.plays = o["pl"]; e.lastPlayedMs = (juce::int64) o["lp"];
                     e.stars = o["st"]; e.notes = o["no"].toString(); e.producer = o["pr"].toString(); e.lease = o["le"].toString(); e.tags = o["tg"].toString();
+                    e.tagMute = o["tm"].toString();
                     byPath[e.path] = e;
                 }
         }
