@@ -40,6 +40,7 @@ private:
     const std::vector<const Factory*>& visibleFactory() const;
 public:
     static juce::String moduleKeyFor (const juce::String& pluginName);   // "The Pit Wall" -> "pitwall"
+    static std::map<juce::String, float> factoryValues (const juce::String& name);   // a factory preset's listed values (real units)
 private:
     mutable std::vector<const Factory*> visible; mutable bool visibleBuilt = false;
 

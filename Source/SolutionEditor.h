@@ -56,6 +56,7 @@ private:
     bool stageGestureOpen = false;
     bool assistantWasBusy = false;
     void handleAssistantCommand (const juce::var& data);
+    void handleTimeSavers (const juce::var& data);                  // copy / paste / send, groups, actions, notes, recall, templates, smart start, scenes
     int frameCounter = 0;
     static juce::File findSharedSkinsFolder();
 

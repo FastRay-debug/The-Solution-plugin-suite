@@ -51,6 +51,7 @@
 #include "BridgeHost.h"
 #include "FoleySynth.h"
 #include "SpatialRenderer.h"
+#include "TimeSavers.h"
 #include <thread>
 #include <atomic>
 #include <array>
@@ -186,6 +187,22 @@ public:
             me.reqParam[i].store (-1);
             if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (params[index]))
                 setParamReal (ranged->getParameterID(), value);
+        }
+        if (me.tsSettingsInbox.isNotEmpty())                             // "send settings to other tracks"
+        {
+            const auto v = juce::JSON::parse (me.tsSettingsInbox); const auto from = me.tsSettingsFrom;
+            me.tsSettingsInbox = {}; me.tsSettingsFrom = {};
+            tsApplySettings (v.getProperty ("values", {}), "Settings from " + (from.isNotEmpty() ? from : juce::String ("another track")));
+        }
+        if (! me.tsRelInbox.empty())                                     // linked group: the same move, by the same amount
+        {
+            auto moves = std::move (me.tsRelInbox); me.tsRelInbox.clear();
+            for (auto& [id, delta] : moves)
+                if (auto* q = apvts.getParameter (id))
+                {
+                    const float v = juce::jlimit (0.0f, 1.0f, q->getValue() + delta);
+                    q->beginChangeGesture(); q->setValueNotifyingHost (v); q->endChangeGesture();
+                }
         }
     }
 
@@ -558,6 +575,8 @@ private:
     void timerCallback() override
     {
         pollSessionRequests();
+        if (++tsTicks % 10 == 0) tsPublish(); else if (tsTicks % 3 == 0) tsPollInbox();
+        tsSmartPoll();
         pollHistory();
         pollToneJob();
         pollCurve();
@@ -582,6 +601,73 @@ public:
         return applyHistoryValues (norm, label);
     }
     std::array<std::atomic<float>, SolutionDSP::Unmask::numBands> unmaskDipDb {};
+
+    // ---- Time-savers (message thread unless noted) ----
+    juce::String tsShortKey() const;                                    // "bunker", "pitwall" ...
+    juce::String tsDisplayName() const;                                 // "The Bunker"
+    const juce::String& tsUid() const { return tsUidStr; }
+    static bool tsSkipped (const juce::String& id);                     // per-track / listening controls never copied
+    juce::var tsSettingsJson (bool nonDefaultOnly) const;               // {module, name, track, values:{id: real}, rows:[...]}
+    juce::String tsCopyText() const;                                    // clipboard text: every setting of this module
+    int tsPasteText (const juce::String& text, juce::String& error);    // one undo step; returns controls moved
+    juce::var tsPeers() const;                                          // other open instances of this module (Rack Link)
+    int tsSendTo (const juce::Array<int>& slots);                       // returns how many got the settings
+    void tsSetGroup (int g);                                            // linked group 0 = off, 1-4 = A-D (saved with the session)
+    int tsGetGroup() const { return rackSlot >= 0 ? rackLinkBus->slots[(size_t) rackSlot].tsGroup.load() : 0; }
+    void tsPersonMoved (const juce::String& id, float fromNorm, float toNorm);   // a person moved a control: group + recorder
+    void tsRecStart();
+    juce::var tsRecStop (const juce::String& name);                     // saves it; returns the action
+    bool tsRecording() const { return tsRec.recording; }
+    int tsRecSteps() const { return (int) tsRec.steps.size(); }
+    static juce::File tsActionsFolder();
+    juce::var tsActionsList() const;
+    int tsPlayAction (const juce::var& action, bool relative, bool inTime);   // returns controls it moves
+    juce::String tsNotes() const { return apvts.state.getProperty ("tsNotes").toString(); }
+    void tsSetNotes (const juce::String& t) { apvts.state.setProperty ("tsNotes", t.substring (0, 4000), nullptr); tsPublish (true); }
+    juce::StringArray tsTodo() const;
+    void tsSetTodo (const juce::StringArray& items, bool shareWithSession);
+    std::vector<SolutionTime::RecallEntry> tsRecallEntries();           // every live Solution instance in the session
+    juce::File tsExportRecall (juce::File folder = {});                 // writes .html + .txt; returns the .html
+    static juce::File tsRecallFolder();
+    static juce::File tsTemplatesFolder();
+    juce::StringArray tsTemplateList() const;
+    juce::File tsSaveTemplate (const juce::String& name);
+    int tsLoadTemplate (const juce::String& name, juce::StringArray& missed);   // returns instances that got settings
+    void tsSmartStart (double seconds = 4.0);
+    void tsSmartCancel() { smartTap.setEnabled (false); smartState = 0; }
+    void tsSmartPoll();
+    void tsSmartAnalyseNow();                                           // tests: analyse what has been heard so far
+    juce::var tsSmartJson() const;
+    int tsSmartAccept();
+    int tsAddScene (const juce::String& name, int startBar, int endBar);   // captures the current settings; returns its index
+    void tsRemoveScene (int i);
+    void tsUpdateScene (int i);
+    void tsSetScenesOn (bool on) { apvts.state.setProperty ("tsScenesOn", on, nullptr); tsScenes.resetPlayback(); tsSceneLast.clear(); }
+    bool tsScenesOn() const { return (bool) apvts.state.getProperty ("tsScenesOn", false); }
+    void tsSetGlide (double beats) { apvts.state.setProperty ("tsGlide", juce::jlimit (0.0, 64.0, beats), nullptr); }
+    double tsGlide() const { return (double) apvts.state.getProperty ("tsGlide", 2.0); }
+    juce::var tsScenesJson() const;
+    void tsScenesTick();                                                // 30 Hz: glides at section boundaries while the host plays
+    void tsPublish (bool force = false);                                // roster file for this instance
+    void tsPollInbox();                                                 // requests from other instances
+    juce::var tsStateJson();
+    std::atomic<double> hostPpq { 0.0 }, hostBeatsPerBar { 4.0 };      // audio thread writes
+    static juce::File tsRosterFolder();
+private:
+    juce::String tsUidStr = juce::Uuid().toDashedString(), tsLastPublished;
+    int tsTicks = 0;
+    SolutionTime::ActionRecorder tsRec;
+    struct TsPlayback { std::vector<SolutionTime::ActionStep> steps; size_t next = 0; double t0 = 0; bool relative = false; } tsPlay;
+    void tsPlaybackTick();
+    SolutionTime::SceneList tsScenes;
+    std::map<juce::String, float> tsSceneLast;
+    void tsSaveScenes() { apvts.state.setProperty ("tsScenes", tsScenes.toString(), nullptr); }
+    std::map<juce::String, float> tsSceneValues() const;                // what a scene captures (0..1, only what differs from default)
+    int tsApplySettings (const juce::var& values, const juce::String& label);
+    SolutionDSP::AudioTap smartTap;
+    std::vector<float> smartL, smartR;
+    double smartWant = 4.0; int smartState = 0; juce::uint32 smartStarted = 0;   // 0 idle, 1 listening, 2 suggestion ready, 3 nothing heard
+    SolutionTime::Features smartFeat; SolutionTime::Suggestion smartSug;
 private:
     SolutionDSP::Smoother smoother;
     SolutionDSP::PhoneBass phoneBass;

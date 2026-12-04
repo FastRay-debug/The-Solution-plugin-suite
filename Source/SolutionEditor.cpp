@@ -13,10 +13,19 @@ namespace
     {
         static const juce::StringArray k { "isoView", "face", "skin", "faceSpace", "crateLayout", "uiScaleUser", "env", "globeStyle",
                                            "console3d", "plateFx", "engrave", "vizFx", "gfx", "lookMode", "theme", "accent", "bezel", "knob", "paint", "crateView",
-                                           "crateName" };
+                                           "crateName", "viewLevel" };
         return k;
     }
     juce::File lookDefaultsFile() { return SolutionVendor::userFolder ("Settings").getChildFile ("look_defaults.json"); }
+    // Suite-wide settings shared by every Solution plug-in (e.g. the first-time tour has been shown).
+    juce::File suiteSettingsFile() { return SolutionVendor::userFolder ("Settings").getChildFile ("suite.json"); }
+    juce::var suiteSettings() { auto v = juce::JSON::parse (suiteSettingsFile().loadFileAsString()); return v.isObject() ? v : juce::var (new juce::DynamicObject()); }
+    juce::File actionFile (const juce::String& name) { return SolutionAudioProcessor::tsActionsFolder().getChildFile (juce::File::createLegalFileName (name) + ".json"); }
+    void setSuiteSetting (const juce::String& key, const juce::var& value)
+    {
+        auto v = suiteSettings(); v.getDynamicObject()->setProperty (key, value);
+        suiteSettingsFile().getParentDirectory().createDirectory(); suiteSettingsFile().replaceWithText (juce::JSON::toString (v));
+    }
     juce::var lookDefaultsFor (const juce::String& module)
     {
         return juce::JSON::parse (lookDefaultsFile().loadFileAsString()).getProperty (module, {});
@@ -192,8 +201,10 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
                    if (auto* param = audioProcessor.apvts.getParameter (paramId))
                    {
                        audioProcessor.undoManager.beginNewTransaction (paramId);
+                       const float before = param->getValue();
                        param->setValueNotifyingHost (param->convertTo0to1 (value));
                        audioProcessor.markTouched (paramId);
+                       audioProcessor.tsPersonMoved (paramId, before, param->getValue());   // linked group + action recorder
                    }
                }
            })
@@ -227,6 +238,11 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
                sendRoomResult();
                sendCharacterState();
                sendRemoteState();
+               {   // suite-wide settings (one file for every Solution plug-in): has the guided tour been shown?
+                   juce::DynamicObject::Ptr o = new juce::DynamicObject();
+                   o->setProperty ("tourDone", (bool) suiteSettings().getProperty ("tourDone", false));
+                   emitToViews ("suiteSettings", juce::var (o.get()));
+               }
                {
                    juce::Array<juce::var> rooms;
                    for (const auto& room : SolutionDSP::listeningRooms())
@@ -257,8 +273,12 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
                std::map<juce::String, float> values;
                if (auto* v = obj->getProperty ("values").getDynamicObject())
                    for (auto& p : v->getProperties()) values[p.name.toString()] = (float) (double) p.value;
+               std::map<juce::String, float> before;
+               for (auto& [id, v] : values) if (auto* q = audioProcessor.apvts.getParameter (id)) before[id] = q->getValue();
                audioProcessor.applyLabelledValues (values, obj->getProperty ("label").toString().substring (0, 80));
+               for (auto& [id, b] : before) audioProcessor.tsPersonMoved (id, b, audioProcessor.apvts.getParameter (id)->getValue());   // quick moves count too
            })
+           .withEventListener ("timeSavers", [this] (const juce::var& d) { handleTimeSavers (d); })
            .withEventListener ("setUiSize", [this] (const juce::var& data)
            {
                // UI size slider: 50% - 200% of the standard 1080 x 640 window (keeps your aspect if you dragged the corner)
@@ -1951,4 +1971,86 @@ juce::String SolutionAudioProcessorEditor::executeVoice (const SolutionVoice::Co
         case K::None: break;
     }
     return "not a command I know";
+}
+
+// ===================== Time-savers (4 Dec 2026) =====================
+void SolutionAudioProcessorEditor::handleTimeSavers (const juce::var& d)
+{
+    auto& p = audioProcessor;
+    const auto cmd = d.getProperty ("cmd", {}).toString();
+    auto notice = [this] (const juce::String& m) { emitToViews ("roomNotice", juce::var (m)); };
+    if (cmd == "copy")
+    {
+        juce::SystemClipboard::copyTextToClipboard (p.tsCopyText());
+        notice ("Settings copied - open another " + p.tsDisplayName() + " and press Paste settings (Ctrl+Shift+V)");
+    }
+    else if (cmd == "paste")
+    {
+        juce::String err; const int n = p.tsPasteText (juce::SystemClipboard::getTextFromClipboard(), err);
+        notice (n > 0 ? "Pasted " + juce::String (n) + " settings (one undo step)" : err);
+        sendParamState();
+    }
+    else if (cmd == "send")
+    {
+        juce::Array<int> slots; if (auto* a = d.getProperty ("slots", {}).getArray()) for (auto& x : *a) slots.add ((int) x);
+        const int n = p.tsSendTo (slots);
+        notice (n > 0 ? "Settings sent to " + juce::String (n) + " track" + (n == 1 ? "" : "s") + " (one undo step on each)" : "Pick at least one other " + p.tsDisplayName());
+    }
+    else if (cmd == "group") p.tsSetGroup ((int) d.getProperty ("g", 0));
+    else if (cmd == "recStart") p.tsRecStart();
+    else if (cmd == "recStop")
+    {
+        const int steps = p.tsRecSteps();
+        const auto v = p.tsRecStop (d.getProperty ("name", {}).toString());
+        notice (v.isObject() ? "Action saved: " + v.getProperty ("name", {}).toString() + " (" + juce::String (steps) + " moves)" : "Nothing was recorded - move some controls while recording");
+    }
+    else if (cmd == "play")
+    {
+        const auto f = actionFile (d.getProperty ("name", {}).toString());
+        const auto v = juce::JSON::parse (f);
+        if (! v.isObject()) notice ("That action is gone");
+        else
+        {
+            const int n = p.tsPlayAction (v, (bool) d.getProperty ("relative", false), (bool) d.getProperty ("inTime", false));
+            const bool inTime = (bool) d.getProperty ("inTime", false);
+            notice (n > 0 ? "Replayed " + v.getProperty ("name", {}).toString() + " (" + juce::String (n) + (inTime ? juce::String (" moves, in time)") : juce::String (" controls, one undo step)"))
+                          : juce::String ("None of those controls are in this plug-in"));
+            sendParamState();
+        }
+    }
+    else if (cmd == "deleteAction") actionFile (d.getProperty ("name", {}).toString()).deleteFile();
+    else if (cmd == "notes") p.tsSetNotes (d.getProperty ("text", {}).toString());
+    else if (cmd == "todo")
+    {
+        juce::StringArray items; if (auto* a = d.getProperty ("items", {}).getArray()) for (auto& x : *a) items.add (x.toString());
+        p.tsSetTodo (items, true);
+    }
+    else if (cmd == "recall")
+    {
+        const auto f = p.tsExportRecall();
+        if (f.existsAsFile()) { notice ("Recall sheet saved: " + f.getFullPathName()); f.revealToUser(); }
+        else notice ("Couldn't write the recall sheet to " + SolutionAudioProcessor::tsRecallFolder().getFullPathName());
+    }
+    else if (cmd == "saveTemplate")
+    {
+        const auto f = p.tsSaveTemplate (d.getProperty ("name", {}).toString());
+        notice (f.existsAsFile() ? "Session template saved: " + f.getFileNameWithoutExtension() : "Give the template a name first");
+    }
+    else if (cmd == "loadTemplate")
+    {
+        juce::StringArray missed; const int n = p.tsLoadTemplate (d.getProperty ("name", {}).toString(), missed);
+        notice ("Template loaded on " + juce::String (n) + " plug-in" + (n == 1 ? "" : "s") + (missed.isEmpty() ? juce::String() : " - not open in this session: " + missed.joinIntoString (", ")));
+        sendParamState();
+    }
+    else if (cmd == "deleteTemplate") SolutionAudioProcessor::tsTemplatesFolder().getChildFile (juce::File::createLegalFileName (d.getProperty ("name", {}).toString()) + ".json").deleteFile();
+    else if (cmd == "smart") p.tsSmartStart ((double) d.getProperty ("seconds", 4.0));
+    else if (cmd == "smartCancel") p.tsSmartCancel();
+    else if (cmd == "smartAccept") { const int n = p.tsSmartAccept(); notice (n > 0 ? "Smart start applied (" + juce::String (n) + " settings, one undo step)" : "Nothing to apply"); sendParamState(); }
+    else if (cmd == "sceneAdd") p.tsAddScene (d.getProperty ("name", {}).toString(), (int) d.getProperty ("start", 1), (int) d.getProperty ("end", 4));
+    else if (cmd == "sceneRemove") p.tsRemoveScene ((int) d.getProperty ("i", -1));
+    else if (cmd == "sceneUpdate") p.tsUpdateScene ((int) d.getProperty ("i", -1));
+    else if (cmd == "scenesOn") p.tsSetScenesOn ((bool) d.getProperty ("on", false));
+    else if (cmd == "glide") p.tsSetGlide ((double) d.getProperty ("beats", 2.0));
+    else if (cmd == "tourDone") { setSuiteSetting ("tourDone", (bool) d.getProperty ("done", true)); return; }
+    emitToViews ("tsState", p.tsStateJson());
 }

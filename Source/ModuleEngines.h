@@ -118,6 +118,10 @@ namespace SolutionDSP
         juce::String trackName;                       // message thread only
         juce::String historyText;                     // this instance's recent edits (EditHistory::toString), message thread only
         juce::String trajectoryText;                  // recorded 3D path for metadata export (Trajectory::toString), message thread only
+        // Time-savers (message thread only, except tsGroup)
+        std::atomic<int> tsGroup { 0 };               // linked group for relative moves: 0 = off, 1-4 = A-D
+        juce::String tsSettingsInbox, tsSettingsFrom; // "send settings to other tracks": JSON waiting to be applied, and who sent it
+        std::vector<std::pair<juce::String, float>> tsRelInbox;   // relative moves from the linked group (control id, 0..1 delta)
     };
 
     struct RackLinkBus
@@ -154,6 +158,7 @@ namespace SolutionDSP
                     s.pwOn = false; s.pwGroup = 0; s.pwMs = 0.0; s.pwPeak = 0.0f; s.pwGainDb = 0.0f; s.pwRmsDb = -120.0f; s.pwOutRmsDb = -120.0f;
                     s.pwLocked = false; s.pwLearning = false; s.pwRide = false; s.pwLevelRequest = 0; s.pwScope = false;
                     for (auto& q : s.reqParam) q = -1;
+                    s.tsGroup = 0; s.tsSettingsInbox = {}; s.tsSettingsFrom = {}; s.tsRelInbox.clear();
                     return i;
                 }
             }

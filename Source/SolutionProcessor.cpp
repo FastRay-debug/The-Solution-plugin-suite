@@ -34,7 +34,7 @@ SolutionAudioProcessor::SolutionAudioProcessor (const juce::String& moduleOverri
     {
         startTimerHz (5);     // picks up alignment requests from other instances
         if (moduleId == SolutionDSP::ModuleId::PitWall) { pitClock.tick = [this] { pitTick(); }; pitClock.startTimerHz (20); }   // LEVEL ALL + automation write
-        cueClock.tick = [this] { runCues(); };
+        cueClock.tick = [this] { runCues(); tsScenesTick(); tsPlaybackTick(); };
         cueClock.startTimerHz (30);
     }
 
@@ -71,6 +71,7 @@ SolutionAudioProcessor::~SolutionAudioProcessor()
     if (curveJob != nullptr && curveJob->worker.joinable()) curveJob->worker.join();
     if (! isMeasurementCopy)
     {
+        SolutionTime::Roster::remove (tsRosterFolder(), tsUidStr);
         rackLinkBus->releaseSlot (rackSlot);
         rackLinkBus->activeInstances.fetch_sub (1, std::memory_order_relaxed);
     }
@@ -1517,8 +1518,11 @@ void SolutionAudioProcessor::processStereoCoreAwake (juce::AudioBuffer<float>& b
             if (auto ts = pos->getTimeInSeconds()) hostTimeSec.store (*ts, std::memory_order_relaxed);
             if (auto fr = pos->getFrameRate()) hostFps.store (fr->getEffectiveRate(), std::memory_order_relaxed);
             if (auto bpm = pos->getBpm()) hostBpm.store (*bpm, std::memory_order_relaxed);
+            if (auto q = pos->getPpqPosition()) hostPpq.store (*q, std::memory_order_relaxed);
+            if (auto ts = pos->getTimeSignature()) hostBeatsPerBar.store (ts->numerator * 4.0 / std::max (1, ts->denominator), std::memory_order_relaxed);
         }
     if (moodTap.isEnabled()) moodTap.push (dryCopy.getReadPointer (0), dryCopy.getReadPointer (1), numSamples);
+    if (smartTap.isEnabled()) smartTap.push (dryCopy.getReadPointer (0), dryCopy.getReadPointer (1), numSamples);   // smart start listens to the input
     {   // Emotional resonance mapping: gentle offsets on drive, space and width (set by the mood analyser)
         p.depth   = juce::jlimit (0.0f, 1.0f, p.depth   + moodDepthOff.load (std::memory_order_relaxed));
         p.roomMix = juce::jlimit (0.0f, 1.0f, p.roomMix + moodRoomOff.load (std::memory_order_relaxed));
@@ -2645,6 +2649,8 @@ void SolutionAudioProcessor::setStateInformation (const void* data, int sizeInBy
         else juce::MessageManager::callAsync (restore);       // hosted plugins are created on the message thread
     }
     voidRoomShape = {}; voidRoomShape.fromString (apvts.state.getProperty ("voidRoom").toString()); voidHash = -1;
+    tsScenes.fromString (apvts.state.getProperty ("tsScenes").toString()); tsSceneLast.clear();          // time-savers travel with the session
+    if (rackSlot >= 0) rackLinkBus->slots[(size_t) rackSlot].tsGroup.store (juce::jlimit (0, 4, (int) apvts.state.getProperty ("tsGroup", 0)));
     stageBypassMask.store (getUiProperty ("stageBypass").getIntValue()); stageSolo.store (-1);
     trajectory.fromString (apvts.state.getProperty ("traj").toString()); trajectoryDirty = true;
     if (apvts.state.hasProperty ("history")) history.fromString (apvts.state.getProperty ("history").toString());
@@ -3856,4 +3862,497 @@ juce::var SolutionAudioProcessor::pitScopeJson() const
         rows.add (juce::var (r));
     }
     return rows;
+}
+
+// ===================== Time-savers (4 Dec 2026) =====================
+juce::String SolutionAudioProcessor::tsShortKey() const { return PresetManager::moduleKeyFor (moduleKey); }
+
+juce::String SolutionAudioProcessor::tsDisplayName() const
+{
+    juce::String out;
+    for (int i = 0; i < moduleKey.length(); ++i)
+    {
+        const auto c = moduleKey[i];
+        if (i > 0 && juce::CharacterFunctions::isUpperCase (c)) out << ' ';
+        out << c;
+    }
+    return out;
+}
+
+bool SolutionAudioProcessor::tsSkipped (const juce::String& id)
+{
+    for (auto* m : { "ab_bypass", "delta_listen", "stream_preview", "listen_room", "room_correct_on", "stem_listen", "tape_cal_tone", "safe_bounce",
+                     "dialogue_source", "align_role", "unmask_role", "pw_fader", "pw_learn" })
+        if (id == m) return true;
+    return false;
+}
+
+juce::var SolutionAudioProcessor::tsSettingsJson (bool nonDefaultOnly) const
+{
+    juce::DynamicObject::Ptr vals = new juce::DynamicObject();
+    juce::Array<juce::var> rows;
+    for (auto* p : getParameters())
+        if (auto* q = dynamic_cast<juce::RangedAudioParameter*> (p))
+        {
+            const auto id = q->getParameterID();
+            if (tsSkipped (id)) continue;
+            const bool changed = std::abs (q->getValue() - q->getDefaultValue()) > 1e-4f;
+            if (nonDefaultOnly && ! changed) continue;
+            vals->setProperty (id, (double) q->convertFrom0to1 (q->getValue()));
+            if (changed)
+            {
+                const auto unit = q->getLabel().isNotEmpty() ? " " + q->getLabel() : juce::String();
+                juce::DynamicObject::Ptr r = new juce::DynamicObject();
+                r->setProperty ("id", id); r->setProperty ("name", q->getName (64));
+                r->setProperty ("value", q->getCurrentValueAsText() + unit); r->setProperty ("def", q->getText (q->getDefaultValue(), 32) + unit);
+                rows.add (juce::var (r.get()));
+            }
+        }
+    juce::DynamicObject::Ptr o = new juce::DynamicObject();
+    o->setProperty ("module", moduleKey); o->setProperty ("name", tsDisplayName());
+    o->setProperty ("track", rackSlot >= 0 ? rackLinkBus->slots[(size_t) rackSlot].trackName : juce::String());
+    o->setProperty ("values", juce::var (vals.get())); o->setProperty ("rows", rows);
+    return juce::var (o.get());
+}
+
+static const char* tsClipHeader = "BilletAudioWorks/TheSolution/Settings 1";
+
+juce::String SolutionAudioProcessor::tsCopyText() const { return juce::String (tsClipHeader) + "\n" + juce::JSON::toString (tsSettingsJson (false), true); }
+
+int SolutionAudioProcessor::tsApplySettings (const juce::var& values, const juce::String& label)
+{
+    std::map<juce::String, float> real;
+    if (auto* o = values.getDynamicObject())
+        for (auto& p : o->getProperties())
+            if (! tsSkipped (p.name.toString()) && apvts.getParameter (p.name.toString()) != nullptr) real[p.name.toString()] = (float) (double) p.value;
+    if (real.empty()) return 0;
+    applyLabelledValues (real, label);
+    return (int) real.size();
+}
+
+int SolutionAudioProcessor::tsPasteText (const juce::String& text, juce::String& error)
+{
+    if (! text.trimStart().startsWith (tsClipHeader)) { error = "The clipboard doesn't hold Solution settings - press Copy settings in a Solution plug-in first."; return 0; }
+    const auto v = juce::JSON::parse (text.fromFirstOccurrenceOf ("\n", false, false));
+    const auto mod = v.getProperty ("module", {}).toString();
+    if (mod != moduleKey) { error = "Those settings are from " + v.getProperty ("name", mod).toString() + " - paste them into " + v.getProperty ("name", mod).toString() + "."; return 0; }
+    const int n = tsApplySettings (v.getProperty ("values", {}), "Paste settings");
+    if (n == 0) error = "Nothing to paste.";
+    return n;
+}
+
+juce::var SolutionAudioProcessor::tsPeers() const
+{
+    juce::Array<juce::var> list;
+    for (int i = 0; i < SolutionDSP::RackLinkBus::maxSlots; ++i)
+    {
+        const auto& sl = rackLinkBus->slots[(size_t) i];
+        if (i == rackSlot || ! sl.active.load() || sl.moduleId.load() != (int) moduleId) continue;
+        juce::DynamicObject::Ptr o = new juce::DynamicObject();
+        o->setProperty ("slot", i); o->setProperty ("name", sl.trackName.isNotEmpty() ? sl.trackName : tsDisplayName() + " " + juce::String (i + 1));
+        o->setProperty ("group", sl.tsGroup.load());
+        list.add (juce::var (o.get()));
+    }
+    return list;
+}
+
+int SolutionAudioProcessor::tsSendTo (const juce::Array<int>& slots)
+{
+    const auto json = juce::JSON::toString (tsSettingsJson (false), true);
+    const auto me = rackSlot >= 0 ? rackLinkBus->slots[(size_t) rackSlot].trackName : juce::String();
+    int n = 0;
+    for (int s : slots)
+    {
+        if (s == rackSlot || ! juce::isPositiveAndBelow (s, SolutionDSP::RackLinkBus::maxSlots)) continue;
+        auto& sl = rackLinkBus->slots[(size_t) s];
+        if (! sl.active.load() || sl.moduleId.load() != (int) moduleId) continue;
+        sl.tsSettingsInbox = json; sl.tsSettingsFrom = me.isNotEmpty() ? me : tsDisplayName();
+        ++n;
+    }
+    return n;
+}
+
+void SolutionAudioProcessor::tsSetGroup (int g)
+{
+    g = juce::jlimit (0, 4, g);
+    if (rackSlot >= 0) rackLinkBus->slots[(size_t) rackSlot].tsGroup.store (g);
+    apvts.state.setProperty ("tsGroup", g, nullptr);
+}
+
+void SolutionAudioProcessor::tsPersonMoved (const juce::String& id, float fromNorm, float toNorm)
+{
+    if (std::abs (toNorm - fromNorm) < 1e-7f) return;
+    tsRec.note (id, fromNorm, toNorm, juce::Time::getMillisecondCounterHiRes());
+    const int g = tsGetGroup();
+    if (g <= 0 || tsSkipped (id)) return;
+    for (int i = 0; i < SolutionDSP::RackLinkBus::maxSlots; ++i)
+    {
+        auto& sl = rackLinkBus->slots[(size_t) i];
+        if (i != rackSlot && sl.active.load() && sl.moduleId.load() == (int) moduleId && sl.tsGroup.load() == g)
+            sl.tsRelInbox.emplace_back (id, toNorm - fromNorm);
+    }
+}
+
+void SolutionAudioProcessor::tsRecStart() { tsRec.start (juce::Time::getMillisecondCounterHiRes()); }
+
+juce::File SolutionAudioProcessor::tsActionsFolder()
+{
+    const auto& o = SolutionTime::Roster::folderOverride();            // tests keep everything in one temp folder
+    return o != juce::File() ? o.getChildFile ("Actions") : SolutionVendor::userFolder ("Actions");
+}
+
+juce::var SolutionAudioProcessor::tsRecStop (const juce::String& name)
+{
+    tsRec.stop();
+    if (tsRec.steps.empty()) return {};
+    auto nm = juce::File::createLegalFileName (name.trim()).substring (0, 60);
+    if (nm.isEmpty()) nm = "Action " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M.%S");
+    auto v = SolutionTime::ActionRecorder::toVar (tsRec.steps, nm, moduleKey);
+    tsActionsFolder().createDirectory();
+    tsActionsFolder().getChildFile (nm + ".json").replaceWithText (juce::JSON::toString (v, true));
+    return v;
+}
+
+juce::var SolutionAudioProcessor::tsActionsList() const
+{
+    juce::Array<juce::var> list;
+    for (auto& f : tsActionsFolder().findChildFiles (juce::File::findFiles, false, "*.json"))
+    {
+        auto v = juce::JSON::parse (f); if (! v.isObject()) continue;
+        juce::DynamicObject::Ptr o = new juce::DynamicObject();
+        o->setProperty ("name", v.getProperty ("name", f.getFileNameWithoutExtension())); o->setProperty ("module", v.getProperty ("module", {}));
+        o->setProperty ("same", v.getProperty ("module", {}).toString() == moduleKey);
+        o->setProperty ("steps", v.getProperty ("steps", {}).size());
+        list.add (juce::var (o.get()));
+    }
+    return list;
+}
+
+int SolutionAudioProcessor::tsPlayAction (const juce::var& action, bool relative, bool inTime)
+{
+    auto steps = SolutionTime::ActionRecorder::fromVar (action);
+    steps.erase (std::remove_if (steps.begin(), steps.end(), [this] (const SolutionTime::ActionStep& s) { return apvts.getParameter (s.id) == nullptr; }), steps.end());
+    if (steps.empty()) return 0;
+    if (inTime) { tsPlay = { steps, 0, juce::Time::getMillisecondCounterHiRes(), relative }; return (int) steps.size(); }
+    std::map<juce::String, float> cur;
+    for (auto& s : steps) if (auto* q = apvts.getParameter (s.id)) cur[s.id] = q->getValue();
+    const auto out = SolutionTime::ActionRecorder::result (steps, cur, relative);
+    applyHistoryValues (out, "Action: " + action.getProperty ("name", "replay").toString());
+    return (int) out.size();
+}
+
+void SolutionAudioProcessor::tsPlaybackTick()
+{
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    while (tsPlay.next < tsPlay.steps.size() && now - tsPlay.t0 >= tsPlay.steps[tsPlay.next].tMs)
+    {
+        const auto& s = tsPlay.steps[tsPlay.next++];
+        if (auto* q = apvts.getParameter (s.id))
+        {
+            const float v = tsPlay.relative ? juce::jlimit (0.0f, 1.0f, q->getValue() + (s.to - s.from)) : s.to;
+            q->beginChangeGesture(); q->setValueNotifyingHost (v); q->endChangeGesture();
+        }
+    }
+}
+
+juce::StringArray SolutionAudioProcessor::tsTodo() const
+{
+    juce::StringArray out;
+    const auto v = juce::JSON::parse (apvts.state.getProperty ("tsTodo").toString());
+    if (auto* a = v.getArray())
+        for (auto& x : *a) out.add (x.toString());
+    return out;
+}
+
+void SolutionAudioProcessor::tsSetTodo (const juce::StringArray& items, bool shareWithSession)
+{
+    juce::Array<juce::var> arr; for (auto& x : items) if (x.trim().isNotEmpty()) arr.add (x.trim().substring (0, 300));
+    apvts.state.setProperty ("tsTodo", juce::JSON::toString (juce::var (arr), true), nullptr);
+    tsPublish (true);
+    if (! shareWithSession) return;
+    juce::DynamicObject::Ptr m = new juce::DynamicObject(); m->setProperty ("type", "todo"); m->setProperty ("items", arr);
+    for (auto& v : SolutionTime::Roster::live (tsRosterFolder()))
+        if (v.getProperty ("uid", {}).toString() != tsUidStr) SolutionTime::Roster::post (tsRosterFolder(), v.getProperty ("uid", {}).toString(), juce::var (m.get()));
+}
+
+juce::File SolutionAudioProcessor::tsRosterFolder()
+{
+    const auto& o = SolutionTime::Roster::folderOverride();
+    return o != juce::File() ? o.getChildFile ("Live") : SolutionVendor::userFolder ("Settings").getChildFile ("Live");
+}
+
+void SolutionAudioProcessor::tsPublish (bool)
+{
+    if (isMeasurementCopy) return;
+    auto v = tsSettingsJson (false);
+    auto* o = v.getDynamicObject();
+    o->setProperty ("uid", tsUidStr);
+    o->setProperty ("host", juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFileNameWithoutExtension());
+    o->setProperty ("notes", tsNotes());
+    juce::Array<juce::var> todo; for (auto& x : tsTodo()) todo.add (x); o->setProperty ("todo", todo);
+    SolutionTime::Roster::publish (tsRosterFolder(), tsUidStr, juce::JSON::toString (v, true), tsLastPublished);
+}
+
+void SolutionAudioProcessor::tsPollInbox()
+{
+    if (isMeasurementCopy) return;
+    for (auto& m : SolutionTime::Roster::take (tsRosterFolder(), tsUidStr))
+    {
+        const auto type = m.getProperty ("type", {}).toString();
+        if (type == "todo") { juce::StringArray items; if (auto* a = m.getProperty ("items", {}).getArray()) for (auto& x : *a) items.add (x.toString()); tsSetTodo (items, false); }
+        else if (type == "apply") tsApplySettings (m.getProperty ("values", {}), m.getProperty ("label", "Session template").toString());
+    }
+}
+
+std::vector<SolutionTime::RecallEntry> SolutionAudioProcessor::tsRecallEntries()
+{
+    tsPublish (true);
+    auto live = SolutionTime::Roster::live (tsRosterFolder());
+    bool haveMe = false; for (auto& v : live) if (v.getProperty ("uid", {}).toString() == tsUidStr) haveMe = true;
+    if (! haveMe) { auto me = tsSettingsJson (false); me.getDynamicObject()->setProperty ("uid", tsUidStr); me.getDynamicObject()->setProperty ("notes", tsNotes());
+                    juce::Array<juce::var> todo; for (auto& x : tsTodo()) todo.add (x); me.getDynamicObject()->setProperty ("todo", todo); live.add (me); }
+    std::vector<SolutionTime::RecallEntry> out;
+    for (auto& v : live)
+    {
+        SolutionTime::RecallEntry e;
+        e.module = v.getProperty ("name", v.getProperty ("module", {})).toString(); e.track = v.getProperty ("track", {}).toString();
+        e.host = v.getProperty ("host", {}).toString(); e.notes = v.getProperty ("notes", {}).toString();
+        if (auto* rows = v.getProperty ("rows", {}).getArray())
+            for (auto& r : *rows) e.rows.push_back ({ r.getProperty ("name", {}).toString(), r.getProperty ("value", {}).toString(), r.getProperty ("def", {}).toString() });
+        if (auto* t = v.getProperty ("todo", {}).getArray()) for (auto& x : *t) e.todo.add (x.toString());
+        out.push_back (std::move (e));
+    }
+    std::sort (out.begin(), out.end(), [] (const SolutionTime::RecallEntry& a, const SolutionTime::RecallEntry& b)
+               { return a.track.compareNatural (b.track) < 0 || (a.track == b.track && a.module < b.module); });
+    return out;
+}
+
+juce::File SolutionAudioProcessor::tsRecallFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Recall Sheets");
+}
+
+juce::File SolutionAudioProcessor::tsExportRecall (juce::File folder)
+{
+    if (folder == juce::File()) folder = tsRecallFolder();
+    const auto entries = tsRecallEntries(); const auto now = juce::Time::getCurrentTime();
+    const juce::String title = "Session " + now.formatted ("%d %b %Y");
+    folder.createDirectory();
+    const auto html = folder.getNonexistentChildFile ("Recall sheet " + now.formatted ("%Y-%m-%d %H.%M"), ".html");
+    if (! html.replaceWithText (SolutionTime::recallHtml (entries, title, now))) return {};
+    html.withFileExtension ("txt").replaceWithText (SolutionTime::recallText (entries, title, now));
+    return html;
+}
+
+juce::File SolutionAudioProcessor::tsTemplatesFolder()
+{
+    const auto& o = SolutionTime::Roster::folderOverride();
+    return o != juce::File() ? o.getChildFile ("Session Templates") : SolutionVendor::userFolder ("Session Templates");
+}
+
+juce::StringArray SolutionAudioProcessor::tsTemplateList() const
+{
+    juce::StringArray out;
+    for (auto& f : tsTemplatesFolder().findChildFiles (juce::File::findFiles, false, "*.json")) out.add (f.getFileNameWithoutExtension());
+    out.sortNatural();
+    return out;
+}
+
+juce::File SolutionAudioProcessor::tsSaveTemplate (const juce::String& name)
+{
+    auto nm = juce::File::createLegalFileName (name.trim()).substring (0, 60);
+    if (nm.isEmpty()) return {};
+    tsPublish (true);
+    auto live = SolutionTime::Roster::live (tsRosterFolder());
+    bool haveMe = false; for (auto& v : live) if (v.getProperty ("uid", {}).toString() == tsUidStr) haveMe = true;
+    if (! haveMe) live.add (tsSettingsJson (false));
+    juce::Array<juce::var> inst;
+    for (auto& v : live)
+    {
+        juce::DynamicObject::Ptr o = new juce::DynamicObject();
+        for (auto* k : { "module", "name", "track", "values" }) o->setProperty (k, v.getProperty (k, {}));
+        inst.add (juce::var (o.get()));
+    }
+    juce::DynamicObject::Ptr t = new juce::DynamicObject();
+    t->setProperty ("name", nm); t->setProperty ("saved", juce::Time::getCurrentTime().toISO8601 (true)); t->setProperty ("instances", inst);
+    tsTemplatesFolder().createDirectory();
+    const auto f = tsTemplatesFolder().getChildFile (nm + ".json");
+    return f.replaceWithText (juce::JSON::toString (juce::var (t.get()), true)) ? f : juce::File();
+}
+
+int SolutionAudioProcessor::tsLoadTemplate (const juce::String& name, juce::StringArray& missed)
+{
+    const auto t = juce::JSON::parse (tsTemplatesFolder().getChildFile (juce::File::createLegalFileName (name) + ".json"));
+    auto* inst = t.getProperty ("instances", {}).getArray(); if (inst == nullptr) return 0;
+    tsPublish (true);
+    auto live = SolutionTime::Roster::live (tsRosterFolder());
+    bool haveMe = false; for (auto& v : live) if (v.getProperty ("uid", {}).toString() == tsUidStr) haveMe = true;
+    if (! haveMe) { auto me = tsSettingsJson (false); me.getDynamicObject()->setProperty ("uid", tsUidStr); live.add (me); }
+    const auto pick = SolutionTime::matchTemplate (*inst, live);
+    std::vector<bool> used ((size_t) inst->size(), false);
+    int n = 0;
+    const auto label = "Template: " + t.getProperty ("name", name).toString();
+    for (int i = 0; i < live.size(); ++i)
+    {
+        const int j = pick[(size_t) i]; if (j < 0) continue;
+        used[(size_t) j] = true; ++n;
+        const auto uid = live[i].getProperty ("uid", {}).toString();
+        if (uid == tsUidStr) tsApplySettings ((*inst)[j].getProperty ("values", {}), label);
+        else
+        {
+            juce::DynamicObject::Ptr m = new juce::DynamicObject(); m->setProperty ("type", "apply"); m->setProperty ("label", label);
+            m->setProperty ("values", (*inst)[j].getProperty ("values", {}));
+            SolutionTime::Roster::post (tsRosterFolder(), uid, juce::var (m.get()));
+        }
+    }
+    for (int j = 0; j < inst->size(); ++j)
+        if (! used[(size_t) j]) missed.add ((*inst)[j].getProperty ("track", "(unnamed)").toString() + " (" + (*inst)[j].getProperty ("name", {}).toString() + ")");
+    return n;
+}
+
+void SolutionAudioProcessor::tsSmartStart (double seconds)
+{
+    smartWant = juce::jlimit (2.0, 15.0, seconds);
+    smartL.clear(); smartR.clear(); smartSug = {}; smartFeat = {};
+    smartState = 1; smartStarted = juce::Time::getMillisecondCounter();
+    smartTap.setEnabled (true);
+}
+
+void SolutionAudioProcessor::tsSmartAnalyseNow()
+{
+    if (smartState != 1) return;                                       // already done (or never started)
+    const double fs = getSampleRate() > 0 ? getSampleRate() : 48000.0;
+    smartTap.drain ([this] (const float* l, const float* r, int n)
+    {
+        double e = 0; for (int i = 0; i < n; ++i) e += 0.5 * ((double) l[i] * l[i] + (double) r[i] * r[i]);
+        if (n > 0 && 10.0 * std::log10 (e / n + 1e-20) < -70.0) return;          // only the part where the track plays counts
+        smartL.insert (smartL.end(), l, l + n); smartR.insert (smartR.end(), r, r + n);
+    });
+    if (smartL.size() < (size_t) (fs * 0.5)) { smartTap.setEnabled (false); smartState = 3; return; }
+    smartTap.setEnabled (false);
+    smartFeat = SolutionTime::analyse (smartL.data(), smartR.data(), (int) smartL.size(), fs);
+    smartSug = SolutionTime::suggest (tsShortKey(), smartFeat);
+    smartState = 2;
+    smartL.clear(); smartL.shrink_to_fit(); smartR.clear(); smartR.shrink_to_fit();
+}
+
+void SolutionAudioProcessor::tsSmartPoll()
+{
+    if (smartState != 1) return;
+    const double fs = getSampleRate() > 0 ? getSampleRate() : 48000.0;
+    smartTap.drain ([this] (const float* l, const float* r, int n)
+    {
+        double e = 0; for (int i = 0; i < n; ++i) e += 0.5 * ((double) l[i] * l[i] + (double) r[i] * r[i]);
+        if (n > 0 && 10.0 * std::log10 (e / n + 1e-20) < -70.0) return;
+        smartL.insert (smartL.end(), l, l + n); smartR.insert (smartR.end(), r, r + n);
+    });
+    const bool enough = smartL.size() >= (size_t) (smartWant * fs);
+    const bool timedOut = juce::Time::getMillisecondCounter() - smartStarted > (juce::uint32) ((smartWant + 30.0) * 1000.0);
+    if (enough || timedOut) tsSmartAnalyseNow();
+}
+
+juce::var SolutionAudioProcessor::tsSmartJson() const
+{
+    juce::DynamicObject::Ptr o = new juce::DynamicObject();
+    const double fs = getSampleRate() > 0 ? getSampleRate() : 48000.0;
+    o->setProperty ("state", smartState);
+    o->setProperty ("progress", smartState == 1 ? juce::jlimit (0.0, 1.0, smartL.size() / (smartWant * fs)) : (smartState == 2 ? 1.0 : 0.0));
+    if (smartState == 2)
+    {
+        o->setProperty ("heard", smartSug.heard); o->setProperty ("preset", smartSug.preset);
+        juce::Array<juce::var> why; for (auto& w : smartSug.why) why.add (w); o->setProperty ("why", why);
+        juce::DynamicObject::Ptr v = new juce::DynamicObject(); for (auto& [id, x] : smartSug.values) v->setProperty (id, x); o->setProperty ("values", juce::var (v.get()));
+        o->setProperty ("rms", smartFeat.rmsDb); o->setProperty ("crest", smartFeat.crestDb); o->setProperty ("low", smartFeat.lowShare); o->setProperty ("high", smartFeat.highShare);
+        o->setProperty ("width", smartFeat.width); o->setProperty ("dyn", smartFeat.dynamicsDb);
+    }
+    return juce::var (o.get());
+}
+
+int SolutionAudioProcessor::tsSmartAccept()
+{
+    if (smartState != 2) return 0;
+    auto vals = PresetManager::factoryValues (smartSug.preset);
+    for (auto& [id, v] : smartSug.values) vals[id] = v;
+    std::map<juce::String, float> use;
+    for (auto& [id, v] : vals) if (apvts.getParameter (id) != nullptr) use[id] = v;
+    smartState = 0;
+    if (use.empty()) return 0;
+    applyLabelledValues (use, "Smart start" + (smartSug.preset.isNotEmpty() ? ": " + smartSug.preset : juce::String()));
+    return (int) use.size();
+}
+
+std::map<juce::String, float> SolutionAudioProcessor::tsSceneValues() const
+{
+    std::map<juce::String, float> v;
+    for (auto& [id, x] : cueableValues())
+        if (! tsSkipped (id)) if (auto* q = apvts.getParameter (id); q != nullptr && std::abs (x - q->getDefaultValue()) > 1e-4f) v[id] = x;
+    return v;
+}
+
+int SolutionAudioProcessor::tsAddScene (const juce::String& name, int startBar, int endBar)
+{
+    SolutionTime::Scene s; s.startBar = std::max (1, startBar); s.endBar = std::max (s.startBar, endBar);
+    s.name = name.trim().isNotEmpty() ? name.trim().substring (0, 40) : "Section " + juce::String ((int) tsScenes.scenes.size() + 1);
+    s.values = tsSceneValues();
+    const int start = s.startBar;
+    const bool first = tsScenes.scenes.empty();
+    tsScenes.add (std::move (s)); tsSaveScenes(); tsSceneLast.clear();
+    if (first) tsSetScenesOn (true);                 // the first scene you add switches scenes on
+    return tsScenes.indexAtBar (start);
+}
+
+void SolutionAudioProcessor::tsRemoveScene (int i) { tsScenes.removeAt (i); tsSaveScenes(); tsSceneLast.clear(); }
+
+void SolutionAudioProcessor::tsUpdateScene (int i)
+{
+    if (! juce::isPositiveAndBelow (i, (int) tsScenes.scenes.size())) return;
+    tsScenes.scenes[(size_t) i].values = tsSceneValues(); tsScenes.resetPlayback(); tsSaveScenes(); tsSceneLast.clear();
+}
+
+juce::var SolutionAudioProcessor::tsScenesJson() const
+{
+    juce::Array<juce::var> list;
+    for (auto& s : tsScenes.scenes)
+    {
+        juce::DynamicObject::Ptr o = new juce::DynamicObject();
+        o->setProperty ("start", s.startBar); o->setProperty ("end", s.endBar); o->setProperty ("name", s.name); o->setProperty ("controls", (int) s.values.size());
+        list.add (juce::var (o.get()));
+    }
+    juce::DynamicObject::Ptr r = new juce::DynamicObject();
+    const int bar = SolutionTime::SceneList::barAt (hostPpq.load(), hostBeatsPerBar.load());
+    r->setProperty ("scenes", list); r->setProperty ("on", tsScenesOn()); r->setProperty ("glide", tsGlide());
+    r->setProperty ("bar", bar); r->setProperty ("active", tsScenes.indexAtBar (bar)); r->setProperty ("playing", hostPlaying.load());
+    return juce::var (r.get());
+}
+
+void SolutionAudioProcessor::tsScenesTick()
+{
+    if (! tsScenesOn() || tsScenes.scenes.empty() || ! hostPlaying.load()) { if (! hostPlaying.load()) { tsScenes.resetPlayback(); tsSceneLast.clear(); } return; }
+    std::map<juce::String, float> current, defaults, out;
+    for (auto& [id, x] : cueableValues()) if (! tsSkipped (id)) { current[id] = x; defaults[id] = apvts.getParameter (id)->getDefaultValue(); }
+    if (tsScenes.evaluate (hostPpq.load(), hostBeatsPerBar.load(), tsGlide(), current, defaults, out) < 0) return;
+    for (auto& [id, v] : out)
+    {
+        auto last = tsSceneLast.find (id);
+        if (last != tsSceneLast.end() && std::abs (last->second - v) < 1e-6f) continue;     // nothing new: your own tweaks inside a section stay
+        tsSceneLast[id] = v;
+        if (auto* q = apvts.getParameter (id); q != nullptr && std::abs (q->getValue() - v) > 1e-5f) q->setValueNotifyingHost (v);
+    }
+}
+
+juce::var SolutionAudioProcessor::tsStateJson()
+{
+    juce::DynamicObject::Ptr o = new juce::DynamicObject();
+    o->setProperty ("module", moduleKey); o->setProperty ("name", tsDisplayName());
+    o->setProperty ("group", tsGetGroup()); o->setProperty ("peers", tsPeers());
+    o->setProperty ("recording", tsRec.recording); o->setProperty ("recSteps", (int) tsRec.steps.size());
+    o->setProperty ("playing", tsPlay.next < tsPlay.steps.size());
+    o->setProperty ("notes", tsNotes());
+    juce::Array<juce::var> todo; for (auto& x : tsTodo()) todo.add (x); o->setProperty ("todo", todo);
+    o->setProperty ("actions", tsActionsList());
+    juce::Array<juce::var> tl; for (auto& x : tsTemplateList()) tl.add (x); o->setProperty ("templates", tl);
+    o->setProperty ("scenes", tsScenesJson()); o->setProperty ("smart", tsSmartJson());
+    o->setProperty ("sessionCount", SolutionTime::Roster::live (tsRosterFolder()).size());
+    o->setProperty ("recallFolder", tsRecallFolder().getFullPathName());
+    return juce::var (o.get());
 }

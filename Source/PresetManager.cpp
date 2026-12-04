@@ -70,6 +70,14 @@ juce::String PresetManager::moduleKeyFor (const juce::String& pluginName)
     return k.startsWith ("the") ? k.substring (3) : k;
 }
 
+std::map<juce::String, float> PresetManager::factoryValues (const juce::String& name)
+{
+    std::map<juce::String, float> v;
+    for (const auto& f : factoryPresets())
+        if (name == f.name) { for (auto& [id, x] : f.values) v[id] = x; break; }
+    return v;
+}
+
 const std::vector<const PresetManager::Factory*>& PresetManager::visibleFactory() const
 {
     if (! visibleBuilt)

@@ -3351,6 +3351,152 @@ static void testPitWallCore()
       EXPECT (std::abs (a.getGainDb() - want) < 0.5, "the group levels from its combined level (%.2f, want %.2f)", a.getGainDb(), want); }
 }
 
+// Time-savers: relative linked groups, send / copy / paste, action recorder, scenes gliding at bar boundaries,
+// session templates round-trip, recall sheet contents, shared to-do, smart start on test signals.
+static float realOf (SolutionAudioProcessor& p, const char* id) { auto* q = p.apvts.getParameter (id); return q->convertFrom0to1 (q->getValue()); }
+static void personMove (SolutionAudioProcessor& p, const char* id, float real)
+{   // what the editor does when a person turns a control
+    auto* q = p.apvts.getParameter (id); const float before = q->getValue();
+    q->setValueNotifyingHost (q->convertTo0to1 (real)); p.tsPersonMoved (id, before, q->getValue());
+}
+static void testTimeSavers()
+{
+    std::printf ("Time-savers: linked groups, send / paste, actions, scenes, templates, recall sheet, smart start\n");
+    juce::TemporaryFile tmp; const auto dir = tmp.getFile(); dir.createDirectory();
+    SolutionTime::Roster::folderOverride() = dir;
+    {   // linked groups move by the same amount, only inside the group and only the same module
+        SolutionAudioProcessor a ("TheBunker"), b ("TheBunker"), c ("TheBunker"), d ("TheLoft");
+        setParam (a, "bunker_sub", 20.0f); setParam (b, "bunker_sub", 50.0f); setParam (c, "bunker_sub", 10.0f); setParam (d, "bunker_sub", 30.0f);
+        a.tsSetGroup (1); b.tsSetGroup (1); d.tsSetGroup (1);
+        personMove (a, "bunker_sub", 35.0f);
+        for (auto* p : { &a, &b, &c, &d }) p->pollSessionRequests();
+        std::printf ("  group A: a 20 -> 35, b 50 -> %.1f, c (no group) %.1f, other module %.1f\n", realOf (b, "bunker_sub"), realOf (c, "bunker_sub"), realOf (d, "bunker_sub"));
+        EXPECT (std::abs (realOf (b, "bunker_sub") - 65.0f) < 0.2f, "a linked track moves by the same amount, not to the same value (%.2f)", realOf (b, "bunker_sub"));
+        EXPECT (std::abs (realOf (c, "bunker_sub") - 10.0f) < 0.01f, "a track outside the group stays put");
+        EXPECT (std::abs (realOf (d, "bunker_sub") - 30.0f) < 0.01f, "another module in group A stays put");
+        EXPECT (std::abs (realOf (a, "bunker_sub") - 35.0f) < 0.01f, "the move does not echo back");
+        personMove (a, "bunker_sub", 95.0f); b.pollSessionRequests();
+        EXPECT (std::abs (realOf (b, "bunker_sub") - 100.0f) < 0.01f, "a relative move stops at the end of the range (%.2f)", realOf (b, "bunker_sub"));
+        juce::MemoryBlock st; b.getStateInformation (st);
+        SolutionAudioProcessor r ("TheBunker"); r.setStateInformation (st.getData(), (int) st.getSize());
+        EXPECT (r.tsGetGroup() == 1, "the linked group is saved with the session");
+
+        // send settings to other tracks (Rack Link) and copy / paste
+        setParam (a, "bunker_dyn", 42.0f);
+        auto peers = a.tsPeers();
+        EXPECT (peers.size() == 3, "send settings lists the other open instances of the same module (%d)", peers.size());
+        EXPECT (a.tsSendTo ({ c.getRackSlot(), d.getRackSlot() }) == 1, "settings only go to the same module");
+        c.pollSessionRequests(); d.pollSessionRequests();
+        EXPECT (std::abs (realOf (c, "bunker_dyn") - 42.0f) < 0.05f && std::abs (realOf (c, "bunker_sub") - 95.0f) < 0.05f, "a track that was sent the settings has them (%.1f / %.1f)", realOf (c, "bunker_dyn"), realOf (c, "bunker_sub"));
+        juce::String err;
+        EXPECT (d.tsPasteText (a.tsCopyText(), err) == 0 && err.contains ("The Bunker"), "pasting into another module is refused with a reason (%s)", err.toRawUTF8());
+        SolutionAudioProcessor e ("TheBunker");
+        EXPECT (e.tsPasteText (a.tsCopyText(), err) > 10 && std::abs (realOf (e, "bunker_dyn") - 42.0f) < 0.05f, "copy / paste carries every setting");
+        EXPECT (e.tsPasteText ("hello", err) == 0 && err.isNotEmpty(), "random clipboard text is not pasted");
+    }
+    {   // action recorder: record moves on one track, replay as the same values or the same moves on another
+        SolutionAudioProcessor a ("TheLoft"), b ("TheLoft");
+        setParam (a, "loft_air", 10.0f); setParam (b, "loft_air", 30.0f);
+        a.tsRecStart(); personMove (a, "loft_air", 20.0f); personMove (a, "loft_air", 25.0f); personMove (a, "loft_smooth", 40.0f);
+        const auto act = a.tsRecStop ("Air lift");
+        EXPECT (act.getProperty ("steps", {}).size() == 2, "one knob turn is one step (%d steps)", act.getProperty ("steps", {}).size());
+        EXPECT (SolutionAudioProcessor::tsActionsFolder().getChildFile ("Air lift.json").existsAsFile(), "the action is saved for every plug-in");
+        b.tsPlayAction (act, true, false);
+        EXPECT (std::abs (realOf (b, "loft_air") - 45.0f) < 0.1f && std::abs (realOf (b, "loft_smooth") - 40.0f) < 0.1f, "replayed as moves: +15 on air (%.1f)", realOf (b, "loft_air"));
+        b.tsPlayAction (act, false, false);
+        EXPECT (std::abs (realOf (b, "loft_air") - 25.0f) < 0.1f, "replayed as values: air at 25 (%.1f)", realOf (b, "loft_air"));
+    }
+    {   // song-section scenes glide at the section boundary (4/4, glide 2 beats)
+        SolutionTime::SceneList sl;
+        sl.add ({ 1, 4, "Verse", { { "x", 0.2f } } }); sl.add ({ 5, 8, "Hook", { { "x", 0.8f } } });
+        std::map<juce::String, float> cur { { "x", 0.5f } }, def { { "x", 0.0f } }, out;
+        auto at = [&] (double ppq) { sl.evaluate (ppq, 4.0, 2.0, cur, def, out); return out["x"]; };
+        const float v15 = at (15.9), v16 = at (16.0), v17 = at (17.0), v18 = at (18.0), v30 = at (30.0);
+        std::printf ("  scenes: bar 4 %.2f | bar 5 beat 1 %.2f, beat 2 %.2f, beat 3 %.2f | bar 8 %.2f\n", v15, v16, v17, v18, v30);
+        EXPECT (std::abs (v15 - 0.2f) < 1e-4f && std::abs (v16 - 0.2f) < 1e-4f, "the hook starts gliding from the verse at its first downbeat");
+        EXPECT (std::abs (v17 - 0.5f) < 1e-3f, "half way through the glide (%.3f)", v17);
+        EXPECT (std::abs (v18 - 0.8f) < 1e-4f && std::abs (v30 - 0.8f) < 1e-4f, "and arrives after the glide");
+        sl.add ({ 3, 6, "Bridge", {} });
+        EXPECT (sl.scenes.size() == 3 && sl.scenes[0].endBar == 2 && sl.scenes[2].startBar == 7, "a new scene takes its bars from the ones it overlaps");
+        SolutionTime::SceneList back; back.fromString (sl.toString());
+        EXPECT (back.toString() == sl.toString(), "scenes survive a save");
+
+        SolutionAudioProcessor p ("TheLoft");
+        setParam (p, "loft_air", 20.0f); p.tsAddScene ("Verse", 1, 4);
+        setParam (p, "loft_air", 80.0f); p.tsAddScene ("Hook", 5, 8);
+        p.tsSetGlide (2.0); p.setHostPlayingForTest (true);
+        auto tick = [&] (double ppq) { p.hostPpq.store (ppq); p.hostBeatsPerBar.store (4.0); p.tsScenesTick(); return realOf (p, "loft_air"); };
+        const float a1 = tick (2.0), a2 = tick (16.0), a3 = tick (17.0), a4 = tick (18.5);
+        std::printf ("  plug-in scenes: verse %.1f, hook start %.1f, mid-glide %.1f, after %.1f\n", a1, a2, a3, a4);
+        EXPECT (p.tsScenesOn() && std::abs (a1 - 20.0f) < 0.2f, "in the verse the verse settings come back");
+        EXPECT (std::abs (a2 - 20.0f) < 0.2f && std::abs (a3 - 50.0f) < 0.5f && std::abs (a4 - 80.0f) < 0.2f, "at the hook it glides 20 -> 80 over two beats");
+        setParam (p, "loft_air", 60.0f); const float kept = tick (24.0);
+        EXPECT (std::abs (kept - 60.0f) < 0.2f, "your own tweak inside a section stays (%.1f)", kept);
+        juce::MemoryBlock st; p.getStateInformation (st);
+        SolutionAudioProcessor r ("TheLoft"); r.setStateInformation (st.getData(), (int) st.getSize());
+        EXPECT (r.tsScenesJson().getProperty ("scenes", {}).size() == 2 && r.tsScenesOn(), "scenes are saved with the session");
+    }
+    {   // session templates, recall sheet and the shared to-do (every Solution plug-in in the session, any module)
+        SolutionAudioProcessor a ("TheBunker"), b ("TheLoft");
+        a.getRackBus().slots[(size_t) a.getRackSlot()].trackName = "Kick";
+        b.getRackBus().slots[(size_t) b.getRackSlot()].trackName = "Lead Vox";
+        setParam (a, "bunker_sub", 33.0f); setParam (b, "loft_air", 44.0f);
+        a.tsSetNotes ("Kick is a little boomy in the car");
+        a.tsPublish(); b.tsPublish();
+        EXPECT (a.tsSaveTemplate ("Rap vocal session").existsAsFile(), "a session template is saved");
+        setParam (a, "bunker_sub", 0.0f); setParam (b, "loft_air", 0.0f);
+        a.tsPublish(); b.tsPublish();
+        juce::StringArray missed; const int n = a.tsLoadTemplate ("Rap vocal session", missed);
+        b.tsPollInbox();
+        std::printf ("  template: %d plug-ins, sub %.1f, air %.1f\n", n, realOf (a, "bunker_sub"), realOf (b, "loft_air"));
+        EXPECT (n == 2 && missed.isEmpty(), "the template finds both tracks (%d)", n);
+        EXPECT (std::abs (realOf (a, "bunker_sub") - 33.0f) < 0.05f && std::abs (realOf (b, "loft_air") - 44.0f) < 0.05f, "template load brings every track back (round trip)");
+        a.tsSetTodo ({ "Print stems", "Check the hook in mono" }, true); b.tsPollInbox();
+        EXPECT (b.tsTodo().size() == 2 && b.tsTodo()[0] == "Print stems", "the to-do list is shared with every plug-in in the session");
+        const auto html = a.tsExportRecall (dir.getChildFile ("Recall"));
+        const auto H = html.loadFileAsString(), T = html.withFileExtension ("txt").loadFileAsString();
+        std::printf ("  recall sheet: %s (%d bytes)\n", html.getFileName().toRawUTF8(), (int) H.length());
+        EXPECT (H.contains ("Kick") && H.contains ("Lead Vox") && H.contains ("The Bunker") && H.contains ("The Loft"), "the recall sheet lists every track and module");
+        EXPECT (H.contains ("Sub Harmonics") && H.contains ("33") && H.contains ("Air Tubes") && H.contains ("44"), "with every non-default setting and its value");
+        EXPECT (! H.contains ("Dynamic Low Tamer") && ! T.contains ("Dynamic Low Tamer"), "and nothing left at its default");
+        EXPECT (T.contains ("boomy") && T.contains ("[ ] Print stems") && H.contains ("Check the hook in mono"), "notes and the to-do are on it, HTML and TXT");
+    }
+    {   // smart start on test signals
+        const double fs = 48000.0; const int n = (int) (3 * fs);
+        std::vector<float> L ((size_t) n), R ((size_t) n); juce::Random rng (7);
+        auto run = [&] (const char* mod) { return SolutionTime::suggest (mod, SolutionTime::analyse (L.data(), R.data(), n, fs)); };
+        for (int i = 0; i < n; ++i) { const double t = i / fs; L[(size_t) i] = 0.5f * (float) std::sin (2 * M_PI * 50 * t); R[(size_t) i] = 0.5f * (float) std::cos (2 * M_PI * 50 * t); }
+        auto s1 = run ("bunker"); auto f1 = SolutionTime::analyse (L.data(), R.data(), n, fs);
+        std::printf ("  wide 50 Hz: low %.2f width %.2f -> %s\n", f1.lowShare, f1.width, s1.preset.toRawUTF8());
+        EXPECT (s1.preset == "Tight 808 Mono Lows" && ! s1.why.isEmpty(), "wide booming lows -> mono the lows (%s)", s1.preset.toRawUTF8());
+        for (int i = 0; i < n; ++i) { L[(size_t) i] = R[(size_t) i] = 0.0141f * (float) std::sin (2 * M_PI * 300 * i / fs); }
+        auto s2 = run ("loft");
+        EXPECT (s2.preset == "Vocal Air", "quiet dull mono -> air (%s)", s2.preset.toRawUTF8());
+        EXPECT (s2.values.count ("trim_in_db") && std::abs (s2.values["trim_in_db"] - 22.0f) < 0.6f, "and an input trim that brings -40 dBFS up to about -18 (%.1f)", s2.values.count ("trim_in_db") ? s2.values["trim_in_db"] : 0.0f);
+        for (int i = 0; i < n; ++i) { const int ph = i % (int) (fs / 4); const float env = ph < 400 ? 1.0f : 0.02f; L[(size_t) i] = R[(size_t) i] = env * (rng.nextFloat() * 2 - 1) * 0.9f; }
+        auto s3 = run ("anchor");
+        EXPECT (s3.preset == "Drum Bus Clip", "hits with big peaks -> clip the tips (%s)", s3.preset.toRawUTF8());
+        for (int i = 0; i < n; ++i) { L[(size_t) i] = (rng.nextFloat() * 2 - 1) * 0.5f; R[(size_t) i] = (rng.nextFloat() * 2 - 1) * 0.5f; }
+        auto s4 = run ("anchor"); auto f4 = SolutionTime::analyse (L.data(), R.data(), n, fs);
+        std::printf ("  dense noise: crest %.1f dB, width %.2f, high %.2f -> %s\n", f4.crestDb, f4.width, f4.highShare, s4.preset.toRawUTF8());
+        EXPECT (s4.preset == "Loud Master Safe" && f4.width > 0.8, "dense wide noise -> gentle safe clip (%s)", s4.preset.toRawUTF8());
+        // through the plug-in: it listens to the track, suggests, and Accept applies it as one undo step
+        SolutionAudioProcessor p ("TheBunker"); p.prepareToPlay (fs, 512); juce::MidiBuffer midi; juce::AudioBuffer<float> b (2, 512);
+        p.tsSmartStart (2.0);
+        for (long long k = 0, ph = 0; k < (long long) (2.2 * fs / 512); ++k)
+        {
+            for (int i = 0; i < 512; ++i, ++ph) { const double t = ph / fs; b.setSample (0, i, 0.5f * (float) std::sin (2 * M_PI * 50 * t)); b.setSample (1, i, 0.5f * (float) std::cos (2 * M_PI * 50 * t)); }
+            p.processBlock (b, midi);
+            if (k % 20 == 0) p.tsSmartPoll();
+        }
+        p.tsSmartAnalyseNow();
+        const auto js = p.tsSmartJson();
+        EXPECT ((int) js.getProperty ("state", 0) == 2 && js.getProperty ("preset", {}).toString() == "Tight 808 Mono Lows", "the plug-in hears the track and suggests (%s)", js.getProperty ("preset", {}).toString().toRawUTF8());
+        EXPECT (p.tsSmartAccept() > 0 && std::abs (realOf (p, "bunker_dyn") - 55.0f) < 0.1f && std::abs (realOf (p, "bunker_w_low")) < 0.1f, "Accept applies the suggestion");
+    }
+    SolutionTime::Roster::folderOverride() = juce::File();
+}
+
 // The Pit Wall plug-in: the locked SET gain survives the session, link groups, LEVEL ALL, freeze spots by bar, per-bar levels.
 static void testPitWallPlugin()
 {
@@ -3783,6 +3929,7 @@ int main()
     testPitWallCore();
     testPitWallFiles();
     testPitWallPlugin();
+    testTimeSavers();
     testLoftCore();
     testInnerspaceCore();
     std::printf ("\n%d checks, %d failed\n", checks, failures);
