@@ -34,8 +34,14 @@ public:
     const juce::File& getFolder() const { return folder; }
 
 private:
-    struct Factory { const char* name; const char* tag; std::vector<std::pair<const char*, float>> values; };
+    struct Factory { const char* name; const char* tag; std::vector<std::pair<const char*, float>> values; const char* module = ""; };
     static const std::vector<Factory>& factoryPresets();
+    // The factory presets this plug-in shows: the suite-wide ones plus its own module's (module key: "loft", "pitwall"...).
+    const std::vector<const Factory*>& visibleFactory() const;
+public:
+    static juce::String moduleKeyFor (const juce::String& pluginName);   // "The Pit Wall" -> "pitwall"
+private:
+    mutable std::vector<const Factory*> visible; mutable bool visibleBuilt = false;
 
     void applyValues (const juce::NamedValueSet& values, const juce::String& presetName);
     juce::File fileFor (const juce::String& name) const;
