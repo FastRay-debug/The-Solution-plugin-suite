@@ -57,11 +57,15 @@
 #include "FoleySynth.h"
 #include "SpatialRenderer.h"
 #include "TimeSavers.h"
+#include "SolutionARA.h"
 #include <thread>
 #include <atomic>
 #include <array>
 
 class SolutionAudioProcessor final : public juce::AudioProcessor,
+                                    #if JucePlugin_Enable_ARA
+                                     public juce::AudioProcessorARAExtension,       // The Pit Wall / The Crate built with -DSOLUTION_ARA=ON
+                                    #endif
                                      private juce::AudioProcessorValueTreeState::Listener,
                                      private juce::AsyncUpdater,
                                      private juce::Timer
@@ -510,6 +514,18 @@ public:
     // Send to Atmos (4 Dec 2026): one click arms every Solution track in the session (any plug-in file, through the roster);
     // each records its output + its stage position while the DAW plays; when it stops, the track you clicked writes
     // ADM BWF objects + a speaker bed + JSON / CSV / ADM XML sidecars (Source/AtmosExport.h). Off until pressed.
+    // ARA 2 (4 Dec 2026, Source/SolutionARA.h): only in plug-ins built with -DSOLUTION_ARA=ON, and only when the host binds
+    // the plug-in through its ARA slot. The Pit Wall: CLIP GAIN plays every clip at the gain it needs. The Crate: learns the song
+    // from the vocal clip read straight from the session. Both switches off by default; saved with the session.
+    static bool araBuilt() { return JucePlugin_Enable_ARA != 0; }
+    bool araBound() const;
+    juce::var araJson();                                        // message thread: { built, bound, clips: [...], apply, follow, status }
+    juce::String araCmd (const juce::var& args);                // { what: "clipgain" (on), "learn", "follow" (on) }
+    void araTick();                                             // message thread, 5 Hz
+    std::atomic<bool> pwAraApply { false };                     // The Pit Wall: CLIP GAIN
+    bool crateAraFollow = false;                                // The Crate: learn again whenever the vocal clip changes
+    juce::uint64 crateAraKey = 0; bool crateAraBusy = false, crateAraLearnReq = false; juce::String crateAraStatus;
+    std::shared_ptr<int> araToken = std::make_shared<int> (0);
     juce::String atmosCmd (const juce::var& args);              // { what: start / stop / cancel / reveal / bed (id) }
     juce::var atmosState() const;
     static juce::File atmosFolder();
@@ -681,6 +697,7 @@ private:
         pollMood();
         recordTrajectory();
         atmosTick();
+        araTick();
         if (isCrate()) crateTick();
         if (offloadActive.load() && offload != nullptr && offloadStateDirty.exchange (false))
         {

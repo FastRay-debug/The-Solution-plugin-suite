@@ -50,6 +50,37 @@ FetchContent_Declare(
 set(RTNEURAL_STL ON CACHE BOOL "Use STL backend for RTNeural" FORCE)
 FetchContent_MakeAvailable(JUCE clap_juce_extensions RTNeural signalsmith_stretch)
 
+# ARA 2 (The Pit Wall: per-clip gain; The Crate: reads the vocal clip straight from the session). ARA is an extension of the
+# VST3 / AU plug-in: the same file still works as a normal insert, and the host only uses ARA when you pick it in its ARA menu
+# (LUNA 2.0+: the track's WARP button -> ARA). Needs Celemony's ARA SDK (Apache 2.0): set ARA_SDK_PATH to a recursive clone of
+# releases/2.2.0, or leave it empty and it is fetched from GitHub like JUCE. OFF = exactly the plug-ins as before.
+option(SOLUTION_ARA "Build The Pit Wall and The Crate with ARA 2 (fetches the ARA SDK)" OFF)
+set(ARA_SDK_PATH "" CACHE PATH "ARA SDK folder (recursive clone of github.com/Celemony/ARA_SDK, releases/2.2.0); empty = fetch it")
+set(SOLUTION_ARA_SDK_DIR "")
+if(SOLUTION_ARA)
+    if(ARA_SDK_PATH AND EXISTS "${ARA_SDK_PATH}/ARA_API/ARAInterface.h")
+        set(SOLUTION_ARA_SDK_DIR "${ARA_SDK_PATH}")
+    else()
+        FetchContent_Declare(
+            ara_sdk
+            GIT_REPOSITORY https://github.com/Celemony/ARA_SDK.git
+            GIT_TAG        releases/2.2.0
+            GIT_SHALLOW    TRUE
+            GIT_SUBMODULES_RECURSE TRUE
+            SOURCE_SUBDIR  do-not-add-the-sdk-examples   # headers + library sources only; JUCE compiles what it needs
+        )
+        FetchContent_MakeAvailable(ara_sdk)
+        set(SOLUTION_ARA_SDK_DIR "${ara_sdk_SOURCE_DIR}")
+    endif()
+    if(EXISTS "${SOLUTION_ARA_SDK_DIR}/ARA_API/ARAInterface.h" AND EXISTS "${SOLUTION_ARA_SDK_DIR}/ARA_Library/PlugIn/ARAPlug.h")
+        juce_set_ara_sdk_path("${SOLUTION_ARA_SDK_DIR}")
+        message(STATUS "[ARA] ARA SDK at ${SOLUTION_ARA_SDK_DIR} -> The Pit Wall and The Crate are built with ARA 2")
+    else()
+        message(WARNING "[ARA] SOLUTION_ARA is ON but the ARA SDK (with its ARA_API / ARA_Library submodules) wasn't found - building without ARA")
+        set(SOLUTION_ARA OFF)
+    endif()
+endif()
+
 # Ensure Windows WebView2 SDK headers are globally visible to all targets
 if(WIN32)
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/webview2/build/native/include/WebView2.h")
@@ -405,6 +436,10 @@ endforeach()
 # 2. Reusable macro to build any module in The Solution suite (VST3, AU, CLAP, Standalone, + optional AAX)
 function(add_solution_module TARGET_NAME PLUGIN_CODE PRODUCT_NAME CLAP_ID)
     string(TOLOWER "${TARGET_NAME}" _lower_target)
+    set(_ara FALSE)
+    if(SOLUTION_ARA AND (TARGET_NAME STREQUAL "ThePitWall" OR TARGET_NAME STREQUAL "TheCrate"))
+        set(_ara TRUE)            # ARA 2 extension on the VST3 / AU (the CLAP and Standalone builds have no ARA)
+    endif()
     juce_add_plugin(${TARGET_NAME}
         COMPANY_NAME                "Billet Audio Works"
         COMPANY_COPYRIGHT           "Billet Audio Works"
@@ -422,6 +457,7 @@ function(add_solution_module TARGET_NAME PLUGIN_CODE PRODUCT_NAME CLAP_ID)
         PRODUCT_NAME                "${PRODUCT_NAME}"
         ICON_BIG                    "${CMAKE_CURRENT_SOURCE_DIR}/UI/icon.png"
         ICON_SMALL                  "${CMAKE_CURRENT_SOURCE_DIR}/UI/icon.png"
+        IS_ARA_EFFECT               ${_ara}
     )
 
     clap_juce_extensions_plugin(
@@ -453,6 +489,9 @@ function(add_solution_module TARGET_NAME PLUGIN_CODE PRODUCT_NAME CLAP_ID)
             Source/VoiceCommands.h
             Source/SolutionEditor.cpp
             Source/SolutionEditor.h
+            Source/AraClips.h
+            Source/SolutionARA.h
+            Source/SolutionARA.cpp
     )
 
     if(MSVC AND CMAKE_GENERATOR MATCHES "Visual Studio")
@@ -616,4 +655,12 @@ if(SOLUTION_BUILD_TESTS)
         juce::juce_osc
         juce::juce_cryptography
         juce::juce_recommended_config_flags)
+
+    # ARA end to end: a small ARA host loads the real ARA builds of The Pit Wall and The Crate (tests/AraHostCheck.cpp)
+    if(SOLUTION_ARA)
+        juce_add_console_app(AraHostCheck PRODUCT_NAME "AraHostCheck")
+        target_sources(AraHostCheck PRIVATE tests/AraHostCheck.cpp)
+        target_compile_definitions(AraHostCheck PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_ARA=1 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+        target_link_libraries(AraHostCheck PRIVATE juce::juce_audio_processors juce::juce_audio_formats juce::juce_recommended_config_flags)
+    endif()
 endif()

@@ -471,6 +471,12 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
                const auto r = audioProcessor.atmosCmd (d);
                if (r.isNotEmpty()) emitToViews ("atmosNotice", r);
            })
+           .withEventListener ("ara", [this] (const juce::var& d)
+           {   // ARA (The Pit Wall CLIP GAIN, The Crate learn from the clip / follow): { what, on }
+               const auto r = audioProcessor.araCmd (d);
+               if (r.isNotEmpty()) emitToViews ("araNotice", r);
+               emitToViews ("araState", audioProcessor.araJson());
+           })
            .withEventListener ("speakerSet", [this] (const juce::var& d)
            {
                emitToViews ("atmosNotice", audioProcessor.spatialSetCmd (d.getProperty ("id", {}).toString()));
@@ -1795,6 +1801,7 @@ void SolutionAudioProcessorEditor::timerCallback()
         if (audioProcessor.spatialSetId().isNotEmpty()) payload->setProperty ("outLayout", juce::String (SolutionDSP::findSpeakerSet (audioProcessor.spatialSetId())->name));
     }
     if (frameCounter % 6 == 0) payload->setProperty ("atmos", audioProcessor.atmosState());   // Send to Atmos card
+    if ((audioProcessor.isPitWall() || audioProcessor.isCrate()) && frameCounter % 6 == 0) payload->setProperty ("ara", audioProcessor.araJson());   // ARA clips (The Pit Wall / The Crate)
     payload->setProperty ("outCh", audioProcessor.getMainBusNumOutputChannels());
     payload->setProperty ("hostTime", audioProcessor.hostTimeSec.load()); payload->setProperty ("hostPlaying", audioProcessor.hostPlaying.load());
     {   // The Matrix: live source values (for meters) and how much each of this track's controls is being moved

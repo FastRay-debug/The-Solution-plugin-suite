@@ -410,6 +410,12 @@
     #unit3dHost .u3d-t.on { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 35%, rgba(0,0,0,.2) 60%); box-shadow: 0 0 10px var(--accent); }
     #unit3dHost .u3d-t:hover { border-color: #fff; }
     #bizModal .biz-p { font-size: 11px; margin: 6px 0 10px; line-height: 1.45; }
+    #araModal .ara-sec { border: 1px solid var(--bezel); border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; font-size: 11px; }
+    #araModal .ara-row { display: flex; gap: 8px; align-items: center; margin: 4px 0; line-height: 1.35; flex-wrap: wrap; }
+    #araModal table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
+    #araModal td, #araModal th { padding: 2px 4px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #araModal th { color: var(--gold); font-weight: 600; letter-spacing: .06em; }
+    #araModal .ara-note { color: var(--mute); }
     #bizModal .biz-sec { border: 1px solid var(--bezel); border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; font-size: 11px; }
     #bizModal .biz-h { display: flex; justify-content: space-between; gap: 8px; color: var(--gold); letter-spacing: .08em; margin-bottom: 4px; }
     #bizModal .biz-h span { color: var(--mute); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2931,6 +2937,23 @@
     </div>
   </div>
 
+  <div class="modal" id="araModal" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="modal-box" style="width:560px;max-width:94vw;max-height:88vh;overflow-y:auto;">
+      <strong style="color:var(--gold);letter-spacing:0.1em;">CLIPS FROM THE SESSION (ARA)</strong>
+      <div class="dg-hint" id="araWhy" style="margin:6px 0 8px;line-height:1.4;"></div>
+      <div class="ara-sec" id="araPit" style="display:none">
+        <div class="ara-row"><label><input type="checkbox" id="araClipGain" onchange="emit('ara', { what: 'clipgain', on: this.checked })"> <b>CLIP GAIN</b> (Alt+C) - play every clip at the gain it needs to sit at the target</label></div>
+        <div class="ara-note">The gain is applied here, in the plug-in, and saved with your session. ARA has no way for a plug-in to move your DAW's own clip-gain handle, so that stays where it was.</div>
+      </div>
+      <div class="ara-sec" id="araCrate" style="display:none">
+        <div class="ara-row"><button onclick="emit('ara', { what: 'learn' })">LEARN FROM THE CLIP</button><span class="ara-note">(Alt+Q) reads the vocal clip - the one selected in your DAW, else the longest - straight from the session</span></div>
+        <div class="ara-row"><label><input type="checkbox" id="araFollow" onchange="emit('ara', { what: 'follow', on: this.checked })"> Follow the clip (Alt+Shift+Q): learn again whenever the vocal clip changes</label></div>
+        <div class="ara-note" id="araStatus"></div>
+      </div>
+      <div class="ara-sec"><table><colgroup><col style="width:40%"><col style="width:16%"><col style="width:16%"><col style="width:28%"></colgroup>
+        <thead><tr><th>CLIP</th><th>STARTS</th><th>LENGTH</th><th id="araGainH">GAIN</th></tr></thead><tbody id="araClips"></tbody></table></div>
+    </div>
+  </div>
   <div class="modal" id="bizModal" onclick="if(event.target===this)this.classList.remove('open')">
     <div class="modal-box" style="width:600px;max-width:94vw;max-height:88vh;overflow-y:auto;">
       <strong style="color:var(--gold);letter-spacing:0.1em;">🛈 UPDATES, CRASH REPORTS &amp; LICENCE</strong>
@@ -5444,6 +5467,8 @@
       window.__JUCE__.backend.addEventListener('roomNotice', (msg) => flashHint(msg));
       window.__JUCE__.backend.addEventListener('atmosNotice', (msg) => flashHint(String(msg).replace(/^OK:/, '')));
       window.__JUCE__.backend.addEventListener('bizState', (b) => bizRender(b));
+      window.__JUCE__.backend.addEventListener('araState', (a) => araRender(a));
+      window.__JUCE__.backend.addEventListener('araNotice', (msg) => flashHint(String(msg)));
       window.__JUCE__.backend.addEventListener('updateNotice', (u) => showUpdToast(u));
       window.__JUCE__.backend.addEventListener('plateMaps', (all) => applyPlateMaps(all));
       window.__JUCE__.backend.addEventListener('uiSize', (p) => showUiSize(+p || 100));
@@ -6543,6 +6568,10 @@
       ['pwWrite', 'Alt+W', 'The Pit Wall: fader moves Live / Write automation', () => pwCycleWrite()],
       ['pwScope', 'Alt+S', 'The Pit Wall: send readings to The Scope on / off', () => pwFlip('pw_scope', 'Scope feed')],
       ['pwGroup', 'Alt+G', 'The Pit Wall: link group Off / A / B / C / D', () => pwCycleGroup()],
+      ['pwClipGain', 'Alt+C', 'The Pit Wall in ARA mode: CLIP GAIN on / off - every clip plays at the gain it needs', () => araClipGain()],
+      ['araPanel', 'Ctrl+Alt+Q', 'Clips from the session (ARA): The Pit Wall\'s per-clip gains, The Crate\'s learn from the vocal clip', () => openAra()],
+      ['crateAraLearn', 'Alt+Q', 'The Crate (open) in ARA mode: learn the song from the vocal clip, read straight from the session', () => araLearn()],
+      ['crateAraFollow', 'Alt+Shift+Q', 'The Crate (open) in ARA mode: follow the clip - learn again whenever it changes', () => araFollow()],
       ['hostPlay', 'Space', 'Play / stop your DAW (passes Space through to the DAW)', () => hostTransportToggle()],
       ['goBack', 'Esc', 'Back: close whatever is open over the plugin face', () => goBack()],
       ['beginner', 'U', 'Beginner mode', () => toggleBeginner()],
@@ -6598,7 +6627,7 @@
       ...Array.from({ length: 20 }, (_, i) => ['macro' + (i + 1), '', 'Recall macro ' + (i + 1), () => macro(i + 1, false)]),
     ];
     let customKeys = {};                                   // action id -> combo (only the ones the user changed)
-    const NEW_KEYS_4DEC = ['atmos', 'spkSet', 'bizPanel', 'updCheck'];
+    const NEW_KEYS_4DEC = ['atmos', 'spkSet', 'bizPanel', 'updCheck', 'araPanel'];
     function newKeys4Dec(e) {
       const combo = comboOf(e); if (!combo) return false;
       const a = ACTIONS.find(x => NEW_KEYS_4DEC.includes(x[0]) && keyOf(x) === combo);
@@ -6993,6 +7022,27 @@
     }
     // ===================== UPDATES, CRASH REPORTS, LICENCE (all off until switched on) =====================
     let bizLast = {};
+    // ---- Clips from the session (ARA, 4 Dec 2026): The Pit Wall's CLIP GAIN and The Crate's learn-from-the-clip ----
+    let araLast = { built: false, bound: false, clips: [] };
+    function openAra() {
+      if (!pwIsModule && !/crate/i.test(params.get('module') || '')) { flashHint('Clips from the session (ARA) is in The Pit Wall and The Crate'); return; }
+      araRender(araLast); document.getElementById('araModal').classList.add('open');
+    }
+    function araRender(a) {
+      araLast = a || araLast; a = araLast; const $ = (id) => document.getElementById(id), crate = /crate/i.test(params.get('module') || '');
+      $('araWhy').textContent = !a.built ? 'This copy of the plug-in was built without ARA. The ARA build plays the clips on its track itself and can read them at any time (LUNA 2.0 and later: the track\'s WARP button, then ARA).'
+        : !a.bound ? 'Not in ARA mode yet: put this plug-in in the track\'s ARA slot (LUNA: the WARP button, then ARA) instead of an insert. As an insert it works exactly as before.'
+        : 'In ARA mode: this plug-in plays the clips on its track.' + (a.unplayable ? ' ' + a.unplayable + ' clip(s) are at another sample rate than the session and stay silent.' : '');
+      $('araPit').style.display = pwIsModule ? '' : 'none'; $('araCrate').style.display = crate ? '' : 'none';
+      $('araClipGain').checked = !!a.apply; $('araFollow').checked = !!a.follow; $('araStatus').textContent = a.status || '';
+      $('araGainH').textContent = pwIsModule ? 'GAIN IT NEEDS' : '';
+      const cl = a.clips || [], fmt = (s) => Math.floor(s / 60) + ':' + ('0' + (s % 60).toFixed(1)).slice(-4);
+      $('araClips').innerHTML = cl.length ? cl.map(c => `<tr><td title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</td><td>${fmt(c.start)}</td><td>${fmt(c.len)}</td><td>${pwIsModule ? (c.state === 1 ? (c.gain > 0 ? '+' : '') + c.gain.toFixed(1) + ' dB' : c.state < 0 ? escapeHtml(c.note || 'can\'t measure') : 'measuring…') : ''}</td></tr>`).join('')
+        : `<tr><td colspan="4" class="ara-note">${a.bound ? 'No clips on this track yet' : 'Clips show here in ARA mode'}</td></tr>`;
+    }
+    function araClipGain() { if (!pwOnly()) return; emit('ara', { what: 'clipgain', on: !araLast.apply }); }
+    function araLearn() { emit('ara', { what: 'learn' }); }
+    function araFollow() { emit('ara', { what: 'follow', on: !araLast.follow }); }
     function openBiz() { document.getElementById('bizModal').classList.add('open'); emit('biz', { cmd: 'get' }); }
     function bizCheckNow() { emit('biz', { cmd: 'check' }); flashHint(bizLast.updateCheck ? 'Checking for a new version…' : 'Switch on the update check first (Ctrl+Shift+F)'); if (!bizLast.updateCheck) openBiz(); }
     function bizRender(b) {
@@ -9717,6 +9767,8 @@
         const sess = { KeyH: () => crHumToggle(true), KeyR: () => crRescueSave(0), KeyB: crBattleToggle, KeyC: crCueToggle, KeyL: crLyricsToggle, KeyP: () => crPrompter(!crPromptOpen), KeyI: () => crImport(false) }[e.code];
         if (sess && crLayout !== 'dj') { e.preventDefault(); sess(); return true; }
       }
+      // ARA (4 Dec 2026): Alt+Q learn from the vocal clip, Alt+Shift+Q follow the clip
+      if (!inSearch && e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyQ' && crLayout !== 'dj') { e.preventDefault(); if (e.shiftKey) araFollow(); else araLearn(); return true; }
       // live tools (4 Dec 2026): Alt+T tag mute, Alt+Shift+T mark / unmark the tag, Alt+V beat swap from a full song
       if (!inSearch && e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyT' && crLayout !== 'dj') { e.preventDefault(); if (e.shiftKey) crTagMark(false); else crTagToggle(); return true; }
       if (!inSearch && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyV' && crLayout !== 'dj') { e.preventDefault(); crSwapSong(); return true; }
@@ -9831,6 +9883,7 @@
       window.__JUCE__.backend.addEventListener('crateError', (m) => flashHint(String(m).startsWith('OK:') ? '✓ ' + String(m).slice(3) : '▤ ' + m));
       window.__JUCE__.backend.addEventListener('hostTransportResult', (m) => { if (m) flashHint('▶ ' + m); });
       window.__JUCE__.backend.addEventListener('telemetry', (t) => { if (t.crate) crOnStatus(t.crate); });
+      window.__JUCE__.backend.addEventListener('telemetry', (t) => { if (t.ara) { araLast = t.ara; if (document.getElementById('araModal').classList.contains('open')) araRender(t.ara); } });
     }
     {
       const sel = document.getElementById('crVocalKeySel');

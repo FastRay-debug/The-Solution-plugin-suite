@@ -19,6 +19,7 @@
 #include "../Source/CrateDj.h"
 #include "../Source/CrateSession.h"
 #include "../Source/Unit3D.h"
+#include "../Source/AraClips.h"
 #include <atomic>
 #include <thread>
 #include <complex>
@@ -3499,6 +3500,85 @@ static void testTimeSavers()
 }
 
 // The Pit Wall plug-in: the locked SET gain survives the session, link groups, LEVEL ALL, freeze spots by bar, per-bar levels.
+static void testAraClips()
+{
+    std::printf ("ARA clips: read a clip, the gain each clip needs, which clip is the vocal, the clip renderer (positions, gains, mono, gaps)\n");
+    using namespace SolutionDSP::AraClips;
+    const double fs = 48000.0;
+    // two "files": a stereo one at 0.4 and a mono one at 0.02 (very different levels)
+    auto sine = [&] (int ch, int N, float amp, double hz) { juce::AudioBuffer<float> b (ch, N); for (int c = 0; c < ch; ++c) for (int i = 0; i < N; ++i) b.setSample (c, i, amp * (float) std::sin (2 * juce::MathConstants<double>::pi * hz * i / fs)); return b; };
+    const auto fileA = sine (2, (int) (6 * fs), 0.4f, 220.0), fileB = sine (1, (int) (5 * fs), 0.02f, 330.0);
+    auto reader = [] (const juce::AudioBuffer<float>& f) { return ReadFn ([&f] (juce::AudioBuffer<float>& d, int at, int n, juce::int64 pos) {
+        if (pos < 0 || pos + n > f.getNumSamples()) return false;
+        for (int c = 0; c < d.getNumChannels(); ++c) d.copyFrom (c, at, f, juce::jmin (c, f.getNumChannels() - 1), (int) pos, n); return true; }); };
+    // 1. reading a part of a file in pieces gives exactly those samples; too long is refused
+    { juce::AudioBuffer<float> clip; const bool ok = readClip (reader (fileA), 12345, (juce::int64) (2.5 * fs), 2, fs, clip);
+      bool same = ok && clip.getNumSamples() == (int) (2.5 * fs);
+      for (int i = 0; same && i < clip.getNumSamples(); i += 97) same = clip.getSample (1, i) == fileA.getSample (1, 12345 + i);
+      EXPECT (same, "readClip reads exactly the clip's part of the file");
+      EXPECT (! readClip (reader (fileA), 0, (juce::int64) (30 * fs), 2, fs, clip, 20.0), "a clip longer than the limit is refused");
+      EXPECT (! readClip (reader (fileA), (juce::int64) (5 * fs), (juce::int64) (2 * fs), 2, fs, clip), "a read past the end of the file fails (no garbage)"); }
+    // 2. the gain each clip needs = LEVEL IT on that clip alone; both come out at -18 dBFS RMS
+    SolutionDSP::PitWallCore::Params p;
+    juce::AudioBuffer<float> ca, cb; readClip (reader (fileA), 0, fileA.getNumSamples(), 2, fs, ca); readClip (reader (fileB), 0, fileB.getNumSamples(), 1, fs, cb);
+    const float ga = clipGainDb (ca, fs, p), gb = clipGainDb (cb, fs, p);
+    const float ea = -18.0f - 20.0f * std::log10 (0.4f / std::sqrt (2.0f)), eb = -18.0f - 20.0f * std::log10 (0.02f / std::sqrt (2.0f));
+    std::printf ("  clip A %+.2f dB (expected %+.2f), clip B %+.2f dB (expected %+.2f; ceiling -6 dBFS peak caps it at %+.2f)\n", ga, ea, gb, eb, -6.0f - 20.0f * std::log10 (0.02f));
+    EXPECT (std::abs (ga - ea) < 0.1f, "a loud clip gets the cut that puts it at -18 (%.2f)", ga);
+    EXPECT (std::abs (gb - std::min (eb, -6.0f - 20.0f * std::log10 (0.02f))) < 0.1f, "a quiet clip gets the boost to -18, capped by the peak ceiling (%.2f)", gb);
+    // 3. which clip is the vocal
+    { std::vector<Clip> cl (3); cl[0].songLengthSec = 10; cl[1].songLengthSec = 95; cl[2].songLengthSec = 40;
+      EXPECT (pickVocal (cl) == 1, "no selection: the longest clip is the vocal");
+      cl[2].selected = true; EXPECT (pickVocal (cl) == 2, "the clip selected in the DAW wins");
+      EXPECT (pickVocal ({}) == -1, "no clips: nothing to learn from");
+      EXPECT (std::abs (secondsToPpq (6.0, 90.0) - 9.0) < 1e-9, "6 s at 90 BPM = 9 quarter notes"); }
+    // 4. the renderer: clip A at 1 s (from 0.5 s into its file), clip B (mono) at 3.5 s, a gap between; one at a gain
+    {
+        std::vector<Region> regs (2);
+        regs[0].songStart = (juce::int64) fs; regs[0].songEnd = (juce::int64) (3 * fs); regs[0].srcStart = (juce::int64) (0.5 * fs); regs[0].channels = 2; regs[0].gain = juce::Decibels::decibelsToGain (ga);
+        regs[1].songStart = (juce::int64) (3.5 * fs); regs[1].songEnd = (juce::int64) (6 * fs); regs[1].srcStart = 0; regs[1].channels = 1; regs[1].gain = 1.0f;
+        const juce::AudioBuffer<float>* files[] = { &fileA, &fileB };
+        auto read = [&] (int r, juce::AudioBuffer<float>& d, int at, int n, juce::int64 pos) { const auto& f = *files[r];
+            if (pos < 0 || pos + n > f.getNumSamples()) return false;
+            for (int c = 0; c < d.getNumChannels(); ++c) d.copyFrom (c, at, f, juce::jmin (c, f.getNumChannels() - 1), (int) pos, n); return true; };
+        std::vector<GainGlide> glides; juce::AudioBuffer<float> tmp (2, 512), out (2, (int) (7 * fs)), blk (2, 512);
+        glides.resize (2);                                     // the ARA renderer sizes these in prepareToPlay
+        bool ok = true; trackAllocs = true; allocCount = 0;
+        for (int o = 0; o + 512 <= out.getNumSamples(); o += 512)
+        {   // ragged blocks would also work; 512 keeps the check simple
+            ok = renderBlock (blk, 2, o, 512, regs, read, glides, tmp) && ok;
+            for (int c = 0; c < 2; ++c) out.copyFrom (c, o, blk, c, 0, 512);
+        }
+        trackAllocs = false;
+        EXPECT (ok, "every clip read");
+        const int at = (int) (1.7 * fs);
+        EXPECT (std::abs (out.getSample (1, at) - fileA.getSample (1, (int) (0.5 * fs) + at - (int) fs) * regs[0].gain) < 1e-5f, "clip A plays its own file position at its clip gain");
+        EXPECT (out.getMagnitude (0, (int) (3 * fs), (int) (0.5 * fs)) == 0.0f && out.getMagnitude (0, 0, (int) fs) == 0.0f, "before and between clips: silence");
+        const int bt = (int) (4.2 * fs) + 3;
+        EXPECT (out.getSample (0, bt) == fileB.getSample (0, bt - (int) (3.5 * fs)) && out.getSample (1, bt) == out.getSample (0, bt), "a mono clip plays on both sides");
+        double s = 0; for (int i = (int) (1.2 * fs); i < (int) (2.8 * fs); ++i) s += (double) out.getSample (0, i) * out.getSample (0, i);
+        const double rms = 10 * std::log10 (s / (1.6 * fs));
+        std::printf ("  clip A through the renderer with CLIP GAIN: %.2f dBFS RMS\n", rms);
+        EXPECT (std::abs (rms + 18.0) < 0.1, "clip A plays at -18 dBFS RMS with its clip gain (%.2f)", rms);
+        EXPECT (allocCount.load() == 0, "the clip renderer doesn't allocate (%d)", allocCount.load());
+        // a gain change glides over one block (no click): the first sample keeps the old gain
+        regs[0].gain = 1.0f; const int o = (int) (2 * fs) - 7 * 512 / 7; ok = renderBlock (blk, 2, o, 512, regs, read, glides, tmp);
+        const float src0 = fileA.getSample (0, (int) (0.5 * fs) + o - (int) fs);
+        EXPECT (ok && std::abs (blk.getSample (0, 0) - src0 * juce::Decibels::decibelsToGain (ga)) < 1e-4f, "a new clip gain starts from the old one (glide, no step)");
+        // a clip the renderer can't play (other sample rate / no reader) stays silent and is reported
+        regs[1].playable = false; ok = renderBlock (blk, 2, (int) (4 * fs), 512, regs, read, glides, tmp);
+        EXPECT (! ok && blk.getMagnitude (0, 0, 512) == 0.0f, "an unplayable clip is silent and reported, not garbage");
+    }
+    // 5. a processor built without ARA says so plainly (this test build has no ARA SDK)
+    {
+        SolutionAudioProcessor pw ("ThePitWall");
+        EXPECT (! SolutionAudioProcessor::araBuilt() || pw.araBound() == false, "not bound outside an ARA host");
+        const auto j = pw.araJson();
+        EXPECT ((bool) j["built"] == SolutionAudioProcessor::araBuilt() && ! (bool) j["bound"], "the face is told whether ARA is built and bound");
+        EXPECT (pw.araCmd (juce::JSON::parse ("{\"what\":\"clipgain\",\"on\":true}")).isNotEmpty() && ! pw.pwAraApply.load(), "CLIP GAIN can't switch on outside ARA, and says why");
+    }
+}
+
 static void testPitWallPlugin()
 {
     std::printf ("The Pit Wall plug-in: session keeps the locked gain, link groups, LEVEL ALL, freeze spots by bar\n");
@@ -5081,6 +5161,7 @@ int main()
     testPitWallCore();
     testPitWallFiles();
     testPitWallPlugin();
+    testAraClips();
     testTimeSavers();
     testLoftCore();
     testInnerspaceCore();

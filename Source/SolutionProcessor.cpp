@@ -1173,10 +1173,16 @@ void SolutionAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     lastStemMode = static_cast<int> (apvts.getRawParameterValue ("stem_focus")->load());
     stemActive = lastStemMode != 0;
     updateLatencyNow();
+   #if JucePlugin_Enable_ARA
+    prepareToPlayForARA (sampleRate, samplesPerBlock, getMainBusNumOutputChannels(), getProcessingPrecision());
+   #endif
 }
 
 void SolutionAudioProcessor::releaseResources()
 {
+   #if JucePlugin_Enable_ARA
+    releaseResourcesForARA();
+   #endif
     moduleEngine.reset();
     dryDelay.reset();
     ceilingLimiter.reset();
@@ -1199,6 +1205,17 @@ bool SolutionAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts)
 
 void SolutionAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
+   #if JucePlugin_Enable_ARA
+    if (isPlaybackRenderer())
+    {   // ARA: the host gives no audio - the clips on this track are played here (The Pit Wall: each at its CLIP GAIN), then
+        // everything else runs on them exactly as it would on the track's input
+        const int mainCh = juce::jmin (buffer.getNumChannels(), juce::jmax (1, getMainBusNumOutputChannels()));
+        juce::AudioBuffer<float> mainView (buffer.getArrayOfWritePointers(), mainCh, buffer.getNumSamples());
+        juce::AudioPlayHead::PositionInfo pos;
+        if (auto* ph = getPlayHead()) if (auto p = ph->getPosition()) pos = *p;
+        processBlockForARA (mainView, isNonRealtime() ? juce::AudioProcessor::Realtime::no : juce::AudioProcessor::Realtime::yes, pos);
+    }
+   #endif
     auto* aux = getBusCount (false) > 1 ? getBus (false, 1) : nullptr;
     if (aux == nullptr || ! aux->isEnabled() || aux->getNumberOfChannels() == 0) { crateCueValid.store (0, std::memory_order_relaxed); processMain (buffer, midiMessages); return; }
     // The Crate with its "Artist cue" output on: the main bus is processed as always, then the cue mix goes out on the second pair
@@ -2726,6 +2743,8 @@ void SolutionAudioProcessor::setStateInformation (const void* data, int sizeInBy
     migrateState (tree, savedVersion);
     apvts.replaceState (tree);
     setCcMapString (apvts.state.getProperty ("midimap").toString());
+    pwAraApply.store ((bool) apvts.state.getProperty ("pwAraApply", false)); crateAraFollow = (bool) apvts.state.getProperty ("crateAraFollow", false);   // ARA switches
+    crateAraStatus = apvts.state.getProperty ("crateAraStatus").toString();
     cueList.fromString (apvts.state.getProperty ("cues").toString());
     loadMosaicNodes(); mosaicChanged = true; crateChanged = true; triggerAsyncUpdate();
     if (isCrate())
@@ -5873,4 +5892,94 @@ void SolutionAudioProcessor::bizTouch()
     if (! crashOn || isMeasurementCopy) return;
     SolutionBiz::Crash::markRunning (tsUidStr, SolutionDSP::moduleDisplayName (moduleId),
                                      juce::File::getSpecialLocation (juce::File::hostApplicationPath).getFileNameWithoutExtension());
+}
+
+// ===================================================================== ARA (4 Dec 2026)
+// Only does anything in plug-ins built with -DSOLUTION_ARA=ON and bound by the host through its ARA slot (Source/SolutionARA.h).
+bool SolutionAudioProcessor::araBound() const
+{
+   #if JucePlugin_Enable_ARA
+    return isPlaybackRenderer() || isEditorView();
+   #else
+    return false;
+   #endif
+}
+
+juce::var SolutionAudioProcessor::araJson()
+{
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("built", araBuilt()); o->setProperty ("bound", araBound());
+    o->setProperty ("apply", pwAraApply.load()); o->setProperty ("follow", crateAraFollow); o->setProperty ("status", crateAraStatus);
+   #if JucePlugin_Enable_ARA
+    if (auto* r = getPlaybackRenderer<SolutionARA::PlaybackRenderer>())
+    {
+        o->setProperty ("clips", SolutionARA::DocumentController::clipsJson (r->getPlaybackRegions()));
+        o->setProperty ("unplayable", r->unplayable.load());
+    }
+   #endif
+    return juce::var (o);
+}
+
+juce::String SolutionAudioProcessor::araCmd (const juce::var& args)
+{
+    const auto what = args.getProperty ("what", {}).toString();
+    if (! araBuilt()) return "ARA isn't in this build of the plug-in (it needs the ARA build: -DSOLUTION_ARA=ON)";
+    if (! araBound()) return "Not in ARA mode: put the plug-in in the track's ARA slot (LUNA: the WARP button -> ARA) to use the clips";
+    if (what == "clipgain" && isPitWall())
+    {
+        const bool on = args.hasProperty ("on") ? (bool) args["on"] : ! pwAraApply.load();
+        pwAraApply.store (on); apvts.state.setProperty ("pwAraApply", on, nullptr);
+        return on ? "CLIP GAIN on: every clip plays at the gain it needs (in the plug-in - the DAW's own clip gain doesn't move)" : "CLIP GAIN off: the clips play as they are";
+    }
+    if (what == "follow" && isCrate())
+    {
+        crateAraFollow = args.hasProperty ("on") ? (bool) args["on"] : ! crateAraFollow; apvts.state.setProperty ("crateAraFollow", crateAraFollow, nullptr);
+        if (crateAraFollow) crateAraLearnReq = true;    // learn now
+        return crateAraFollow ? "Follow the clip: The Crate learns the song again whenever the vocal clip changes" : "Follow the clip: off";
+    }
+    if (what == "learn" && isCrate()) { crateAraLearnReq = true; araTick(); return crateAraStatus.isNotEmpty() ? crateAraStatus : juce::String ("ARA: looking for the vocal clip"); }
+    return {};
+}
+
+void SolutionAudioProcessor::araTick()
+{
+   #if JucePlugin_Enable_ARA
+    if (! araBound()) return;
+    auto* rend = getPlaybackRenderer<SolutionARA::PlaybackRenderer>();
+    if (rend == nullptr) return;
+    auto* dc = juce::ARADocumentControllerSpecialisation::getSpecialisedDocumentController<SolutionARA::DocumentController> (rend->getDocumentController());
+    if (dc == nullptr) return;
+    if (isPitWall())
+    {   // measure every clip against the face's target / ceiling / gate / trim (the clip's own audio, like LEVEL IT)
+        SolutionDSP::PitWallCore::Params p;
+        p.targetDb = pv ("pw_target"); p.ceilingDb = pv ("pw_ceiling"); p.gateDb = pv ("pw_gate"); p.trimDb = pv ("pw_trim");
+        dc->setPitParams (p);
+        rend->applyGain.store (pwAraApply.load());
+    }
+    if (isCrate())
+    {   // the vocal clip: the one selected in the DAW, else the longest on this track
+        const auto& regions = rend->getPlaybackRegions();
+        const auto clips = SolutionARA::DocumentController::clipsOf (regions, *dc);
+        const int pick = SolutionDSP::AraClips::pickVocal (clips);
+        if (pick < 0) { crateAraStatus = "ARA: no clip on this track yet"; return; }
+        const juce::uint64 key = SolutionARA::DocumentController::clipKey (regions[(size_t) pick], *dc) ^ (juce::uint64) std::llround (clips[(size_t) pick].songStartSec * 1000.0);
+        const bool wanted = crateAraLearnReq || (crateAraFollow && key != crateAraKey);
+        if (! wanted || crateAraBusy) return;
+        crateAraBusy = true; crateAraKey = key; crateAraLearnReq = false;
+        crateAraStatus = "ARA: reading " + clips[(size_t) pick].name + "...";
+        std::weak_ptr<int> alive (araToken);
+        dc->readClip (regions[(size_t) pick], [this, alive] (std::vector<float>&& mono, double fs, double startSec, const juce::String& name, const juce::String& err)
+        {
+            if (alive.expired()) return;
+            crateAraBusy = false;
+            if (err.isNotEmpty() || mono.empty()) { crateAraStatus = "ARA: " + (err.isNotEmpty() ? err : juce::String ("that clip is empty")); return; }   // tried: LEARN again, or a change, retries
+            const double bpm = crateHostBpm.load() > 1.0 ? crateHostBpm.load() : 120.0;
+            const double startPpq = SolutionDSP::AraClips::secondsToPpq (startSec, bpm);
+            const auto r = crateLoadVocalData (std::move (mono), fs, -1.0, name, "ppq:" + juce::String (startPpq, 6));
+            crateAraStatus = r.startsWith ("OK:") ? "ARA: learned the song from " + name + " (read from the session, at " + juce::String (startSec, 2) + " s) - "
+                                                    + juce::String ((int) crateSong.size()) + " bars" : "ARA: " + r;
+            apvts.state.setProperty ("crateAraStatus", crateAraStatus, nullptr);    // the session remembers which clip it learned from
+        });
+    }
+   #endif
 }
