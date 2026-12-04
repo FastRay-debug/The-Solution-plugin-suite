@@ -207,6 +207,10 @@ namespace SolutionDSP { namespace Crate {
         float vocalActivity() const { return vocalLevel.load(); }
         size_t vocalWriteIndex() const { return ringWrite.load(); }
 
+        // audio thread: where to also write the beat on its own (before the beat level), for the artist cue mix; nullptr = off.
+        // Set before each process() call; it must hold numSamples.
+        void setBeatTap (float* l, float* r) { tapL = l; tapR = r; }
+
         // audio thread
         void process (float* l, float* r, int numSamples, const Transport& t, const Params& p, int vocalLatencyReported)
         {
@@ -225,6 +229,7 @@ namespace SolutionDSP { namespace Crate {
                     if (cut > q) n = juce::jlimit (1, n, (int) std::ceil ((cut - q) * 60.0 / t.bpm * sr - 1e-6));
                     tt.silent = t.loop->counting (q);
                 }
+                tapOff = done;
                 processChunk (l + done, r + done, n, tt, p, vocalLatencyReported);
                 if (looping) q = t.loop->advance (q, n / sr * t.bpm / 60.0, takes);
                 done += n;
@@ -268,6 +273,7 @@ namespace SolutionDSP { namespace Crate {
         std::atomic<double> posSec { 0.0 }, barsLeft { 0.0 }, shownRate { 1.0 };
         std::atomic<float> shownShift { 0.0f }, beatPeak { 0.0f }, vocalLevel { 0.0f };
         float beatIn = 1.0f;               // fade back in after a count-in
+        float* tapL = nullptr; float* tapR = nullptr; int tapOff = 0;
         juce::SmoothedValue<float> gBeat { 1.0f }, gVocal { 1.0f };
         // vocal ring for key detection
         static constexpr double ringSeconds = 30.0;
@@ -421,6 +427,7 @@ namespace SolutionDSP { namespace Crate {
             {
                 const float gb = gBeat.getNextValue(), gv = gVocal.getNextValue();
                 const float a = bl[i] * gb, b = br[i] * gb;
+                if (tapL != nullptr) { tapL[tapOff + i] = bl[i]; tapR[tapOff + i] = br[i]; }
                 pk = juce::jmax (pk, std::abs (a), std::abs (b));
                 l[i] = l[i] * gv + a; r[i] = r[i] * gv + b;
             }

@@ -43,6 +43,7 @@
 #include "CrateAlign.h"
 #include "CrateAIStems.h"
 #include "CrateLive.h"
+#include "CrateSession.h"
 #include "QrCode.h"
 #include "VoidCore.h"
 #include "OrbitCore.h"
@@ -343,6 +344,39 @@ public:
     // DJ decks: stems per deck (mute / solo / level), using the stems engine + cache
     juce::String crateDjStems (int deck, const juce::var& args);
     int crateLatency() const { return crateVocalLatOn ? crateCore.vocalShiftLatency() : 0; }
+    // ---- The Crate session tools (4 Dec 2026, part 2). All off until you use them; nothing here is a parameter.
+    // DJ automix: the decks mix a queue by themselves (phrase-aligned, beatmatched, EQ / crossfader moves); stop any time.
+    juce::String crateAutomix (const juce::var& args);          // { on, queue: [paths], bars, playBars }
+    juce::var crateAutomixState() const;
+    // DJ controller: MIDI mappings (generic presets, MIDI learn), saved / loaded as files in Crate/Controllers
+    juce::String crateDjMidi (const juce::var& args);           // { what: on / off / preset / learn / unbind / clear / save / load }
+    juce::var crateDjMidiState() const;
+    static juce::File crateControllerFolder();
+    // Library import: M3U / M3U8, PLS, a folder tree, CSV, DJ-app XML / NML / plist, Serato .crate
+    juce::String crateImport (const juce::File& f);
+    // Hum / beatbox search: records a few seconds of the input, then ranks the crate by rhythm and melody
+    juce::String crateHum (const juce::var& args);              // { what: record (sec) / cancel }
+    juce::var crateHumState() const;
+    // Never miss a take: the last N minutes of the vocal input, always; save the last take (or the last N seconds) as a WAV
+    juce::String crateRescue (const juce::var& args);           // { what: set (minutes, 0 = off) / save (sec, 0 = the last take) / reveal }
+    juce::var crateRescueState() const;
+    static juce::File crateRescueFolder();
+    juce::File crateRescueLast() const { return crateRescueFile; }
+    // Blind beat battle: 2-8 beats in a hidden order under the song, vote per round, scoreboard saved
+    juce::String crateBattleCmd (const juce::var& args);        // { what: start (paths, rounds, bars) / play (letter) / vote (letter) / stop }
+    juce::var crateBattleState() const;
+    static juce::File crateBattleFolder();
+    bool crateBattleHiding() const { return crateBattle.active(); }
+    // Artist cue mix: beat / vocal / click / reverb for the artist's headphones: the "Artist cue" output (if the host
+    // gives the plug-in its second output) or a phone / LAN monitor through the remote server
+    juce::String crateCue (const juce::var& args);              // { on, beat, vocal, click, reverb (dB / 0-1), phone (bool) }
+    juce::var crateCueState() const;
+    bool crateCuePcm (juce::int64 from, juce::MemoryBlock& out, juce::int64& next, int& rate) const;
+    bool crateCueAuxOn() const;
+    // Lyrics: a pad per beat and one for the song, saved with the session (and the beat's in the library index)
+    juce::String crateLyricsSet (const juce::String& key, const juce::String& text);   // key "song" or a beat path
+    juce::var crateLyricsState (const juce::String& key) const;
+
     bool mosaicActive() const { return moduleId == SolutionDSP::ModuleId::Mosaic && apvts.getRawParameterValue ("mosaic_on")->load() > 0.5f; }
     int mosaicLatency() const { return mosaicLatencyOn ? SolutionDSP::MosaicCore::latency() : 0; }
     // Mosaic: capture what's playing into a corner of the pad / read the corners back (message thread)
@@ -796,6 +830,43 @@ private:
     std::array<int, 2> crateMapLen {}; std::atomic<int> crateMapActive { 0 }, crateMapSeen { 0 };
     bool crateSetMap (const std::vector<int>& map);
     std::shared_ptr<bool> crateAlive = std::make_shared<bool> (true);
+    // ---- session tools state (see the public API)
+    juce::StringArray crateAutoQueue; int crateAutoIdx = 0; bool crateAutoLoading = false; int crateAutoWait = 0; std::array<int, 2> crateAutoSerial {};
+    juce::String crateMidiLearnFor;
+    void crateAutomixTick();
+    SolutionDSP::Crate::DjMidiMap crateMidiMap;
+    std::array<SolutionDSP::Crate::DjMidiMap::Table, 2> crateMidiTables {}; std::atomic<int> crateMidiActive { 0 };
+    std::atomic<bool> crateMidiOn { false };
+    std::atomic<int> crateMidiLearnTarget { -1 }, crateMidiLearned { -1 }, crateMidiSeenCount { 0 };
+    std::atomic<int> crateMidiLastMsg { -1 };                        // last message (kind << 16 | ch << 8 | num) for the UI
+    juce::AbstractFifo crateMidiFifo { 128 }; std::array<std::pair<int, int>, 128> crateMidiQ {};
+    std::array<int, 2> crateJogHold {};
+    std::array<std::array<std::atomic<float>, 4>, 2> crateDjHot {};   // hot cues of the loaded tracks (seconds, -1 = empty)
+    void crateMidiIn (const juce::MidiBuffer& midi, int numSamples);  // audio thread
+    void crateMidiTick();                                            // message thread
+    void crateMidiApply();
+    void crateDjHotFrom (int deck);
+    // hum search
+    std::vector<float> crateHumBuf; std::atomic<int> crateHumFill { 0 }, crateHumLen { 0 }; std::atomic<bool> crateHumArmed { false };
+    std::atomic<bool> crateHumBusy { false }; std::atomic<float> crateHumProgress { 0.0f };
+    juce::var crateHumResults; juce::String crateHumNote; double crateHumFs = 48000.0;
+    void crateHumTick();
+    // never miss a take
+    SolutionDSP::Crate::RollingTake crateRescueRing; double crateRescueMin = 0.0; juce::File crateRescueFile;
+    // battle
+    SolutionDSP::Crate::Battle crateBattle; int crateBattleLetter = -1; double crateBattleNextPpq = -1.0; bool crateBattleAuto = true;
+    juce::File crateBattleSaved; juce::String crateBattleBefore;
+    void crateBattleTick();
+    // artist cue mix
+    std::atomic<bool> crateCueOn { false }, crateCuePhone { false };
+    std::atomic<float> crateCueBeat { 1.0f }, crateCueVocal { 1.0f }, crateCueClick { 0.0f }, crateCueVerb { 0.0f };
+    juce::AudioBuffer<float> crateCueBuf, crateCueVoc, crateCueTap; std::atomic<int> crateCueValid { 0 };
+    juce::Reverb crateCueReverb;
+    std::vector<std::int16_t> crateCueRing; std::atomic<juce::int64> crateCueWrite { 0 }; int crateCueDecim = 2; double crateCueAccL = 0, crateCueAccR = 0; int crateCueAccN = 0;
+    juce::String crateCueToken; bool crateCueStartedRemote = false;
+    void crateCueRender (const juce::AudioBuffer<float>& vocalIn, int numSamples, double ppq, double bpm, double bpb, bool playing);   // audio thread
+    void processMain (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages);
+
     // ---- live tools
     std::atomic<int> crateLoopMode { 0 }, crateLoopTakes { 0 };
     std::atomic<double> crateLoopStart { 0.0 }, crateLoopLen { 0.0 }, crateLoopCountIn { 0.0 }, crateLoopSpeed { 1.0 };

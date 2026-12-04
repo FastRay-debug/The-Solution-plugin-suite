@@ -60,6 +60,43 @@ void RemoteServer::respondBytes (juce::StreamingSocket& s, const juce::String& c
     }
 }
 
+juce::String RemoteServer::cuePage()
+{
+    return R"HTML(<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Crate - artist cue</title>
+<style>body{margin:0;font-family:system-ui,sans-serif;background:#111;color:#eee;display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 16px;text-align:center}
+h1{font-size:15px;letter-spacing:.2em;color:#ff7a1a;margin:0}button{font-size:20px;padding:18px 30px;border-radius:12px;border:0;background:#ff7a1a;color:#111;font-weight:700}
+#st{font-size:13px;color:#aaa;max-width:340px}#lv{width:260px;height:10px;background:#333;border-radius:5px;overflow:hidden}#lv i{display:block;height:100%;width:0;background:#4c4}</style></head>
+<body><h1>ARTIST CUE MIX</h1><button id="go">&#9654; LISTEN</button><div id="lv"><i id="bar"></i></div><div id="st">Plug in your headphones and tap LISTEN.<br>Phones over Wi-Fi hear the mix a little late (about a third of a second) - fine for rehearsing, not for tight timing.</div>
+<script>
+let ctx = null, next = -1, at = 0, rate = 24000, running = false, gap = 0;
+const st = document.getElementById('st'), bar = document.getElementById('bar');
+async function pull() {
+  if (!running) return;
+  try {
+    const r = await fetch('pcm?from=' + next, { cache: 'no-store' });
+    if (r.status !== 200) { st.textContent = 'The cue mix is off in The Crate.'; setTimeout(pull, 1000); return; }
+    next = +r.headers.get('X-Next'); rate = +r.headers.get('X-Rate') || rate;
+    const pcm = new Int16Array(await r.arrayBuffer()), frames = pcm.length / 2;
+    if (frames > 0) {
+      const b = ctx.createBuffer(2, frames, rate), L = b.getChannelData(0), R = b.getChannelData(1); let pk = 0;
+      for (let i = 0; i < frames; i++) { L[i] = pcm[2 * i] / 32767; R[i] = pcm[2 * i + 1] / 32767; pk = Math.max(pk, Math.abs(L[i])); }
+      const now = ctx.currentTime; if (at < now + 0.05 || at > now + 1.0) at = now + 0.15;
+      const src = ctx.createBufferSource(); src.buffer = b; src.connect(ctx.destination); src.start(at); at += frames / rate;
+      bar.style.width = Math.min(100, pk * 140) + '%';
+      st.textContent = 'Listening - about ' + Math.round((at - now) * 1000 + 120) + ' ms behind the studio.';
+    }
+  } catch (e) { st.textContent = 'Lost the connection - same Wi-Fi as the studio computer?'; }
+  setTimeout(pull, 80);
+}
+document.getElementById('go').onclick = () => {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  ctx.resume(); running = !running; next = -1;
+  document.getElementById('go').innerHTML = running ? '&#9632; STOP' : '&#9654; LISTEN'; if (running) pull(); else st.textContent = 'Stopped.';
+};
+</script></body></html>)HTML";
+}
+
 juce::String RemoteServer::previewPage()
 {
     return R"PAGE(<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -221,6 +258,37 @@ void RemoteServer::handle (juce::StreamingSocket& s)
         if (line.startsWithIgnoreCase ("Authorization: Bearer "))
             token = line.fromFirstOccurrenceOf ("Bearer ", false, false).trim();
     const bool authorised = token.length() == 32 && tokens.contains (token);
+
+    // The Crate's artist cue monitor: the token in the link is the key; off = 404
+    if (method == "GET" && path.startsWith ("/c/"))
+    {
+        const auto rest = path.substring (3);
+        const auto tok = rest.upToFirstOccurrenceOf ("/", false, false), sub = rest.fromFirstOccurrenceOf ("/", false, false);
+        juce::String want; { const juce::ScopedLock sl (previewLock); want = cueToken; }
+        if (want.isEmpty() || tok.length() != want.length() || tok != want) return respond (s, 404, "text/plain", "not found");
+        if (sub.isEmpty() && ! rest.endsWith ("/"))
+        {
+            juce::String head; head << "HTTP/1.1 302 Found\r\nLocation: /c/" << tok << "/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            s.write (head.toRawUTF8(), (int) head.getNumBytesAsUTF8()); return;
+        }
+        if (sub.isEmpty()) return respond (s, 200, "text/html; charset=utf-8", cuePage());
+        if (sub == "pcm")
+        {
+            const auto query = requestLine.fromFirstOccurrenceOf (" ", false, false).upToFirstOccurrenceOf (" ", false, false).fromFirstOccurrenceOf ("?", false, false);
+            juce::int64 from = -1;
+            for (auto& kv : juce::StringArray::fromTokens (query, "&", "")) if (kv.startsWith ("from=")) from = kv.substring (5).getLargeIntValue();
+            juce::MemoryBlock mb; juce::int64 next = 0; int rate = 0;
+            if (! host.cueAudio || ! host.cueAudio (from, mb, next, rate)) return respond (s, 404, "text/plain", "cue mix off");
+            juce::String head;
+            head << "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: " << (int) mb.getSize()
+                 << "\r\nX-Next: " << next << "\r\nX-Rate: " << rate << "\r\nX-Channels: 2\r\nAccess-Control-Expose-Headers: X-Next, X-Rate, X-Channels"
+                 << "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+            s.write (head.toRawUTF8(), (int) head.getNumBytesAsUTF8());
+            if (mb.getSize() > 0) s.write (mb.getData(), (int) mb.getSize());
+            return;
+        }
+        return respond (s, 404, "text/plain", "not found");
+    }
 
     // The Crate's phone preview link: the token in the link is the key (no pairing); off = 404
     if (method == "GET" && path.startsWith ("/p/"))

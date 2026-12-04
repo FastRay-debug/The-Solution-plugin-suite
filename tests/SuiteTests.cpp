@@ -17,6 +17,7 @@
 #include "../Source/VoiceCommands.h"
 #include "../Source/CrateLibrary.h"
 #include "../Source/CrateDj.h"
+#include "../Source/CrateSession.h"
 #include "../Source/Unit3D.h"
 #include <atomic>
 #include <thread>
@@ -4201,6 +4202,391 @@ static void testCrateDj()
     }
 }
 
+
+// ---- The Crate session tools (4 Dec 2026, part 2)
+static juce::MemoryBlock rawGet (int port, const juce::String& path, juce::String& headers)
+{
+    juce::StreamingSocket s; juce::MemoryBlock body; if (! s.connect ("127.0.0.1", port, 2000)) return body;
+    juce::String req; req << "GET " << path << " HTTP/1.1\r\nHost: x\r\n\r\n"; s.write (req.toRawUTF8(), (int) req.getNumBytesAsUTF8());
+    juce::MemoryBlock got; char buf[4096]; while (s.waitUntilReady (true, 3000) > 0) { const int n = s.read (buf, sizeof (buf), false); if (n <= 0) break; got.append (buf, (size_t) n); }
+    const auto* d = static_cast<const char*> (got.getData()); size_t he = 0;
+    for (size_t i = 0; i + 3 < got.getSize(); ++i) if (d[i] == '\r' && d[i + 1] == '\n' && d[i + 2] == '\r' && d[i + 3] == '\n') { he = i; break; }
+    headers = juce::String::fromUTF8 (d, (int) he); body.append (d + he + 4, got.getSize() - he - 4);
+    return body;
+}
+static void writeTestWav (const juce::File& f, const juce::AudioBuffer<float>& b, double sr) { SolutionDSP::Crate::writeWav (f, b, sr, 16); }
+
+static void testCrateSession()
+{
+    using namespace CrateTest;
+    std::printf ("The Crate session tools (automix, controller, import, hum search, rescue, battle, cue mix, lyrics)...\n");
+    const double sr = 48000.0;
+    const auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("crate_session_" + juce::String (juce::Random::getSystemRandom().nextInt (1000000)));
+    tmp.createDirectory();
+
+    // ---------------------------------------------------------------- 1. DJ automix
+    {
+        auto a = makeBeat (clickTrack (44100.0, 100.0, 30.0, 0.25, 0.0, true), 44100.0);
+        auto b = makeBeat (clickTrack (44100.0, 90.0, 30.0, 0.4, 0.0, true), 44100.0);
+        EXPECT (std::abs (a->a.bpm - 100.0) < 0.6 && std::abs (b->a.bpm - 90.0) < 0.6, "automix test beats analysed (%.2f / %.2f)", a->a.bpm, b->a.bpm);
+        DjEngine dj; dj.prepare (sr, 256);
+        dj.ctl[0].beat.store (a.get()); dj.ctl[0].loadSerial.fetch_add (1);
+        dj.ctl[1].beat.store (b.get()); dj.ctl[1].loadSerial.fetch_add (1);
+        dj.automix.bars.store (2); dj.automix.playBars.store (8); dj.automix.on.store (true);
+        DjEngine::Mix m; m.vol[0] = m.vol[1] = 1.0f;
+        juce::AudioBuffer<float> blk (2, 256);
+        double worstAlign = 0, startedAt = -1, maxProg = -1; int alignN = 0; bool aStillOn = false, allocFree = true;
+        for (int i = 0; i < (int) (27.0 * sr / 256); ++i)
+        {
+            blk.clear();
+            const bool track = i % 50 == 0 && dj.automix.progress.load() >= 0.0f;
+            if (track) { allocCount = 0; trackAllocs = true; }
+            dj.process (blk.getWritePointer (0), blk.getWritePointer (1), 256, m, {});
+            if (track) { trackAllocs = false; if (allocCount.load() != 0) allocFree = false; }
+            const float pr = dj.automix.progress.load();
+            if (pr >= 0.0f && startedAt < 0) startedAt = i * 256 / sr;
+            maxProg = std::max (maxProg, (double) pr);
+            if (pr > 0.05f && pr < 0.95f)
+            {   // the incoming track's bar 1 sits on bar 9 of the outgoing one, beat for beat
+                const double bA = DjEngine::beatsAt (*a, dj.ctl[0].pos.load()), bB = DjEngine::beatsAt (*b, dj.ctl[1].pos.load());
+                worstAlign = std::max (worstAlign, std::abs ((bA - 32.0) - bB)); ++alignN;
+                aStillOn = aStillOn || dj.ctl[0].playing.load();
+            }
+        }
+        EXPECT (startedAt > 0 && std::abs (startedAt - 32 * 0.6) < 0.05, "automix brings the next track in on the 4-bar phrase (bar 9, at %.2f s)", startedAt);
+        EXPECT (alignN > 20 && worstAlign < 0.06 && aStillOn, "automix: beatmatched and bar-aligned through the blend (worst %.3f beats, %d checks)", worstAlign, alignN);
+        EXPECT (dj.automix.transitions.load() == 1 && ! dj.ctl[0].playing.load() && dj.ctl[1].playing.load() && dj.master.load() == 1, "automix hands over: deck A stopped, deck B on air as the master");
+        EXPECT (dj.automix.xf.load() > 0.99f && dj.automix.needNext.load() && dj.automix.live.load() == 1, "automix: crossfader on B (%.2f), asks for the next track", dj.automix.xf.load());
+        EXPECT (maxProg > 0.9 && allocFree, "automix blend ran to the end with no allocation on the audio thread");
+        {   // during the blend: bass swapped half-way, high-pass on the way out
+            DjEngine dj2; dj2.prepare (sr, 256);
+            dj2.ctl[0].beat.store (a.get()); dj2.ctl[0].loadSerial.fetch_add (1); dj2.ctl[1].beat.store (b.get()); dj2.ctl[1].loadSerial.fetch_add (1);
+            dj2.automix.bars.store (4); dj2.automix.playBars.store (8); dj2.automix.on.store (true);
+            bool earlyOk = false, lateOk = false;
+            for (int i = 0; i < (int) (30.0 * sr / 256); ++i)
+            {
+                blk.clear(); dj2.process (blk.getWritePointer (0), blk.getWritePointer (1), 256, m, {});
+                const float pr = dj2.automix.progress.load();
+                if (pr > 0.1f && pr < 0.4f) earlyOk = dj2.automix.lo[1].load() <= -25.0f && dj2.automix.lo[0].load() > -1.0f && dj2.automix.xf.load() > 0.0f && dj2.automix.xf.load() < 0.5f;
+                if (pr > 0.7f && pr < 0.95f) lateOk = dj2.automix.lo[0].load() <= -25.0f && dj2.automix.lo[1].load() > -1.0f && dj2.automix.filt[0].load() > 0.1f;
+            }
+            EXPECT (earlyOk && lateOk, "automix EQ: incoming bass killed until the half-way bar, then the bass swaps and the outgoing track is high-passed");
+            dj2.automix.on.store (false); blk.clear(); dj2.process (blk.getWritePointer (0), blk.getWritePointer (1), 256, m, {});
+            EXPECT (dj2.automix.progress.load() < 0.0f && dj2.automix.live.load() == -1, "automix stops at once");
+        }
+    }
+
+    // ---------------------------------------------------------------- 2. DJ controller mapping
+    {
+        using M = DjMidiMap;
+        EXPECT (M::targetIndex ("a.play") == 0 && M::targetIndex ("b.play") == 19 && M::targetIndex ("xfade") == 38 && M::targetIndex ("pad1") == 41 && M::targetIndex ("automix") == 49, "controller target table layout");
+        auto m = M::preset (0); const auto tb = m.build();
+        EXPECT (M::lookup (tb, 1, 1, 0x10) == M::targetIndex ("a.play") && M::lookup (tb, 1, 2, 0x10) == M::targetIndex ("b.play") && M::lookup (tb, 0, 3, 0x08) == M::targetIndex ("xfade"), "standard layout: deck A ch 1, deck B ch 2, mixer ch 3");
+        EXPECT (M::lookup (tb, 1, 4, 0x10) == -1, "unmapped channel does nothing");
+        EXPECT (M::toNorm (64, 0.3f) == 0.3f && M::toNorm (0, 0.3f) == 0.0f && M::toNorm (127, 0.3f) == 1.0f && M::relSteps (1) == 1 && M::relSteps (127) == -1 && M::relSteps (64) == 0, "centre detent + relative jog values");
+        for (int i = 0; i < M::presetNames().size(); ++i) { auto p = M::preset (i); bool brandFree = ! p.name.containsIgnoreCase ("pioneer") && ! p.name.containsIgnoreCase ("numark"); EXPECT (p.bindings.size() >= 20 && brandFree, "preset %d has %d generic bindings", i, (int) p.bindings.size()); }
+        m.bind (0, 5, 20, "b.sync"); m.bind (0, 5, 20, "b.loop");
+        int n20 = 0; for (auto& x : m.bindings) if (x.kind == 0 && x.num == 20 && x.ch == 5) ++n20;
+        EXPECT (n20 == 1 && M::lookup (m.build(), 0, 5, 20) == M::targetIndex ("b.loop"), "learning the same knob again moves it (no double mapping)");
+        const auto f = tmp.getChildFile ("my ctl.json"); m.name = "My ctl";
+        M back; EXPECT (m.save (f) && M::load (f, back) && back.bindings.size() == m.bindings.size() && back.name == "My ctl", "controller mapping file round trip");
+
+        SolutionAudioProcessor proc ("TheCrate"); proc.prepareToPlay (sr, 512);
+        juce::AudioBuffer<float> buf (2, 512);
+        auto send = [&] (juce::MidiMessage msg) { juce::MidiBuffer mb; mb.addEvent (msg, 0); buf.clear(); proc.processBlock (buf, mb); };
+        juce::DynamicObject::Ptr mode = new juce::DynamicObject(); mode->setProperty ("cmd", "mode"); mode->setProperty ("on", true); proc.crateDjCommand (juce::var (mode.get()));
+        juce::DynamicObject::Ptr pr = new juce::DynamicObject(); pr->setProperty ("what", "preset"); pr->setProperty ("index", 0);
+        EXPECT (proc.crateDjMidi (juce::var (pr.get())).startsWith ("OK:"), "controller preset loads");
+        auto playing = [&] (int k) { return (bool) proc.crateStatus()["dj"]["decks"][k]["playing"]; };
+        send (juce::MidiMessage::noteOn (1, 0x10, (juce::uint8) 100));
+        EXPECT (playing (0) && ! playing (1), "controller: deck A play button starts deck A");
+        send (juce::MidiMessage::noteOff (1, 0x10)); send (juce::MidiMessage::noteOn (1, 0x10, (juce::uint8) 100));
+        EXPECT (! playing (0), "controller: play again pauses");
+        send (juce::MidiMessage::controllerEvent (3, 0x08, 127));
+        EXPECT (realOf (proc, "dj_xfade") > 0.99f, "controller: crossfader CC moves dj_xfade (%.2f)", realOf (proc, "dj_xfade"));
+        send (juce::MidiMessage::controllerEvent (3, 0x08, 64));
+        EXPECT (std::abs (proc.apvts.getParameter ("dj_xfade")->getValue() - proc.apvts.getParameter ("dj_xfade")->getDefaultValue()) < 1e-4f, "controller: CC 64 = the control's centre");
+        send (juce::MidiMessage::controllerEvent (1, 0x12, 0));
+        EXPECT (realOf (proc, "dj_a_lo") <= proc.apvts.getParameter ("dj_a_lo")->getNormalisableRange().start + 0.01f, "controller: EQ low knob all the way down");
+        juce::DynamicObject::Ptr ln = new juce::DynamicObject(); ln->setProperty ("what", "learn"); ln->setProperty ("target", "b.sync");
+        EXPECT (proc.crateDjMidi (juce::var (ln.get())).startsWith ("OK:"), "MIDI learn arms");
+        send (juce::MidiMessage::controllerEvent (7, 33, 127));
+        EXPECT (pumpUntil ([&] { return proc.crateDjMidiState()["learning"].toString().isEmpty(); }, 3000.0), "MIDI learn picked up the control");
+        bool learned = false; const auto ms1 = proc.crateDjMidiState(); if (auto* tg = ms1["targets"].getArray()) for (auto& t : *tg) if (t["id"].toString() == "b.sync" && t["bind"].toString() == "CC 33 ch 7") learned = true;
+        EXPECT (learned, "MIDI learn: deck B sync = CC 33 ch 7");
+        const bool before = (bool) proc.crateStatus()["dj"]["decks"][1]["sync"];
+        send (juce::MidiMessage::controllerEvent (7, 33, 127));
+        EXPECT ((bool) proc.crateStatus()["dj"]["decks"][1]["sync"] != before, "the learned control works");
+        juce::MemoryBlock st; proc.getStateInformation (st);
+        SolutionAudioProcessor p2 ("TheCrate"); p2.setStateInformation (st.getData(), (int) st.getSize());
+        bool kept = false; const auto ms2 = p2.crateDjMidiState(); if (auto* tg = ms2["targets"].getArray()) for (auto& t : *tg) if (t["id"].toString() == "b.sync" && t["bind"].toString() == "CC 33 ch 7") kept = true;
+        EXPECT (kept && (bool) p2.crateDjMidiState()["on"], "controller mapping is saved with the session");
+        juce::DynamicObject::Ptr sv = new juce::DynamicObject(); sv->setProperty ("what", "save"); sv->setProperty ("path", tmp.getChildFile ("saved.json").getFullPathName()); sv->setProperty ("name", "Session ctl");
+        EXPECT (proc.crateDjMidi (juce::var (sv.get())).startsWith ("OK:") && tmp.getChildFile ("saved.json").existsAsFile(), "mapping saved as a file");
+        juce::DynamicObject::Ptr ld = new juce::DynamicObject(); ld->setProperty ("what", "load"); ld->setProperty ("path", tmp.getChildFile ("my ctl.json").getFullPathName());
+        EXPECT (proc.crateDjMidi (juce::var (ld.get())).startsWith ("OK:") && proc.crateDjMidiState()["name"].toString() == "My ctl", "mapping loaded from a file");
+    }
+
+    // ---------------------------------------------------------------- 3. library import
+    {
+        const auto dir = tmp.getChildFile ("imp"); dir.getChildFile ("music").createDirectory(); dir.getChildFile ("tree").getChildFile ("Crate One").createDirectory();
+        const auto A = dir.getChildFile ("music").getChildFile ("Track A.wav"), B = dir.getChildFile ("music").getChildFile ("Track B.wav"), C = dir.getChildFile ("tree").getChildFile ("Crate One").getChildFile ("Track C.wav");
+        for (auto& f : { A, B, C }) writeTestWav (f, clickTrack (44100.0, 95.0, 4.0, 0.2), 44100.0);
+        Library lib (dir.getChildFile ("index.json"));
+        auto waitScan = [&] { juce::Thread::sleep (200); return pumpUntil ([&] { return ! lib.isScanning() && lib.pendingCount() == 0; }, 60000.0); };
+        auto entry = [&] (const juce::File& f) { Entry e; lib.find (f.getFullPathName(), e); return e; };
+        dir.getChildFile ("My List.m3u8").replaceWithText ("#EXTM3U\n#EXTINF:120,Track A\nmusic/Track A.wav\n#EXTINF:120,B\n" + B.getFullPathName() + "\nmusic/not here.wav\n");
+        auto r = lib.importPlaylist (dir.getChildFile ("My List.m3u8"));
+        EXPECT (r.found == 2 && r.missing == 1 && r.format == "M3U", "M3U8: 2 found (relative + absolute), 1 missing (%d / %d)", r.found, r.missing);
+        EXPECT (waitScan() && entry (A).tags.contains ("pl-my-list") && entry (B).tags.contains ("pl-my-list"), "M3U8 playlist becomes a crate tag once the tracks are indexed (%s)", entry (A).tags.toRawUTF8());
+        dir.getChildFile ("x.pls").replaceWithText ("[playlist]\nFile1=music/Track B.wav\nTitle1=B\nNumberOfEntries=1\n");
+        r = lib.importPlaylist (dir.getChildFile ("x.pls"));
+        EXPECT (r.found == 1 && entry (B).tags.contains ("pl-x"), "PLS import");
+        dir.getChildFile ("list.csv").replaceWithText ("Title,Location,Rating,Cue 1,Hot Cue 2,Playlist\n\"A, the one\",\"music/Track A.wav\",4,1:02.5,70.25,Friday Set\n");
+        r = lib.importPlaylist (dir.getChildFile ("list.csv"));
+        EXPECT (r.found == 1 && r.rated == 1 && r.cued == 1 && entry (A).stars == 4 && std::abs (entry (A).cues[0] - 62.5f) < 0.01f && std::abs (entry (A).cues[1] - 70.25f) < 0.01f && entry (A).tags.contains ("pl-friday-set"),
+                "CSV import: rating, two hot cues (m:ss and seconds), playlist column (stars %d, cue %.2f)", entry (A).stars, entry (A).cues[0]);
+        const auto urlA = juce::URL (A).toString (false).replace (" ", "%20").replace ("file:///", "file://localhost/");
+        dir.getChildFile ("coll.xml").replaceWithText ("<?xml version=\"1.0\"?><DJ_PLAYLISTS Version=\"1.0.0\"><COLLECTION Entries=\"1\"><TRACK TrackID=\"7\" Name=\"A\" Rating=\"153\" Location=\"" + urlA
+            + "\"><POSITION_MARK Name=\"\" Type=\"0\" Start=\"12.500\" Num=\"0\"/><POSITION_MARK Type=\"0\" Start=\"30.000\" Num=\"-1\"/></TRACK></COLLECTION><PLAYLISTS><NODE Type=\"0\" Name=\"ROOT\"><NODE Name=\"Warm Up\" Type=\"1\" Entries=\"1\"><TRACK Key=\"7\"/></NODE></NODE></PLAYLISTS></DJ_PLAYLISTS>");
+        r = lib.importPlaylist (dir.getChildFile ("coll.xml"));
+        EXPECT (r.found == 1 && entry (A).stars == 3 && std::abs (entry (A).cues[0] - 12.5f) < 0.01f && entry (A).tags.contains ("pl-warm-up") && r.crates == 1, "DJ-app collection XML: rating 0-255, hot cue, playlist node (%d stars)", entry (A).stars);
+        auto nmlDir = B.getParentDirectory().getFullPathName(); if (! nmlDir.endsWith ("/")) nmlDir << "/";
+        const auto nd = nmlDir.replace ("/", "/:");
+        dir.getChildFile ("coll.nml").replaceWithText ("<?xml version=\"1.0\"?><NML VERSION=\"19\"><COLLECTION ENTRIES=\"1\"><ENTRY TITLE=\"B\"><LOCATION DIR=\"" + nd + "\" FILE=\"Track B.wav\" VOLUME=\"\"/><INFO RANKING=\"255\"/><CUE_V2 NAME=\"x\" TYPE=\"0\" START=\"3000.0\" HOTCUE=\"1\"/></ENTRY></COLLECTION>"
+            "<PLAYLISTS><NODE TYPE=\"FOLDER\" NAME=\"$ROOT\"><SUBNODES><NODE TYPE=\"PLAYLIST\" NAME=\"Peak Time\"><PLAYLIST ENTRIES=\"1\" TYPE=\"LIST\"><ENTRY><PRIMARYKEY TYPE=\"TRACK\" KEY=\"" + nd + "Track B.wav\"/></ENTRY></PLAYLIST></NODE></SUBNODES></NODE></PLAYLISTS></NML>");
+        r = lib.importPlaylist (dir.getChildFile ("coll.nml"));
+        EXPECT (r.found >= 1 && entry (B).stars == 5 && std::abs (entry (B).cues[1] - 3.0f) < 0.01f && entry (B).tags.contains ("pl-peak-time"), "NML import: ranking, CUE_V2 hot cue 2 (ms), playlist (%d stars, cue %.2f, %s)", entry (B).stars, entry (B).cues[1], entry (B).tags.toRawUTF8());
+        const auto urlB = juce::URL (B).toString (false).replace (" ", "%20");
+        dir.getChildFile ("Library.xml").replaceWithText ("<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>Tracks</key><dict><key>5</key><dict><key>Track ID</key><integer>5</integer><key>Rating</key><integer>60</integer><key>Location</key><string>" + urlB
+            + "</string></dict></dict><key>Playlists</key><array><dict><key>Name</key><string>Library</string><key>Master</key><true/></dict><dict><key>Name</key><string>Late Night</string><key>Playlist Items</key><array><dict><key>Track ID</key><integer>5</integer></dict></array></dict></array></dict></plist>");
+        r = lib.importPlaylist (dir.getChildFile ("Library.xml"));
+        EXPECT (r.found == 1 && entry (B).stars == 3 && entry (B).tags.contains ("pl-late-night") && ! entry (B).tags.contains ("pl-library"), "Music library XML: rating 0-100, playlist (master list skipped)");
+        r = lib.importPlaylist (dir.getChildFile ("tree"));
+        EXPECT (r.found == 1 && r.format == "folder" && lib.pendingCount() == 1, "folder tree import waits for the scan (%d pending)", lib.pendingCount());
+        EXPECT (waitScan() && entry (C).tags.contains ("pl-crate-one") && lib.getFolders().contains (dir.getChildFile ("tree").getFullPathName()), "folder tree: each sub-folder becomes a crate");
+        lib.setLyrics (A.getFullPathName(), "[Hook]\nline"); lib.setHumPrint (A.getFullPathName(), "x|0");
+        Library lib2 (dir.getChildFile ("index.json")); Entry e2; lib2.find (A.getFullPathName(), e2);
+        EXPECT (e2.lyrics == "[Hook]\nline" && e2.humPrint == "x|0" && e2.stars == 3 && e2.tags.contains ("pl-warm-up"), "lyrics, fingerprints, imported ratings and crates survive in the index");
+        EXPECT (Library::playlistTag ("  Friday: Set #2!! ") == "pl-friday-set-2", "playlist tag spelling (%s)", Library::playlistTag ("  Friday: Set #2!! ").toRawUTF8());
+    }
+
+    // ---------------------------------------------------------------- 4. hum / beatbox search
+    {
+        const double fs = 44100.0;
+        auto mkBeat = [&] (double bpm, std::vector<int> kicks, std::vector<int> mel, double secs)
+        {
+            juce::AudioBuffer<float> b (2, (int) (fs * secs)); b.clear();
+            const double beat = 60.0 / bpm, step = beat / 4.0;
+            for (int bar = 0; bar * 4 * beat < secs; ++bar)
+                for (int st : kicks)
+                {
+                    const int s0 = (int) ((bar * 4 * beat + st * step) * fs);
+                    for (int i = 0; i < (int) (0.15 * fs) && s0 + i < b.getNumSamples(); ++i) { const double t = i / fs; const float v = (float) (0.8 * std::sin (juce::MathConstants<double>::twoPi * 55.0 * t) * std::exp (-t * 20.0)); b.addSample (0, s0 + i, v); b.addSample (1, s0 + i, v); }
+                }
+            for (int j = 0; j * beat < secs; ++j)
+            {
+                const double f = 440.0 * std::pow (2.0, (mel[(size_t) j % mel.size()] - 69) / 12.0); const int s0 = (int) (j * beat * fs);
+                for (int i = 0; i < (int) (0.9 * beat * fs) && s0 + i < b.getNumSamples(); ++i)
+                { const double t = i / fs; const float v = (float) (0.18 * std::min (1.0, t * 50) * (std::sin (juce::MathConstants<double>::twoPi * f * t) + 0.4 * std::sin (juce::MathConstants<double>::twoPi * 2 * f * t) + 0.2 * std::sin (juce::MathConstants<double>::twoPi * 3 * f * t)));
+                  b.addSample (0, s0 + i, v); b.addSample (1, s0 + i, v); }
+            }
+            return b;
+        };
+        const std::vector<int> melX { 60, 64, 67, 69, 67, 64, 62, 60 }, melY { 72, 71, 69, 67, 65, 64, 62, 60 }, melZ { 60, 62 };
+        auto X = mkBeat (90.0, { 0, 6, 10 }, melX, 24.0), Y = mkBeat (90.0, { 0, 4, 8, 12 }, melY, 24.0), Z = mkBeat (120.0, { 0, 8 }, melZ, 24.0);
+        using H = Hum;
+        const auto pX = H::fingerprint (X, fs, 90.0, 0.0), pY = H::fingerprint (Y, fs, 90.0, 0.0), pZ = H::fingerprint (Z, fs, 120.0, 0.0);
+        EXPECT (pX.ok && pX.pcs.size() >= 6, "beat fingerprint finds the lead (%d pitch classes)", (int) pX.pcs.size());
+        EXPECT (H::fromString (H::toString (pX)).pcs == pX.pcs && std::abs (H::fromString (H::toString (pX)).pattern[0] - pX.pattern[0]) < 0.002f, "fingerprint text round trip");
+        // a hum: X's tune, 3 semitones up, with vibrato and a gap between notes, at 90 BPM
+        std::vector<float> hum ((size_t) (fs * 10.7), 0.0f);
+        for (int j = 0; j < 16; ++j)
+        {
+            const double f = 440.0 * std::pow (2.0, (melX[(size_t) j % 8] + 3 - 69) / 12.0); const int s0 = (int) (j * (60.0 / 90.0) * fs); double ph = 0;
+            for (int i = 0; i < (int) (0.8 * 60.0 / 90.0 * fs) && s0 + i < (int) hum.size(); ++i)
+            { const double t = i / fs; ph += juce::MathConstants<double>::twoPi * f * (1.0 + 0.006 * std::sin (t * 30.0)) / fs; hum[(size_t) (s0 + i)] = (float) (0.3 * std::min (1.0, t * 30) * (std::sin (ph) + 0.25 * std::sin (2 * ph))); }
+        }
+        const auto q = H::analyse (hum.data(), (int) hum.size(), fs);
+        EXPECT (q.melodic() && std::abs (q.bpm - 90.0) < 3.0, "hum heard as a melody at %.1f BPM (%d notes, voiced %.2f)", q.bpm, q.notes, q.voiced);
+        const float sx = H::score (q, pX, 90.0).total, sy = H::score (q, pY, 90.0).total, sz = H::score (q, pZ, 120.0).total;
+        EXPECT (sx > sy && sx > sz && H::score (q, pX, 90.0).melody > 0.6f, "hummed tune finds its beat first (X %.2f, Y %.2f, Z %.2f)", sx, sy, sz);
+        // a beatbox: noise hits on X's kick pattern, no tune
+        std::vector<float> bb ((size_t) (fs * 8.0), 0.0f); std::mt19937 rng (3); std::uniform_real_distribution<float> u (-1.0f, 1.0f);
+        for (int bar = 0; bar < 3; ++bar) for (int st : { 0, 6, 10 }) { const int s0 = (int) ((bar * 4 * (60.0 / 90.0) + st * (15.0 / 90.0)) * fs); for (int i = 0; i < (int) (0.05 * fs); ++i) bb[(size_t) (s0 + i)] = 0.6f * u (rng) * std::exp (-i / (0.01f * (float) fs)); }
+        const auto qb = H::analyse (bb.data(), (int) bb.size(), fs);
+        const float bx = H::score (qb, pX, 90.0).total, by = H::score (qb, pY, 90.0).total, bz = H::score (qb, pZ, 120.0).total;
+        EXPECT (! qb.melodic() && bx > by && bx > bz, "beatbox pattern finds the beat with that kick pattern (X %.2f, Y %.2f, Z %.2f; %.1f BPM)", bx, by, bz, qb.bpm);
+
+        // through the plug-in: record from the input, search the crate
+        const auto hd = tmp.getChildFile ("hum"); hd.createDirectory();
+        writeTestWav (hd.getChildFile ("Beat X.wav"), X, fs); writeTestWav (hd.getChildFile ("Beat Y.wav"), Y, fs); writeTestWav (hd.getChildFile ("Beat Z.wav"), Z, fs);
+        SolutionAudioProcessor proc ("TheCrate"); proc.prepareToPlay (fs, 512);
+        proc.cratePlay ({}, true); auto* lib = proc.crateLibrary(); lib->addFolder (hd);
+        juce::Thread::sleep (200); pumpUntil ([&] { return ! lib->isScanning(); }, 90000.0);
+        juce::DynamicObject::Ptr rec = new juce::DynamicObject(); rec->setProperty ("what", "record"); rec->setProperty ("sec", 10.0);
+        EXPECT (proc.crateHum (juce::var (rec.get())).startsWith ("OK:"), "hum search starts listening");
+        juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer midi;
+        for (size_t pos = 0; pos < hum.size(); pos += 512) { buf.clear(); for (int i = 0; i < 512 && pos + (size_t) i < hum.size(); ++i) { buf.setSample (0, i, hum[pos + (size_t) i]); buf.setSample (1, i, hum[pos + (size_t) i]); } proc.processBlock (buf, midi); }
+        EXPECT (pumpUntil ([&] { const auto h = proc.crateHumState(); return ! (bool) h["listening"] && ! (bool) h["busy"] && h["results"].isArray(); }, 120000.0), "hum search finished");
+        juce::String top; const auto hs = proc.crateHumState(); if (auto* rs = hs["results"].getArray()) for (auto& x : *rs) if (x["p"].toString().startsWith (hd.getFullPathName())) { top = x["n"].toString(); break; }
+        EXPECT (top == "Beat X", "hum search through the plug-in ranks Beat X first among the test beats (got '%s', %s)", top.toRawUTF8(), hs["note"].toString().toRawUTF8());
+        lib->removeFolder (hd.getFullPathName());
+    }
+
+    // ---------------------------------------------------------------- 5. never miss a take
+    {
+        RollingTake rt; rt.prepare (0.1, sr, 512);
+        EXPECT (rt.active() && std::abs (rt.seconds() - 6.0) < 0.01, "rolling buffer: 6 s");
+        juce::AudioBuffer<float> blk (2, 480); double ppq = 0;
+        auto feed = [&] (double secs, bool tone)
+        {
+            for (int k = 0; k < (int) (secs * sr / 480); ++k)
+            {
+                for (int i = 0; i < 480; ++i) { const float v = tone ? 0.3f * (float) std::sin (0.05 * (k * 480 + i)) : 0.0f; blk.setSample (0, i, v); blk.setSample (1, i, v); }
+                rt.push (blk.getReadPointer (0), blk.getReadPointer (1), 480, ppq, 120.0, 4.0, true); ppq += 480 / sr * 2.0;
+            }
+        };
+        feed (2.0, false); feed (1.5, true); feed (1.0, false);
+        juce::int64 a = 0, b = 0;
+        EXPECT (rt.lastTake (a, b) && std::abs (a / sr - 1.5) < 0.06 && std::abs (b / sr - 4.0) < 0.06, "last take found with 0.5 s either side (%.2f-%.2f s)", a / sr, b / sr);
+        const auto mk = rt.markAt (a);
+        EXPECT (mk.playing && std::abs (mk.ppq - 3.0) < 0.05 && RollingTake::fileName ("My Beat", mk, juce::Time (2026, 11, 4, 10, 30)).startsWith ("My Beat - bar 1 - 2026-12-04"), "the take's song position + file name (%s)", RollingTake::fileName ("My Beat", mk, juce::Time (2026, 11, 4, 10, 30)).toRawUTF8());
+        feed (4.0, false);                       // 8.5 s in a 6 s buffer: wrapped
+        const auto old = rt.read (rt.oldest(), rt.written());
+        EXPECT (old.getNumSamples() > 5.0 * sr && rt.lastTake (a, b) && a / sr > 2.4, "after wrapping: only the newest 6 s, the take still found (%.2f s)", a / sr);
+        allocCount = 0; trackAllocs = true; rt.push (blk.getReadPointer (0), blk.getReadPointer (1), 480, 0, 120, 4, true); trackAllocs = false;
+        EXPECT (allocCount.load() == 0, "rolling buffer push allocates nothing");
+
+        SolutionAudioProcessor proc ("TheCrate"); proc.prepareToPlay (sr, 512);
+        juce::DynamicObject::Ptr save0 = new juce::DynamicObject(); save0->setProperty ("what", "save");
+        EXPECT (! proc.crateRescue (juce::var (save0.get())).startsWith ("OK:"), "rescue off: nothing to save, says why");
+        juce::DynamicObject::Ptr on = new juce::DynamicObject(); on->setProperty ("what", "set"); on->setProperty ("minutes", 0.5);
+        EXPECT (proc.crateRescue (juce::var (on.get())).startsWith ("OK:") && (bool) proc.crateRescueState()["on"], "never miss a take turns on");
+        proc.crateSetPreview (true);
+        juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer midi;
+        auto run = [&] (double secs, bool tone) { for (int k = 0; k < (int) (secs * sr / 512); ++k) { for (int i = 0; i < 512; ++i) { const float v = tone ? 0.25f * (float) std::sin (0.06 * i) : 0.0f; buf.setSample (0, i, v); buf.setSample (1, i, v); } proc.processBlock (buf, midi); } };
+        run (2.2, false); run (1.0, true); run (0.6, false);
+        const auto msg = proc.crateRescue (juce::var (save0.get()));
+        const auto f = proc.crateRescueLast();
+        EXPECT (msg.startsWith ("OK:") && f.existsAsFile() && f.getFileName().startsWith ("no beat - bar 2 - "), "rescued take saved with the bar in its name (%s / %s)", msg.toRawUTF8(), f.getFileName().toRawUTF8());
+        juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (f));
+        if (rd != nullptr)
+        {
+            juce::AudioBuffer<float> got (2, (int) rd->lengthInSamples); rd->read (&got, 0, (int) rd->lengthInSamples, 0, true, true);
+            EXPECT (std::abs (got.getNumSamples() / sr - 2.0) < 0.1 && got.getMagnitude (0, (int) (0.7 * sr), (int) (0.5 * sr)) > 0.2f, "rescued WAV holds the take (%.2f s)", got.getNumSamples() / sr);
+            EXPECT (rd->metadataValues.getValue ("bwav time reference", "").getLargeIntValue() > 0, "rescued WAV carries the song position (BWF) so DAWs can drop it in place");
+        }
+        else EXPECT (false, "rescued WAV readable");
+        f.deleteFile();
+    }
+
+    // ---------------------------------------------------------------- 6. blind beat battle
+    {
+        Battle bt;
+        EXPECT (bt.start ({ "a" }, {}, 3, 1).isNotEmpty(), "battle needs 2+ beats");
+        EXPECT (bt.start ({ "/x/a.wav", "/x/b.wav", "/x/c.wav" }, { "A beat", "B beat", "C beat" }, 3, 42).isEmpty() && bt.active(), "battle starts");
+        std::vector<int> sorted = bt.order; std::sort (sorted.begin(), sorted.end());
+        EXPECT (sorted == std::vector<int> ({ 0, 1, 2 }), "hidden order is a shuffle of all beats");
+        bool reshuffled = false; const auto first = bt.order;
+        const int bLetter = (int) (std::find (bt.order.begin(), bt.order.end(), 1) - bt.order.begin()); bt.vote (bLetter);
+        if (bt.order != first) reshuffled = true;
+        bt.vote ((int) (std::find (bt.order.begin(), bt.order.end(), 1) - bt.order.begin()));
+        bt.vote ((int) (std::find (bt.order.begin(), bt.order.end(), 2) - bt.order.begin()));
+        EXPECT (bt.finished && ! bt.active() && bt.scoreboard()[0].name == "B beat" && bt.scoreboard()[0].votes == 2 && bt.history.size() == 3, "battle: 3 rounds, B wins 2-1, every round's hidden order kept");
+        EXPECT (reshuffled || bt.history[0] != bt.history[1] || bt.history[1] != bt.history[2], "rounds get new hidden orders");
+        EXPECT (bt.toText ("Song").contains ("Winner: B beat") && bt.toVar ("Song")["winner"].toString() == "B beat", "scoreboard text + JSON");
+
+        const auto bd = tmp.getChildFile ("battle"); bd.createDirectory();
+        writeTestWav (bd.getChildFile ("One.wav"), clickTrack (44100.0, 96.0, 6.0, 0.1), 44100.0); writeTestWav (bd.getChildFile ("Two.wav"), clickTrack (44100.0, 100.0, 6.0, 0.1), 44100.0);
+        SolutionAudioProcessor proc ("TheCrate"); proc.prepareToPlay (sr, 512);
+        juce::DynamicObject::Ptr st = new juce::DynamicObject(); st->setProperty ("what", "start"); st->setProperty ("rounds", 2);
+        juce::Array<juce::var> ps; ps.add (bd.getChildFile ("One.wav").getFullPathName()); ps.add (bd.getChildFile ("Two.wav").getFullPathName()); st->setProperty ("paths", ps);
+        EXPECT (proc.crateBattleCmd (juce::var (st.get())).startsWith ("OK:"), "battle starts in the plug-in");
+        juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer midi;
+        pumpUntil ([&] { buf.clear(); proc.processBlock (buf, midi); return proc.crateStatus()["beatLevel"].isDouble() && (double) proc.crateStatus()["beatLevel"] > 0.0; }, 15000.0);
+        const auto s = proc.crateStatus();
+        EXPECT (s["name"].toString() == "Beat A" && s["path"].toString() == "battle:A" && ! s.hasProperty ("bpm") && ! s.hasProperty ("key"), "battle hides the beat: '%s' (no name, path, tempo or key on screen)", s["name"].toString().toRawUTF8());
+        juce::DynamicObject::Ptr v = new juce::DynamicObject(); v->setProperty ("what", "vote"); v->setProperty ("letter", 0);
+        proc.crateBattleCmd (juce::var (v.get())); const auto res = proc.crateBattleCmd (juce::var (v.get()));
+        const auto bs = proc.crateBattleState();
+        EXPECT ((bool) bs["finished"] && bs["scoreboard"].isArray() && bs["file"].toString().endsWith (".txt") && res.contains ("saved"), "battle result revealed and saved (%s)", res.toRawUTF8());
+        int total = 0; if (auto* sb = bs["scoreboard"].getArray()) for (auto& r : *sb) total += (int) r["votes"];
+        EXPECT (total == 2, "scoreboard counts every vote");
+        const auto saved = SolutionAudioProcessor::crateBattleFolder().getChildFile (bs["file"].toString());
+        EXPECT (saved.existsAsFile() && saved.withFileExtension ("json").existsAsFile(), "battle files written (Documents / Crate Battles)");
+        saved.deleteFile(); saved.withFileExtension ("json").deleteFile();
+    }
+
+    // ---------------------------------------------------------------- 7. artist cue mix
+    {
+        SolutionAudioProcessor proc ("TheCrate");
+        EXPECT (proc.getBusCount (false) == 2 && ! proc.getBus (false, 1)->isEnabled(), "The Crate has an 'Artist cue' output, off by default");
+        SolutionAudioProcessor stage ("TheStage");
+        EXPECT (stage.getBusCount (false) == 1, "other modules keep one output");
+        auto lay = proc.getBusesLayout(); lay.outputBuses.getReference (1) = juce::AudioChannelSet::stereo();
+        EXPECT (proc.setBusesLayout (lay) && proc.getBus (false, 1)->isEnabled(), "host can turn the cue output on");
+        proc.prepareToPlay (sr, 512);
+        juce::DynamicObject::Ptr c = new juce::DynamicObject(); c->setProperty ("on", true); c->setProperty ("vocal", -6.0); c->setProperty ("beat", 0.0); c->setProperty ("click", -60.0);
+        EXPECT (proc.crateCue (juce::var (c.get())).contains ("Artist cue"), "cue on: goes out of the Artist cue output");
+        juce::AudioBuffer<float> buf (4, 512); juce::MidiBuffer midi;
+        auto fill = [&] { buf.clear(); for (int i = 0; i < 512; ++i) { const float v = 0.2f * (float) std::sin (0.03 * i); buf.setSample (0, i, v); buf.setSample (1, i, v); } };
+        for (int k = 0; k < 5; ++k) { fill(); proc.processBlock (buf, midi); }
+        const float main = buf.getRMSLevel (0, 0, 512), aux = buf.getRMSLevel (2, 0, 512), auxR = buf.getRMSLevel (3, 0, 512);
+        EXPECT (main > 0.1f && std::abs (aux / main - 0.5f) < 0.05f && std::abs (auxR - aux) < 1e-4f, "cue output: the vocal at -6 dB (main %.3f, cue %.3f)", main, aux);
+        juce::DynamicObject::Ptr ck = new juce::DynamicObject(); ck->setProperty ("click", 0.0); ck->setProperty ("vocal", -60.0); proc.crateCue (juce::var (ck.get()));
+        proc.crateSetPreview (true);
+        float clickPk = 0; for (int k = 0; k < 100; ++k) { buf.clear(); proc.processBlock (buf, midi); clickPk = std::max (clickPk, buf.getMagnitude (2, 0, 512)); }
+        EXPECT (clickPk > 0.3f, "cue click on the beat (%.2f)", clickPk);
+        proc.crateSetPreview (false);
+        juce::DynamicObject::Ptr off = new juce::DynamicObject(); off->setProperty ("on", false); proc.crateCue (juce::var (off.get()));
+        fill(); proc.processBlock (buf, midi);
+        EXPECT (buf.getMagnitude (2, 0, 512) == 0.0f, "cue off: the cue output is silent");
+
+        SolutionAudioProcessor p2 ("TheCrate"); p2.prepareToPlay (sr, 512);
+        juce::DynamicObject::Ptr ph = new juce::DynamicObject(); ph->setProperty ("phone", true); ph->setProperty ("vocal", 0.0);
+        const auto r = p2.crateCue (juce::var (ph.get()));
+        EXPECT (r.startsWith ("OK:") && ! (bool) p2.crateCueState()["aux"], "no cue output given: phone monitor (%s)", r.toRawUTF8());
+        juce::AudioBuffer<float> b2 (2, 512);
+        for (int k = 0; k < 50; ++k) { for (int i = 0; i < 512; ++i) { const float v = 0.3f * (float) std::sin (0.02 * (k * 512 + i)); b2.setSample (0, i, v); b2.setSample (1, i, v); } p2.processBlock (b2, midi); }
+        juce::MemoryBlock pcm; juce::int64 next = 0; int rate = 0;
+        EXPECT (p2.crateCuePcm (-1, pcm, next, rate) && rate == 24000 && pcm.getSize() == (size_t) (rate / 4) * 4, "phone monitor PCM: 24 kHz, starts a quarter second behind (%d bytes)", (int) pcm.getSize());
+        const auto url = p2.crateCueState()["url"].toString();
+        const int port = url.fromFirstOccurrenceOf ("://", false, false).fromFirstOccurrenceOf (":", false, false).getIntValue();
+        const auto tok = url.fromFirstOccurrenceOf ("/c/", false, false).upToFirstOccurrenceOf ("/", false, false);
+        EXPECT (tok.length() == 32 && port > 0, "phone monitor link (%s)", url.toRawUTF8());
+        EXPECT (http (port, "GET", "/c/" + tok + "/").body.contains ("ARTIST CUE MIX"), "phone monitor page served");
+        juce::String hdr; const auto body = rawGet (port, "/c/" + tok + "/pcm?from=-1", hdr);
+        EXPECT (hdr.contains ("X-Rate: 24000") && hdr.contains ("X-Next: ") && body.getSize() > 1000 && body.getSize() % 4 == 0, "phone monitor audio over HTTP (%d bytes)", (int) body.getSize());
+        if (body.getSize() > 400) { const auto* d16 = static_cast<const std::int16_t*> (body.getData()); int mx = 0; for (size_t i = 0; i < body.getSize() / 2; ++i) mx = std::max (mx, std::abs ((int) d16[i])); EXPECT (mx > 5000, "phone monitor audio carries the vocal (peak %d)", mx); }
+        EXPECT (http (port, "GET", "/c/0123456789abcdef0123456789abcdef/pcm").status == 404, "wrong cue token = 404");
+        juce::DynamicObject::Ptr pf = new juce::DynamicObject(); pf->setProperty ("phone", false); p2.crateCue (juce::var (pf.get()));
+        EXPECT (! p2.crateCuePcm (-1, pcm, next, rate), "phone monitor off");
+    }
+
+    // ---------------------------------------------------------------- 8. lyrics
+    {
+        const auto secs = Lyrics::sections (4, { 0, 0, 1, 0, 1 });
+        EXPECT (secs.size() == 5 && secs[0].label == "Intro" && secs[1].bars == 8 && secs[2].hook && secs[2].startBar == 12 && secs[3].label == "Verse 2", "lyrics: sections from what The Crate learned");
+        const juce::String text = "[Verse]\nfirst line\nsecond line\n\n[Hook]\nhook line\n[Verse 2]\nverse two\n[Chorus]\nhook again\n@30 the end";
+        const auto lines = Lyrics::layout (text, secs);
+        auto barOf = [&] (const juce::String& t) { for (auto& l : lines) if (l.text == t && ! l.marker) return l.bar; return -99; };
+        EXPECT (barOf ("first line") == 4 && barOf ("second line") == 8 && barOf ("hook line") == 12 && barOf ("verse two") == 16 && barOf ("hook again") == 20 && barOf ("the end") == 29,
+                "lyrics land on the learned sections (%d %d %d %d %d %d)", barOf ("first line"), barOf ("second line"), barOf ("hook line"), barOf ("verse two"), barOf ("hook again"), barOf ("the end"));
+        const int cur = Lyrics::lineAt (lines, 13.5);
+        EXPECT (cur >= 0 && lines[(size_t) cur].text == "hook line", "teleprompter: the line at bar 14 is the hook line");
+        const auto plain = Lyrics::layout ("one\ntwo\nthree", {});
+        EXPECT (plain.size() == 3 && plain[1].bar == 2 && plain[2].bar == 4, "no learned song: two bars a line");
+
+        SolutionAudioProcessor proc ("TheCrate");
+        EXPECT (proc.crateLyricsSet ("song", text).isEmpty() && proc.crateLyricsState ("song")["text"].toString() == text, "song lyrics pad");
+        juce::MemoryBlock st; proc.getStateInformation (st);
+        SolutionAudioProcessor p2 ("TheCrate"); p2.setStateInformation (st.getData(), (int) st.getSize());
+        EXPECT (p2.crateLyricsState ("song")["text"].toString() == text && p2.crateLyricsState ("song")["lines"].size() >= 6, "lyrics saved with the session");
+    }
+    tmp.deleteRecursively();
+}
+
 static void testDiagnostics()
 {
     std::printf ("Diagnostics: real counters + real system readings\n");
@@ -4306,6 +4692,7 @@ int main()
     testCrateDj();
     testCrateLive();
     testCrateLivePlugin();
+    testCrateSession();
     testCrateAlign();
     testPitWallCore();
     testPitWallFiles();

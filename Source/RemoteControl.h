@@ -26,6 +26,8 @@ namespace SolutionDSP
             // The Crate's phone preview link (no pairing code: the link itself carries a 128-bit token). Any thread.
             std::function<juce::var()> previewInfo;
             std::function<bool (juce::MemoryBlock&)> previewAudio;
+            // The Crate's artist cue monitor: 16-bit stereo PCM from sample `from` (-1 = start now); next index + rate back
+            std::function<bool (juce::int64, juce::MemoryBlock&, juce::int64&, int&)> cueAudio;
         };
 
         explicit RemoteServer (Host h) : juce::Thread ("Solution Remote"), host (std::move (h)) {}
@@ -48,6 +50,10 @@ namespace SolutionDSP
         juce::String getPreviewUrl() const { const juce::ScopedLock sl (previewLock); return previewToken.isEmpty() || port == 0 ? juce::String() : getUrl() + "p/" + previewToken + "/"; }
         static juce::String makeToken();
         static juce::String previewPage();
+        // Artist cue monitor: http://<lan-ip>:<port>/c/<token>/ (empty token = off, 404)
+        void setCueToken (const juce::String& t) { const juce::ScopedLock sl (previewLock); cueToken = t; }
+        juce::String getCueUrl() const { const juce::ScopedLock sl (previewLock); return cueToken.isEmpty() || port == 0 ? juce::String() : getUrl() + "c/" + cueToken + "/"; }
+        static juce::String cuePage();
 
     private:
         void run() override;
@@ -63,6 +69,6 @@ namespace SolutionDSP
         std::atomic<int> pairedCount { 0 };
         int failedAttempts = 0;
         juce::uint32 lockedUntilMs = 0;
-        juce::CriticalSection previewLock; juce::String previewToken;
+        juce::CriticalSection previewLock; juce::String previewToken, cueToken;
     };
 }

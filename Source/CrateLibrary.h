@@ -25,7 +25,13 @@ namespace SolutionDSP { namespace Crate {
         std::array<float, 4> cues { -1.0f, -1.0f, -1.0f, -1.0f };   // hot cues (seconds into the file, -1 = empty)
         int plays = 0; juce::int64 lastPlayedMs = 0;
         juce::String tagMute;       // producer-tag regions "start-end;..." in seconds (found or marked by hand); "none" = looked, nothing found
+        juce::String lyrics;        // the lyrics pad for this beat (also saved with the session)
+        juce::String humPrint;      // hum / beatbox search fingerprint (Hum::toString), worked out the first time you search
     };
+
+    // What a playlist / DJ-app export said about a track: rating, hot cues, the crate / playlist it was in.
+    struct ImportMeta { int stars = -1; std::array<float, 4> cues { -1.0f, -1.0f, -1.0f, -1.0f }; juce::StringArray tags; };
+    struct ImportResult { int found = 0, missing = 0, rated = 0, cued = 0, crates = 0; juce::String name, format; };
 
     class Library : private juce::Thread
     {
@@ -166,6 +172,281 @@ namespace SolutionDSP { namespace Crate {
             if (found > 0) { save(); rescan(); }
             return found;
         }
+        void setLyrics (const juce::String& path, const juce::String& text)
+        {
+            { std::lock_guard<std::mutex> g (lock); auto it = byPath.find (path); if (it != byPath.end()) it->second.lyrics = text; }
+            save();
+        }
+        void setHumPrint (const juce::String& path, const juce::String& print, bool saveNow = true)
+        {
+            { std::lock_guard<std::mutex> g (lock); auto it = byPath.find (path); if (it != byPath.end()) it->second.humPrint = print; }
+            if (saveNow) save();
+        }
+        void flush() { save(); }
+        juce::StringArray tagsOf (const juce::String& path) const { Entry e; return find (path, e) ? juce::StringArray::fromTokens (e.tags, ",", "") : juce::StringArray(); }
+
+        // ---- playlist / crate import: M3U / M3U8, PLS, a folder tree, CSV, DJ-app XML exports (track-collection XML,
+        // NML, iTunes / Music plist) and Serato .crate. The tracks' folders join the crate; ratings and hot cues the file
+        // carries are kept (applied as soon as each track is in the index); every playlist / crate / sub-folder becomes a
+        // tag "pl-<name>" so you can filter by it. Tracks that aren't on this computer are counted as missing.
+        static juce::String playlistTag (const juce::String& name)
+        {
+            juce::String t; for (auto c : name.toLowerCase().trim()) t << (juce::CharacterFunctions::isLetterOrDigit (c) ? juce::String::charToString (c) : juce::String ("-"));
+            while (t.contains ("--")) t = t.replace ("--", "-");
+            t = t.trimCharactersAtStart ("-").trimCharactersAtEnd ("-");
+            return t.isEmpty() ? juce::String() : "pl-" + t.substring (0, 40);
+        }
+        static juce::String resolvePath (juce::String p, const juce::File& listDir)
+        {
+            p = p.trim().unquoted();
+            if (p.startsWithIgnoreCase ("file:"))
+            {
+                p = juce::URL::removeEscapeChars (p.replace ("&amp;", "&")).fromFirstOccurrenceOf ("file:", false, false);
+                while (p.startsWith ("//")) p = p.substring (1);
+                if (p.startsWith ("/localhost/")) p = p.substring (10);
+               #if JUCE_WINDOWS
+                if (p.startsWith ("/") && p.length() > 2 && p[2] == ':') p = p.substring (1);
+               #endif
+            }
+           #if JUCE_WINDOWS
+            p = p.replaceCharacter ('/', '\\');
+           #else
+            if (! (p.length() > 1 && p[1] == ':')) p = p.replaceCharacter ('\\', '/');
+           #endif
+            if (juce::File::isAbsolutePath (p)) return juce::File (p).getFullPathName();
+            return listDir.getChildFile (p).getFullPathName();
+        }
+        static float cueSeconds (const juce::String& v)
+        {   // "83.25", "1:23.25", "01:23:250"-ish
+            const auto t = v.trim(); if (t.isEmpty()) return -1.0f;
+            if (t.contains (":")) { auto parts = juce::StringArray::fromTokens (t, ":", ""); double s = 0; for (auto& x : parts) s = s * 60.0 + x.getDoubleValue(); return (float) s; }
+            return t.containsOnly ("0123456789.-") ? (float) t.getDoubleValue() : -1.0f;
+        }
+        static int starsFrom (double r)
+        {   // 0-5, 0-100 (iTunes) or 0-255 (DJ apps)
+            if (r <= 0) return 0;
+            if (r <= 5) return (int) std::lround (r);
+            if (r <= 100) return juce::jlimit (0, 5, (int) std::lround (r / 20.0));
+            return juce::jlimit (0, 5, (int) std::lround (r / 51.0));
+        }
+        static juce::StringArray splitCsv (const juce::String& line, juce::juce_wchar sep)
+        {
+            juce::StringArray out; juce::String cur; bool q = false;
+            for (int i = 0; i < line.length(); ++i)
+            {
+                const auto c = line[i];
+                if (c == '"') { if (q && i + 1 < line.length() && line[i + 1] == '"') { cur << '"'; ++i; } else q = ! q; }
+                else if (c == sep && ! q) { out.add (cur.trim()); cur.clear(); }
+                else cur << juce::String::charToString (c);
+            }
+            out.add (cur.trim()); return out;
+        }
+
+        ImportResult importPlaylist (const juce::File& f)
+        {
+            ImportResult res; res.name = f.getFileNameWithoutExtension();
+            std::map<juce::String, ImportMeta> tracks;          // path -> what the file says
+            juce::StringArray order;
+            auto add = [&] (const juce::String& path, int stars, const std::array<float, 4>& cues, const juce::String& tag)
+            {
+                if (path.isEmpty()) return;
+                if (! order.contains (path)) order.add (path);
+                auto& m = tracks[path];
+                if (stars >= 0) m.stars = stars;
+                for (int i = 0; i < 4; ++i) if (cues[(size_t) i] >= 0) m.cues[(size_t) i] = cues[(size_t) i];
+                const auto t = playlistTag (tag); if (t.isNotEmpty()) m.tags.addIfNotAlreadyThere (t);
+            };
+            const std::array<float, 4> noCues { -1.0f, -1.0f, -1.0f, -1.0f };
+            const auto dir = f.getParentDirectory(); const auto ext = f.getFileExtension().toLowerCase();
+            if (f.isDirectory())
+            {   // a folder tree: every sub-folder is a crate
+                res.format = "folder";
+                for (const auto& it : juce::RangedDirectoryIterator (f, true, "*", juce::File::findFiles))
+                {
+                    const auto file = it.getFile(); if (! extensions().contains (file.getFileExtension().toLowerCase())) continue;
+                    add (file.getFullPathName(), -1, noCues, file.getParentDirectory() == f ? f.getFileName() : file.getParentDirectory().getFileName());
+                }
+            }
+            else if (ext == ".m3u" || ext == ".m3u8")
+            {
+                res.format = "M3U";
+                for (auto& line : juce::StringArray::fromLines (f.loadFileAsString()))
+                {
+                    const auto t = line.trim(); if (t.isEmpty() || t.startsWith ("#")) continue;
+                    add (resolvePath (t, dir), -1, noCues, res.name);
+                }
+            }
+            else if (ext == ".pls")
+            {
+                res.format = "PLS";
+                for (auto& line : juce::StringArray::fromLines (f.loadFileAsString()))
+                    if (line.trim().startsWithIgnoreCase ("File") && line.contains ("="))
+                        add (resolvePath (line.fromFirstOccurrenceOf ("=", false, false), dir), -1, noCues, res.name);
+            }
+            else if (ext == ".csv" || ext == ".tsv" || ext == ".txt")
+            {
+                res.format = "CSV";
+                auto lines = juce::StringArray::fromLines (f.loadFileAsString()); lines.removeEmptyStrings();
+                if (lines.size() >= 2)
+                {
+                    const auto h = lines[0];
+                    const juce::juce_wchar sep = h.containsChar ('\t') ? '\t' : (h.containsChar (';') && ! h.containsChar (',')) ? ';' : ',';
+                    auto head = splitCsv (h, sep); for (auto& x : head) x = x.toLowerCase().removeCharacters (" _-#");
+                    int pathCol = -1, ratingCol = -1, listCol = -1; std::array<int, 4> cueCol { -1, -1, -1, -1 };
+                    for (int c = 0; c < head.size(); ++c)
+                    {
+                        const auto& x = head[c];
+                        if (pathCol < 0 && (x == "location" || x == "path" || x == "filepath" || x == "fullpath" || x == "file" || x == "filename")) pathCol = c;
+                        else if (ratingCol < 0 && (x == "rating" || x == "stars" || x == "ranking")) ratingCol = c;
+                        else if (listCol < 0 && (x == "playlist" || x == "crate")) listCol = c;
+                        else for (int k = 0; k < 4; ++k) if (x == "cue" + juce::String (k + 1) || x == "hotcue" + juce::String (k + 1) || (k == 0 && x == "cue")) { if (cueCol[(size_t) k] < 0) cueCol[(size_t) k] = c; break; }
+                    }
+                    if (pathCol >= 0)
+                        for (int i = 1; i < lines.size(); ++i)
+                        {
+                            const auto row = splitCsv (lines[i], sep); if (row.size() <= pathCol || row[pathCol].isEmpty()) continue;
+                            std::array<float, 4> cues = noCues; for (int k = 0; k < 4; ++k) if (cueCol[(size_t) k] >= 0 && row.size() > cueCol[(size_t) k]) cues[(size_t) k] = cueSeconds (row[cueCol[(size_t) k]]);
+                            add (resolvePath (row[pathCol], dir), ratingCol >= 0 && row.size() > ratingCol && row[ratingCol].isNotEmpty() ? starsFrom (row[ratingCol].getDoubleValue()) : -1, cues,
+                                 listCol >= 0 && row.size() > listCol && row[listCol].isNotEmpty() ? row[listCol] : res.name);
+                        }
+                }
+            }
+            else if (ext == ".xml" || ext == ".nml")
+            {
+                auto xml = juce::XmlDocument::parse (f);
+                if (xml != nullptr && xml->hasTagName ("DJ_PLAYLISTS"))
+                {   // track-collection XML: TRACK Location / Rating 0-255 / POSITION_MARK Num Start; playlists list TRACK Key = TrackID
+                    res.format = "DJ app XML"; std::map<juce::String, juce::String> byId;
+                    if (auto* col = xml->getChildByName ("COLLECTION"))
+                        for (auto* t : col->getChildWithTagNameIterator ("TRACK"))
+                        {
+                            const auto path = resolvePath (t->getStringAttribute ("Location"), dir); std::array<float, 4> cues = noCues;
+                            for (auto* pm : t->getChildWithTagNameIterator ("POSITION_MARK")) { const int num = pm->getIntAttribute ("Num", -1); if (num >= 0 && num < 4) cues[(size_t) num] = (float) pm->getDoubleAttribute ("Start", -1.0); }
+                            add (path, t->hasAttribute ("Rating") ? starsFrom (t->getDoubleAttribute ("Rating")) : -1, cues, {});
+                            byId[t->getStringAttribute ("TrackID")] = path;
+                        }
+                    std::function<void (const juce::XmlElement&)> walk = [&] (const juce::XmlElement& node)
+                    {
+                        for (auto* c : node.getChildWithTagNameIterator ("NODE"))
+                        {
+                            if (c->getIntAttribute ("Type", 0) == 1) { ++res.crates; for (auto* t : c->getChildWithTagNameIterator ("TRACK")) { auto it = byId.find (t->getStringAttribute ("Key")); if (it != byId.end()) add (it->second, -1, noCues, c->getStringAttribute ("Name")); } }
+                            walk (*c);
+                        }
+                    };
+                    if (auto* pl = xml->getChildByName ("PLAYLISTS")) walk (*pl);
+                }
+                else if (xml != nullptr && xml->hasTagName ("NML"))
+                {   // NML: ENTRY > LOCATION VOLUME / DIR ("/:Users/:me/:") / FILE, INFO RANKING 0-255, CUE_V2 START (ms) HOTCUE
+                    res.format = "NML";
+                    auto nmlPath = [] (const juce::String& vol, const juce::String& d, const juce::String& file)
+                    {
+                        auto p = d.replace ("/:", "/") + file;
+                       #if JUCE_WINDOWS
+                        return (vol + p).replaceCharacter ('/', '\\');
+                       #else
+                        juce::ignoreUnused (vol); return p;
+                       #endif
+                    };
+                    if (auto* col = xml->getChildByName ("COLLECTION"))
+                        for (auto* e : col->getChildWithTagNameIterator ("ENTRY"))
+                        {
+                            auto* loc = e->getChildByName ("LOCATION"); if (loc == nullptr) continue;
+                            std::array<float, 4> cues = noCues;
+                            for (auto* c : e->getChildWithTagNameIterator ("CUE_V2")) { const int h = c->getIntAttribute ("HOTCUE", -1); if (h >= 0 && h < 4) cues[(size_t) h] = (float) (c->getDoubleAttribute ("START", -1000.0) / 1000.0); }
+                            auto* info = e->getChildByName ("INFO");
+                            add (nmlPath (loc->getStringAttribute ("VOLUME"), loc->getStringAttribute ("DIR"), loc->getStringAttribute ("FILE")),
+                                 info != nullptr && info->hasAttribute ("RANKING") ? starsFrom (info->getDoubleAttribute ("RANKING")) : -1, cues, {});
+                        }
+                    std::function<void (const juce::XmlElement&)> walk = [&] (const juce::XmlElement& node)
+                    {
+                        for (auto* c : node.getChildIterator())
+                        {
+                            if (c->hasTagName ("NODE") && c->getStringAttribute ("TYPE") == "PLAYLIST")
+                                if (auto* pl = c->getChildByName ("PLAYLIST"))
+                                {
+                                    ++res.crates;
+                                    for (auto* e : pl->getChildWithTagNameIterator ("ENTRY"))
+                                        if (auto* pk = e->getChildByName ("PRIMARYKEY"))
+                                        {
+                                            auto key = pk->getStringAttribute ("KEY");
+                                           #if JUCE_WINDOWS
+                                            key = key.replace ("/:", "\\");
+                                           #else
+                                            key = key.fromFirstOccurrenceOf ("/:", true, false).replace ("/:", "/");
+                                           #endif
+                                            add (key, -1, noCues, c->getStringAttribute ("NAME"));
+                                        }
+                                }
+                            walk (*c);
+                        }
+                    };
+                    if (auto* pls = xml->getChildByName ("PLAYLISTS")) walk (*pls);
+                }
+                else if (xml != nullptr && xml->hasTagName ("plist"))
+                {   // iTunes / Music library: Tracks dict (Location, Rating 0-100) + Playlists (Name, Playlist Items > Track ID)
+                    res.format = "Music library XML"; std::map<juce::String, juce::String> byId;
+                    auto valueOf = [] (const juce::XmlElement& dict, const juce::String& key) -> juce::XmlElement*
+                    { for (auto* c = dict.getFirstChildElement(); c != nullptr; c = c->getNextElement()) if (c->hasTagName ("key") && c->getAllSubText() == key) return c->getNextElement(); return nullptr; };
+                    if (auto* root = xml->getChildByName ("dict"))
+                    {
+                        if (auto* tr = valueOf (*root, "Tracks"))
+                            for (auto* c = tr->getFirstChildElement(); c != nullptr; c = c->getNextElement())
+                                if (c->hasTagName ("dict"))
+                                    if (auto* loc = valueOf (*c, "Location"))
+                                    {
+                                        auto* rt = valueOf (*c, "Rating"); auto* id = valueOf (*c, "Track ID");
+                                        const auto path = resolvePath (loc->getAllSubText(), dir);
+                                        add (path, rt != nullptr ? starsFrom (rt->getAllSubText().getDoubleValue()) : -1, noCues, {});
+                                        if (id != nullptr) byId[id->getAllSubText()] = path;
+                                    }
+                        if (auto* pls = valueOf (*root, "Playlists"))
+                            for (auto* c = pls->getFirstChildElement(); c != nullptr; c = c->getNextElement())
+                            {
+                                if (! c->hasTagName ("dict")) continue;
+                                auto* nm = valueOf (*c, "Name"); auto* items = valueOf (*c, "Playlist Items");
+                                if (nm == nullptr || items == nullptr || valueOf (*c, "Master") != nullptr) continue;
+                                ++res.crates;
+                                for (auto* it = items->getFirstChildElement(); it != nullptr; it = it->getNextElement())
+                                    if (auto* id = valueOf (*it, "Track ID")) { auto x = byId.find (id->getAllSubText()); if (x != byId.end()) add (x->second, -1, noCues, nm->getAllSubText()); }
+                            }
+                    }
+                }
+            }
+            if (tracks.empty() && (ext == ".xml" || ext == ".crate"))
+            {   // anything else: the older finder (file:// locations, Serato crate)
+                const int n = importDjLibrary (f); res.found = n; res.format = ext == ".crate" ? "Serato crate" : "XML";
+                return res;
+            }
+            if (res.crates == 0 && res.format != "DJ app XML" && res.format != "NML" && res.format != "Music library XML") res.crates = 1;
+            juce::StringArray newFolders;
+            std::vector<std::pair<juce::String, ImportMeta>> found;
+            for (auto& path : order)
+            {
+                const juce::File t (path);
+                if (! t.existsAsFile() || ! extensions().contains (t.getFileExtension().toLowerCase())) { ++res.missing; continue; }
+                ++res.found; const auto& m = tracks[path];
+                if (m.stars > 0) ++res.rated;
+                if (m.cues[0] >= 0 || m.cues[1] >= 0 || m.cues[2] >= 0 || m.cues[3] >= 0) ++res.cued;
+                newFolders.addIfNotAlreadyThere (t.getParentDirectory().getFullPathName());
+                found.push_back ({ t.getFullPathName(), m });
+            }
+            {
+                std::lock_guard<std::mutex> g (lock);
+                if (f.isDirectory()) { bool covered = false; for (auto& ex : folders) if (f.getFullPathName().startsWithIgnoreCase (ex)) covered = true; if (! covered) folders.addIfNotAlreadyThere (f.getFullPathName()); }
+                for (auto& fo : newFolders) { bool covered = false; for (auto& ex : folders) if (fo.startsWithIgnoreCase (ex)) covered = true; if (! covered) folders.addIfNotAlreadyThere (fo); }
+                for (auto& [path, m] : found)
+                {
+                    auto it = byPath.find (path);
+                    if (it != byPath.end()) applyMeta (it->second, m);
+                    else { auto& pm = pending[path]; if (m.stars >= 0) pm.stars = m.stars; for (int i = 0; i < 4; ++i) if (m.cues[(size_t) i] >= 0) pm.cues[(size_t) i] = m.cues[(size_t) i]; for (auto& t : m.tags) pm.tags.addIfNotAlreadyThere (t); }
+                }
+                changes.fetch_add (1);
+            }
+            if (res.found > 0) { save(); rescan(); }
+            return res;
+        }
+        int pendingCount() const { std::lock_guard<std::mutex> g (lock); return (int) pending.size(); }
+
         void setCue (const juce::String& path, int slot, float sec)
         {
             { std::lock_guard<std::mutex> g (lock); auto it = byPath.find (path); if (it != byPath.end() && slot >= 0 && slot < 4) it->second.cues[(size_t) slot] = sec; }
@@ -217,6 +498,16 @@ namespace SolutionDSP { namespace Crate {
         std::atomic<int> done { 0 }, total { 0 }, changes { 0 };
         juce::uint32 lastScanMs = 0;
         juce::ThreadPool pool { 2 };
+        std::map<juce::String, ImportMeta> pending;    // imported ratings / cues / crates waiting for the track to be indexed
+
+        static void applyMeta (Entry& e, const ImportMeta& m)
+        {
+            if (m.stars >= 0) e.stars = m.stars;
+            for (int i = 0; i < 4; ++i) if (m.cues[(size_t) i] >= 0) e.cues[(size_t) i] = m.cues[(size_t) i];
+            auto tags = juce::StringArray::fromTokens (e.tags, ",", ""); tags.trim(); tags.removeEmptyStrings();
+            for (auto& t : m.tags) tags.addIfNotAlreadyThere (t);
+            e.tags = tags.joinIntoString (",");
+        }
 
         bool inFolders (const juce::String& path) const
         {
@@ -278,6 +569,7 @@ namespace SolutionDSP { namespace Crate {
             auto& e = byPath[f.getFullPathName()];
             e.path = f.getFullPathName(); e.name = f.getFileNameWithoutExtension(); e.size = f.getSize();
             e.modMs = f.getLastModificationTime().toMilliseconds(); e.a = a; e.analysed = true; e.failed = false;
+            auto pm = pending.find (e.path); if (pm != pending.end()) { applyMeta (e, pm->second); pending.erase (pm); }
             changes.fetch_add (1);
         }
         void markFailed (const juce::File& f)
@@ -295,7 +587,7 @@ namespace SolutionDSP { namespace Crate {
         {
             changes.fetch_add (1);
             auto* root = new juce::DynamicObject();
-            juce::Array<juce::var> fl; juce::Array<juce::var> items;
+            juce::Array<juce::var> fl; juce::Array<juce::var> items, pend;
             {
                 std::lock_guard<std::mutex> g (lock);
                 for (auto& f : folders) fl.add (f);
@@ -310,10 +602,17 @@ namespace SolutionDSP { namespace Crate {
                     o->setProperty ("ch", arr (e.a.chroma.data(), 12)); o->setProperty ("tb", arr (e.a.timbre.data(), 8)); o->setProperty ("th", arr (e.a.thumb.data(), 160)); o->setProperty ("cu", arr (e.cues.data(), 4)); o->setProperty ("pl", e.plays); o->setProperty ("lp", e.lastPlayedMs);
                     o->setProperty ("st", e.stars); o->setProperty ("no", e.notes); o->setProperty ("pr", e.producer); o->setProperty ("le", e.lease); o->setProperty ("tg", e.tags);
                     if (e.tagMute.isNotEmpty()) o->setProperty ("tm", e.tagMute);
+                    if (e.lyrics.isNotEmpty()) o->setProperty ("ly", e.lyrics);
+                    if (e.humPrint.isNotEmpty()) o->setProperty ("hp", e.humPrint);
                     items.add (juce::var (o));
                 }
+                for (auto& [path, m] : pending)
+                {
+                    auto* o = new juce::DynamicObject(); o->setProperty ("p", path); o->setProperty ("st", m.stars); o->setProperty ("cu", arr (m.cues.data(), 4)); o->setProperty ("tg", m.tags.joinIntoString (","));
+                    pend.add (juce::var (o));
+                }
             }
-            root->setProperty ("version", 1); root->setProperty ("folders", fl); root->setProperty ("items", items);
+            root->setProperty ("version", 1); root->setProperty ("folders", fl); root->setProperty ("items", items); if (! pend.isEmpty()) root->setProperty ("pending", pend);
             index.getParentDirectory().createDirectory();
             const auto tmp = index.getSiblingFile (index.getFileName() + ".tmp");
             if (tmp.replaceWithText (juce::JSON::toString (juce::var (root), true))) tmp.moveFileTo (index);
@@ -338,8 +637,15 @@ namespace SolutionDSP { namespace Crate {
                     if (auto* c = o["cu"].getArray()) for (int i = 0; i < 4 && i < c->size(); ++i) e.cues[(size_t) i] = (float) (double) (*c)[i];
                     e.plays = o["pl"]; e.lastPlayedMs = (juce::int64) o["lp"];
                     e.stars = o["st"]; e.notes = o["no"].toString(); e.producer = o["pr"].toString(); e.lease = o["le"].toString(); e.tags = o["tg"].toString();
-                    e.tagMute = o["tm"].toString();
+                    e.tagMute = o["tm"].toString(); e.lyrics = o["ly"].toString(); e.humPrint = o["hp"].toString();
                     byPath[e.path] = e;
+                }
+            if (auto* pe = v["pending"].getArray())
+                for (auto& o : *pe)
+                {
+                    ImportMeta m; m.stars = o.getProperty ("st", -1); m.tags = juce::StringArray::fromTokens (o["tg"].toString(), ",", ""); m.tags.removeEmptyStrings();
+                    if (auto* c = o["cu"].getArray()) for (int i = 0; i < 4 && i < c->size(); ++i) m.cues[(size_t) i] = (float) (double) (*c)[i];
+                    if (o["p"].toString().isNotEmpty()) pending[o["p"].toString()] = m;
                 }
         }
     };
