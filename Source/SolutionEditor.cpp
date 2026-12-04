@@ -626,6 +626,19 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
                    audioProcessor.stopRemote();
                sendRemoteState (error);
            })
+           // Headset over Wi-Fi: on / off / new code / status (off by default; the panel shows the address, code and QR)
+           .withEventListener ("xr", [this] (const juce::var& data)
+           {
+               const auto cmd = data.getProperty ("cmd", {}).toString();
+               juce::String msg;
+               if (cmd == "on" || cmd == "off") msg = audioProcessor.xrLink (cmd == "on");
+               else if (cmd == "toggle") msg = audioProcessor.xrLink (! audioProcessor.xrLinkOn());
+               else if (cmd == "new") msg = audioProcessor.xrNewCode();
+               auto st = audioProcessor.xrLinkState();
+               if (auto* o = st.getDynamicObject()) o->setProperty ("msg", msg);
+               emitToViews ("xrState", st);
+               sendRemoteState();
+           })
            .withEventListener ("character", [this] (const juce::var& data)
            {
                auto* obj = data.getDynamicObject();
@@ -1696,6 +1709,7 @@ void SolutionAudioProcessorEditor::timerCallback()
     audioProcessor.pollAutoGainStage();          // sets the trims when the 3 s listen is done
     if (frameCounter % 120 == 60 && audioProcessor.getRemote() != nullptr && audioProcessor.getRemote()->isRunning())
         sendRemoteState();
+    if (frameCounter % 30 == 15 && audioProcessor.xrLinkOn()) emitToViews ("xrState", audioProcessor.xrLinkState());   // headsets connected
 
     if (frameCounter % 120 == 0)
         audioProcessor.character.housekeeping();   // free models the audio thread has swapped out

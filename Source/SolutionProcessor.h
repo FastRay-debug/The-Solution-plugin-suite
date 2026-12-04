@@ -22,6 +22,7 @@
 #include "StemSplitter.h"
 #include "NeuralCharacter.h"
 #include "RemoteControl.h"
+#include "XrLink.h"
 #include "ProTricks.h"
 #include "RoomLibrary.h"
 #include "Unmask.h"
@@ -137,11 +138,28 @@ public:
     SolutionDSP::NeuralCharacter character;
 
     // Phone / tablet remote (message thread). Off until started; never saved as "on".
-    bool startRemote (const juce::String& bindAddress = {});
+    bool startRemote (const juce::String& bindAddress = {}, int preferredPort = 0);
     void stopRemote() { if (remote != nullptr) remote->stop(); }
     SolutionDSP::RemoteServer* getRemote() { return remote.get(); }
     std::function<void (std::function<void()>)> remoteExecutor;   // tests run commands inline
     juce::var getRemoteState() const;
+    // ---- Headset over Wi-Fi (4 Dec 2026). Off by default, never saved as on. The headset's browser opens a page from the
+    // remote server (LAN only, 128-bit token in the link, or /vr + an 8-character code): the session's Solution tracks in
+    // 3D at their real positions with live levels; grab one to move it (its stage_azimuth / elevation / distance), and the
+    // focused track's main controls. No audio and no transport over this link.
+    static constexpr int xrPort = 47790;                        // tried first, so the headset's one-time browser setting keeps working
+    juce::String xrLink (bool on, const juce::String& bindAddress = {});
+    juce::String xrNewCode();
+    bool xrLinkOn() const { return xrOn; }
+    juce::var xrLinkState() const;
+    juce::String xrScene();                                     // message thread: the scene the headset polls (also cached for the server)
+    void xrMoveTrack (int slot, float x, float y, float z, bool released);   // message thread
+    bool xrSetControl (int slot, const juce::String& id, float value);       // message thread
+    bool xrAllowedOnSlot (int slot, const juce::String& id) const;           // any thread
+    void xrPublish();                                           // message thread: this track's main controls into its rack slot
+    void xrTick();
+    void xrFlush();
+    static juce::String xrFile (const juce::String& name);      // the page / script shipped in the plug-in
 
     // Pro Tricks
     void startAutoGainStage();                 // message thread: measure ~3 s of input
@@ -991,6 +1009,10 @@ private:
     void refitForCurrentMic();
     SolutionDSP::MicProfile micProfile { SolutionDSP::findMicProfile ("generic") };
     std::unique_ptr<SolutionDSP::RemoteServer> remote;
+    bool xrOn = false, xrStartedRemote = false; juce::String xrToken, xrCode; int xrTicks = 0;
+    std::map<int, std::array<float, 3>> xrPending;              // moves waiting for room in that track's request queue
+    juce::CriticalSection xrSceneLock; juce::String xrSceneJson;
+    mutable juce::String xrQrFor; mutable juce::var xrQr;
     juce::StringArray remotePresetNames;
     juce::CriticalSection remotePresetLock;
     std::shared_ptr<bool> aliveFlag = std::make_shared<bool> (true);   // lets async callbacks check we still exist

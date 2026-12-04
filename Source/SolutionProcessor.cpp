@@ -37,7 +37,7 @@ SolutionAudioProcessor::SolutionAudioProcessor (const juce::String& moduleOverri
     {
         startTimerHz (5);     // picks up alignment requests from other instances
         if (moduleId == SolutionDSP::ModuleId::PitWall) { pitClock.tick = [this] { pitTick(); }; pitClock.startTimerHz (20); }   // LEVEL ALL + automation write
-        cueClock.tick = [this] { runCues(); tsScenesTick(); tsPlaybackTick(); };
+        cueClock.tick = [this] { runCues(); tsScenesTick(); tsPlaybackTick(); xrTick(); };
         cueClock.startTimerHz (30);
         bizCrashSet (SolutionBiz::Settings::load().crashReports);             // off unless switched on in Updates & crash reports
     }
@@ -62,6 +62,7 @@ SolutionAudioProcessor::~SolutionAudioProcessor()
     atmosCancel->store (true); if (atmosThread != nullptr && atmosThread->joinable()) atmosThread->join();   // Send to Atmos still writing
     atmosCap.finish();
     if (crashOn) SolutionBiz::Crash::markClosed (tsUidStr);              // closed cleanly: no crash report
+    if (xrOn) { xrOn = false; rackLinkBus->xrServing.fetch_sub (1); }
     remote.reset();      // stop serving before anything it reads goes away
     crateVerCancel.store (true); crateAlive.reset();
     crateVocLib.reset();
@@ -2196,6 +2197,7 @@ void SolutionAudioProcessor::processStereoCoreAwake (juce::AudioBuffer<float>& b
         auto& slot = rackLinkBus->slots[(size_t) rackSlot];
         slot.lufsShort.store (loudness.shortTerm.load (std::memory_order_relaxed), std::memory_order_relaxed);
         slot.truePeak.store (loudness.truePeakDb.load (std::memory_order_relaxed), std::memory_order_relaxed);
+        slot.lufsMom.store (loudness.momentary.load (std::memory_order_relaxed), std::memory_order_relaxed);
         slot.gainReduct.store (limiterGainReductionDb.load (std::memory_order_relaxed)
                                + glueGainReductionDb.load (std::memory_order_relaxed)
                                + duckGainReductionDb.load (std::memory_order_relaxed), std::memory_order_relaxed);
@@ -2254,7 +2256,7 @@ juce::var SolutionAudioProcessor::getRemoteState() const
     return juce::var (state.get());
 }
 
-bool SolutionAudioProcessor::startRemote (const juce::String& bindAddress)
+bool SolutionAudioProcessor::startRemote (const juce::String& bindAddress, int preferredPort)
 {
     {
         const juce::ScopedLock sl (remotePresetLock);
@@ -2298,9 +2300,22 @@ bool SolutionAudioProcessor::startRemote (const juce::String& bindAddress)
     host.previewInfo = [this] { return cratePreviewInfo(); };
     host.previewAudio = [this] (juce::MemoryBlock& mb) { return cratePreviewAudio (mb); };
     host.cueAudio = [this] (juce::int64 from, juce::MemoryBlock& mb, juce::int64& next, int& rate) { return crateCuePcm (from, mb, next, rate); };
+    host.xrPage = [] { return xrFile ("xr.html"); };
+    host.xrScript = [] (juce::MemoryBlock& mb)
+    {
+        const auto t = xrFile ("xr.bundle.js");
+        if (t.isEmpty()) return false;
+        mb.replaceAll (t.toRawUTF8(), t.getNumBytesAsUTF8()); return true;
+    };
+    host.xrState = [this] { const juce::ScopedLock sl (xrSceneLock); return xrSceneJson.isNotEmpty() ? xrSceneJson : juce::String ("{\"tracks\":[]}"); };
+    host.xrAllowed = [this] (int slot, const juce::String& id) { return xrAllowedOnSlot (slot, id); };
+    host.xrMove = [this] (int slot, float x, float y, float z, bool released) { xrMoveTrack (slot, x, y, z, released); };
+    host.xrParam = [this] (int slot, const juce::String& id, float value) { xrSetControl (slot, id, value); };
     remote = std::make_unique<SolutionDSP::RemoteServer> (std::move (host));
     if (cratePhoneOn) remote->setPreviewToken (cratePhoneToken);
     if (crateCueToken.isNotEmpty()) remote->setCueToken (crateCueToken);
+    if (xrOn) remote->setXrToken (xrToken, xrCode);
+    if (preferredPort > 0 && remote->start (preferredPort, 10, bindAddress)) return true;
     const int firstPort = 47800 + std::max (0, rackSlot) % 64;
     return remote->start (firstPort, 100, bindAddress);
 }
@@ -4037,7 +4052,10 @@ juce::String SolutionAudioProcessor::cratePhoneLink (bool on)
     {
         cratePhoneOn = false; cratePhoneToken = {}; cratePhoneSig = {};
         if (remote != nullptr) remote->setPreviewToken ({});
-        if (cratePhoneStartedRemote && remote != nullptr) remote->stop();
+        if (cratePhoneStartedRemote && remote != nullptr)
+        {   // the last link using the server stops it (the headset link / cue monitor take it over if they're still on)
+            if (xrOn) xrStartedRemote = true; else if (crateCueToken.isNotEmpty()) crateCueStartedRemote = true; else remote->stop();
+        }
         cratePhoneStartedRemote = false;
         { const juce::ScopedLock sl (cratePhoneLock); cratePhoneWav.reset(); }
         return "OK:Phone link off - the old link doesn't work any more";
@@ -5654,7 +5672,10 @@ juce::String SolutionAudioProcessor::crateCue (const juce::var& args)
         {
             crateCuePhone.store (false); crateCueToken = {};
             if (remote != nullptr) remote->setCueToken ({});
-            if (crateCueStartedRemote && ! cratePhoneOn && remote != nullptr) remote->stop();
+            if (crateCueStartedRemote && remote != nullptr)
+            {
+                if (xrOn) xrStartedRemote = true; else if (cratePhoneOn) cratePhoneStartedRemote = true; else remote->stop();
+            }
             crateCueStartedRemote = false;
             msg = "OK:Phone monitor off - the link doesn't work any more";
         }
@@ -6075,4 +6096,194 @@ void SolutionAudioProcessor::araTick()
         });
     }
    #endif
+}
+
+// ===================== Headset over Wi-Fi (4 Dec 2026) =====================
+// Off by default, never saved as on. Serving = this instance's remote server answers /x/<token>/ and /vr; every other
+// Solution instance in the session then publishes its main controls into its rack slot so the headset can show them.
+juce::String SolutionAudioProcessor::xrFile (const juce::String& name)
+{
+   #if SOLUTION_HEADLESS
+    // Tests: the real page from the source tree when SOLUTION_UI_DIR points at UI/ (the headless browser test), else a stub.
+    if (auto* dir = std::getenv ("SOLUTION_UI_DIR"))
+    {
+        const auto f = juce::File (juce::String::fromUTF8 (dir)).getChildFile (name);
+        if (f.existsAsFile()) return f.loadFileAsString();
+    }
+    return name == "xr.html" ? juce::String ("<!doctype html><title>The Solution - headset</title><script src=\"xr.js\"></script>") : juce::String();
+   #else
+    if (name == "xr.html") return juce::String::fromUTF8 (BinaryData::xr_html, BinaryData::xr_htmlSize);
+    if (name == "xr.bundle.js") return juce::String::fromUTF8 (BinaryData::xr_bundle_js, BinaryData::xr_bundle_jsSize);
+    return {};
+   #endif
+}
+
+juce::String SolutionAudioProcessor::xrLink (bool on, const juce::String& bindAddress)
+{
+    if (! on)
+    {
+        if (! xrOn) return "OK:The headset link is off";
+        xrOn = false; xrToken = {}; xrCode = {}; xrPending.clear();
+        rackLinkBus->xrServing.fetch_sub (1);
+        if (remote != nullptr) remote->setXrToken ({}, {});
+        if (xrStartedRemote && remote != nullptr)
+        {
+            if (cratePhoneOn) cratePhoneStartedRemote = true; else if (crateCueToken.isNotEmpty()) crateCueStartedRemote = true; else remote->stop();
+        }
+        xrStartedRemote = false;
+        { const juce::ScopedLock sl (xrSceneLock); xrSceneJson = {}; }
+        return "OK:Headset link off - the old link and code don't work any more";
+    }
+    if (rackSlot < 0) return "This copy isn't on the session's rack (more than 64 Solution plug-ins?)";
+    if (remote == nullptr || ! remote->isRunning())
+    {
+        if (! startRemote (bindAddress, xrPort)) return "Couldn't open a network port for the headset (a firewall?)";
+        xrStartedRemote = true;
+    }
+    if (! xrOn) rackLinkBus->xrServing.fetch_add (1);
+    xrOn = true;
+    xrToken = SolutionDSP::RemoteServer::makeToken();
+    xrCode = SolutionDSP::XrLink::makeShortCode();
+    remote->setXrToken (xrToken, xrCode);
+    xrPublish(); xrScene();
+    return "OK:Headset link on - open the address in the headset's browser and type the code";
+}
+
+juce::String SolutionAudioProcessor::xrNewCode()
+{
+    if (! xrOn || remote == nullptr) return "The headset link is off";
+    xrToken = SolutionDSP::RemoteServer::makeToken();
+    xrCode = SolutionDSP::XrLink::makeShortCode();
+    remote->setXrToken (xrToken, xrCode);
+    return "OK:New link and code - the old ones don't work any more";
+}
+
+juce::var SolutionAudioProcessor::xrLinkState() const
+{
+    auto* o = new juce::DynamicObject();
+    const auto url = xrOn && remote != nullptr ? remote->getXrUrl() : juce::String();
+    o->setProperty ("on", xrOn && url.isNotEmpty());
+    o->setProperty ("url", url);
+    o->setProperty ("shortUrl", xrOn && remote != nullptr ? remote->getXrShortUrl() : juce::String());
+    o->setProperty ("code", xrOn ? SolutionDSP::XrLink::prettyCode (xrCode) : juce::String());
+    o->setProperty ("origin", xrOn && remote != nullptr ? remote->getOrigin() : juce::String());
+    o->setProperty ("port", xrOn && remote != nullptr ? remote->getPort() : 0);
+    o->setProperty ("clients", xrOn && remote != nullptr ? remote->getXrClients() : 0);
+    o->setProperty ("lan", url.isNotEmpty() && ! url.contains ("://127."));
+    if (url != xrQrFor)
+    {   // worked out once per link
+        xrQrFor = url; xrQr = juce::var();
+        SolutionDSP::QrCode qr;
+        if (url.isNotEmpty() && qr.encode (url)) { juce::Array<juce::var> rows; for (auto& r : qr.rows()) rows.add (r); xrQr = rows; }
+    }
+    o->setProperty ("qr", xrQr);
+    o->setProperty ("tracks", rackLinkBus->activeInstances.load());
+    return juce::var (o);
+}
+
+bool SolutionAudioProcessor::xrAllowedOnSlot (int slot, const juce::String& id) const
+{
+    if (! juce::isPositiveAndBelow (slot, SolutionDSP::RackLinkBus::maxSlots)) return false;
+    const auto& s = rackLinkBus->slots[(size_t) slot];
+    if (! s.active.load()) return false;
+    return SolutionDSP::XrLink::allowed (static_cast<SolutionDSP::ModuleId> (s.moduleId.load()), id);
+}
+
+void SolutionAudioProcessor::xrPublish()
+{
+    if (rackSlot < 0) return;
+    juce::Array<juce::var> list;
+    for (const auto& id : SolutionDSP::XrLink::mainControls (moduleId))
+    {
+        auto* q = apvts.getParameter (id);
+        if (q == nullptr) continue;
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("id", id);
+        o->setProperty ("name", q->getName (28));
+        o->setProperty ("value", q->convertFrom0to1 (q->getValue()));
+        o->setProperty ("norm", q->getValue());
+        o->setProperty ("text", q->getCurrentValueAsText() + (q->getLabel().isNotEmpty() ? " " + q->getLabel() : juce::String()));
+        const auto& r = q->getNormalisableRange();
+        o->setProperty ("min", r.start); o->setProperty ("max", r.end); o->setProperty ("step", r.interval);
+        if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (q)) { juce::Array<juce::var> n; for (auto& x : c->choices) n.add (x); o->setProperty ("choices", n); }
+        else if (dynamic_cast<juce::AudioParameterBool*> (q) != nullptr) o->setProperty ("bool", true);
+        list.add (juce::var (o));
+    }
+    rackLinkBus->slots[(size_t) rackSlot].xrControls = juce::JSON::toString (juce::var (list), true);
+}
+
+juce::String SolutionAudioProcessor::xrScene()
+{
+    juce::Array<juce::var> tracks;
+    auto& bus = *rackLinkBus;
+    for (int i = 0; i < SolutionDSP::RackLinkBus::maxSlots; ++i)
+    {
+        const auto& sl = bus.slots[(size_t) i];
+        if (! sl.active.load()) continue;
+        const auto mod = static_cast<SolutionDSP::ModuleId> (sl.moduleId.load());
+        auto* t = new juce::DynamicObject();
+        const float az = sl.posAz.load(), el = sl.posEl.load(), d = sl.posDist.load();
+        const auto p = SolutionDSP::XrLink::toXyz (az, el, d);
+        auto r1 = [] (float v) { return std::round (v * 1000.0f) / 1000.0f; };
+        t->setProperty ("slot", i);
+        t->setProperty ("self", i == rackSlot);
+        t->setProperty ("module", juce::String (SolutionDSP::moduleDisplayName (mod)));
+        t->setProperty ("name", sl.trackName.isNotEmpty() ? sl.trackName : juce::String (SolutionDSP::moduleDisplayName (mod)) + " " + juce::String (i + 1));
+        t->setProperty ("az", r1 (az)); t->setProperty ("el", r1 (el)); t->setProperty ("dist", r1 (d)); t->setProperty ("width", r1 (sl.posWidth.load()));
+        t->setProperty ("x", r1 (p.x)); t->setProperty ("y", r1 (p.y)); t->setProperty ("z", r1 (p.z));
+        t->setProperty ("lufs", std::round (sl.lufsMom.load() * 10.0f) / 10.0f);
+        t->setProperty ("peak", std::round (sl.truePeak.load() * 10.0f) / 10.0f);
+        t->setProperty ("gr", std::round (sl.gainReduct.load() * 10.0f) / 10.0f);
+        const auto pending = xrPending.find (i);
+        t->setProperty ("pending", pending != xrPending.end());
+        t->setProperty ("controls", sl.xrControls.isNotEmpty() ? juce::JSON::parse (sl.xrControls) : juce::var (juce::Array<juce::var>()));
+        tracks.add (juce::var (t));
+    }
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("v", 1);
+    o->setProperty ("tracks", tracks);
+    o->setProperty ("serving", rackSlot);
+    o->setProperty ("audio", false);          // said plainly on the page: no sound goes over this link
+    o->setProperty ("time", juce::Time::currentTimeMillis());
+    const auto json = juce::JSON::toString (juce::var (o), true);
+    const juce::ScopedLock sl (xrSceneLock);
+    xrSceneJson = json;
+    return json;
+}
+
+void SolutionAudioProcessor::xrMoveTrack (int slot, float x, float y, float z, bool released)
+{
+    juce::ignoreUnused (released);
+    if (! xrOn || ! xrAllowedOnSlot (slot, "stage_azimuth")) return;
+    const auto p = SolutionDSP::XrLink::toPolar (x, y, z);
+    xrPending[slot] = { p.az, p.el, p.dist };      // the newest wins; sent now, or as soon as that track has room
+    xrFlush();
+}
+
+bool SolutionAudioProcessor::xrSetControl (int slot, const juce::String& id, float value)
+{
+    if (! xrOn || ! xrAllowedOnSlot (slot, id)) return false;
+    return requestParamOnSlot (slot, id, value);
+}
+
+void SolutionAudioProcessor::xrFlush()
+{
+    for (auto it = xrPending.begin(); it != xrPending.end();)
+    {
+        const int slot = it->first; const auto v = it->second;
+        const bool there = xrAllowedOnSlot (slot, "stage_azimuth");
+        const bool ok = there && requestParamOnSlot (slot, "stage_azimuth", v[0]) && requestParamOnSlot (slot, "stage_elevation", v[1])
+                              && requestParamOnSlot (slot, "stage_distance", v[2]);
+        it = (ok || ! there) ? xrPending.erase (it) : std::next (it);
+    }
+}
+
+void SolutionAudioProcessor::xrTick()
+{
+    ++xrTicks;
+    // Every instance: while any copy in the session serves a headset, keep this track's main controls on the rack (~7 Hz).
+    if (rackLinkBus->xrServing.load() > 0 && xrTicks % 4 == 0) xrPublish();
+    if (! xrOn) return;
+    xrFlush();
+    if (xrTicks % 2 == 0) xrScene();      // ~15 Hz; the headset polls ~10 Hz
 }

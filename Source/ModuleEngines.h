@@ -59,6 +59,7 @@ namespace SolutionDSP
         std::atomic<float> keyLevel    { 0.0f };     // 0..1 duck key (sources only)
         std::atomic<float> lufsShort   { -70.0f };
         std::atomic<float> truePeak    { -70.0f };
+        std::atomic<float> lufsMom     { -70.0f };   // momentary loudness (400 ms) - the headset's live level
         std::atomic<float> gainReduct  { 0.0f };
         std::atomic<std::uint32_t> heartbeat { 0 };  // bumps every audio block
         std::atomic<int>   unmaskRole  { 0 };        // 0 off, 1 priority, 2 make room
@@ -122,6 +123,7 @@ namespace SolutionDSP
         std::atomic<int> tsGroup { 0 };               // linked group for relative moves: 0 = off, 1-4 = A-D
         juce::String tsSettingsInbox, tsSettingsFrom; // "send settings to other tracks": JSON waiting to be applied, and who sent it
         std::vector<std::pair<juce::String, float>> tsRelInbox;   // relative moves from the linked group (control id, 0..1 delta)
+        juce::String xrControls;                      // headset over Wi-Fi: this track's main controls as JSON (message thread only)
     };
 
     struct RackLinkBus
@@ -137,6 +139,7 @@ namespace SolutionDSP
         std::atomic<float> lufsMomentary   { -60.0f };
         std::atomic<float> truePeakDb      { -60.0f };
         std::atomic<float> suiteGlue       { 0.0f };    // set by The Scope, followed by others
+        std::atomic<int>   xrServing       { 0 };       // instances serving the headset page (others then publish their main controls)
 
         static constexpr int maxSlots = 64;
         std::array<RackSlot, maxSlots> slots;
@@ -159,6 +162,7 @@ namespace SolutionDSP
                     s.pwLocked = false; s.pwLearning = false; s.pwRide = false; s.pwLevelRequest = 0; s.pwScope = false;
                     for (auto& q : s.reqParam) q = -1;
                     s.tsGroup = 0; s.tsSettingsInbox = {}; s.tsSettingsFrom = {}; s.tsRelInbox.clear();
+                    s.lufsMom = -70.0f; s.xrControls = {};
                     return i;
                 }
             }

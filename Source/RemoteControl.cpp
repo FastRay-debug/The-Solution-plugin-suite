@@ -1,4 +1,5 @@
 #include "RemoteControl.h"
+#include "XrLink.h"
 
 namespace SolutionDSP
 {
@@ -138,6 +139,106 @@ juce::String RemoteServer::previewPage()
 </script></body></html>)PAGE";
 }
 
+juce::String RemoteServer::xrCodePage()
+{
+    return R"XR(<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Solution - headset link</title>
+<style>body{margin:0;background:#0b0d10;color:#e5e7eb;font-family:system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
+.card{width:min(92vw,460px);background:#14181e;border:1px solid #2a313b;border-radius:14px;padding:26px;box-sizing:border-box;text-align:center}
+.lab{font-size:12px;letter-spacing:.18em;color:#f59e0b}input{font:700 30px monospace;letter-spacing:.15em;text-transform:uppercase;width:100%;box-sizing:border-box;
+padding:14px;margin:18px 0 12px;border-radius:10px;border:1px solid #3a4350;background:#0b0d10;color:#fff;text-align:center}
+button{font-size:20px;padding:14px 34px;border-radius:10px;border:0;background:#f59e0b;color:#111;font-weight:700}#m{min-height:20px;margin-top:12px;color:#9ca3af;font-size:14px}</style></head>
+<body><div class="card"><div class="lab">THE SOLUTION - HEADSET LINK</div>
+<input id="c" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX">
+<button id="go">OPEN</button><div id="m">Type the code shown in the plug-in (Headset over Wi-Fi panel).</div></div>
+<script>
+const c = document.getElementById('c'), m = document.getElementById('m');
+async function go() {
+  try {
+    const r = await fetch('/vr/code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: c.value }) });
+    if (r.ok) { const j = await r.json(); location.href = j.link; return; }
+    m.textContent = r.status === 429 ? 'Too many wrong codes - wait a minute.' : r.status === 404 ? 'The headset link is off in the plug-in.' : 'Wrong code - check the plug-in.';
+  } catch (e) { m.textContent = 'Can\'t reach the computer - same Wi-Fi?'; }
+}
+document.getElementById('go').onclick = go; c.onkeydown = (e) => { if (e.key === 'Enter') go(); }; c.focus();
+</script></body></html>)XR";
+}
+
+void RemoteServer::handleXr (juce::StreamingSocket& s, const juce::String& method, const juce::String& path, const juce::String& body, const juce::String& requestLine)
+{
+    juce::ignoreUnused (requestLine);
+    juce::String want, code;
+    { const juce::ScopedLock sl (previewLock); want = xrToken; code = xrCode; }
+    if (want.isEmpty()) return respond (s, 404, "text/plain", "not found");
+
+    if ((path == "/vr" || path == "/vr/") && method == "GET") return respond (s, 200, "text/html; charset=utf-8", xrCodePage());
+    if (path == "/vr/code" && method == "POST")
+    {
+        const auto now = juce::Time::getMillisecondCounter();
+        { const juce::ScopedLock sl (previewLock); if (now < xrLockedUntilMs) return respond (s, 429, "application/json", "{\"error\":\"Too many wrong codes - wait a minute\"}"); }
+        const auto typed = XrLink::normaliseCode (juce::JSON::parse (body).getProperty ("code", {}).toString());
+        if (! XrLink::sameSecret (typed, code))
+        {
+            const juce::ScopedLock sl (previewLock);
+            if (++xrFailed >= 5) { xrLockedUntilMs = now + 60000; xrFailed = 0; }
+            return respond (s, 403, "application/json", "{\"error\":\"Wrong code\"}");
+        }
+        { const juce::ScopedLock sl (previewLock); xrFailed = 0; }
+        return respond (s, 200, "application/json", "{\"link\":\"/x/" + want + "/\"}");
+    }
+    if (! path.startsWith ("/x/")) return respond (s, 404, "text/plain", "not found");
+
+    const auto rest = path.substring (3);
+    const auto tok = rest.upToFirstOccurrenceOf ("/", false, false), sub = rest.fromFirstOccurrenceOf ("/", false, false);
+    if (! XrLink::sameSecret (tok, want)) return respond (s, 404, "text/plain", "not found");
+    if (sub.isEmpty() && ! rest.endsWith ("/"))
+    {
+        juce::String head; head << "HTTP/1.1 302 Found\r\nLocation: /x/" << tok << "/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        s.write (head.toRawUTF8(), (int) head.getNumBytesAsUTF8()); return;
+    }
+    if (method == "GET" && sub.isEmpty())
+        return respond (s, 200, "text/html; charset=utf-8", host.xrPage ? host.xrPage() : juce::String ("<!doctype html><title>The Solution - headset</title>"));
+    if (method == "GET" && sub == "xr.js")
+    {
+        juce::MemoryBlock mb;
+        if (! host.xrScript || ! host.xrScript (mb)) return respond (s, 404, "text/plain", "not found");
+        return respondBytes (s, "application/javascript; charset=utf-8", mb, {});
+    }
+    if (method == "GET" && sub == "state")
+    {
+        const auto now = juce::Time::getMillisecondCounter();
+        xrSeen[s.getHostName()] = now;
+        for (auto it = xrSeen.begin(); it != xrSeen.end();) it = now - it->second > 4000 ? xrSeen.erase (it) : std::next (it);
+        xrClientCount = (int) xrSeen.size();
+        return respond (s, 200, "application/json", host.xrState ? host.xrState() : juce::String ("{}"));
+    }
+    if (method == "POST" && (sub == "move" || sub == "param"))
+    {
+        const auto json = juce::JSON::parse (body);
+        const int slot = json.getProperty ("slot", -1);
+        if (! juce::isPositiveAndBelow (slot, 64)) return respond (s, 400, "application/json", "{\"error\":\"slot needed\"}");
+        if (sub == "move")
+        {
+            const float x = (float) json.getProperty ("x", 0.0), y = (float) json.getProperty ("y", 0.0), z = (float) json.getProperty ("z", 0.0);
+            const bool released = (bool) json.getProperty ("end", false);
+            if (! std::isfinite (x) || ! std::isfinite (y) || ! std::isfinite (z) || ! json.hasProperty ("x") || ! json.hasProperty ("z"))
+                return respond (s, 400, "application/json", "{\"error\":\"x, y, z needed\"}");
+            if (! host.xrAllowed || ! host.xrAllowed (slot, "stage_azimuth")) return respond (s, 404, "application/json", "{\"error\":\"no such track\"}");
+            if (host.xrMove && host.runOnMessageThread)
+                host.runOnMessageThread ([fn = host.xrMove, slot, x, y, z, released] { fn (slot, x, y, z, released); });
+            return respond (s, 200, "application/json", "{\"ok\":true}");
+        }
+        const auto id = json.getProperty ("id", {}).toString().substring (0, 64);
+        const float value = (float) json.getProperty ("value", 0.0);
+        if (id.isEmpty() || ! std::isfinite (value) || ! json.hasProperty ("value")) return respond (s, 400, "application/json", "{\"error\":\"id and value needed\"}");
+        if (! host.xrAllowed || ! host.xrAllowed (slot, id)) return respond (s, 403, "application/json", "{\"error\":\"a headset can only change the main controls and the position\"}");
+        if (host.xrParam && host.runOnMessageThread)
+            host.runOnMessageThread ([fn = host.xrParam, slot, id, value] { fn (slot, id, value); });
+        return respond (s, 200, "application/json", "{\"ok\":true}");
+    }
+    respond (s, 404, "text/plain", "not found");
+}
+
 juce::String RemoteServer::findLanAddress()
 {
     juce::String fallback;
@@ -169,6 +270,7 @@ void RemoteServer::stop()
     signalThreadShouldExit();
     listener.close();                // unblocks waitForNextConnection
     stopThread (2000);
+    xrSeen.clear(); xrClientCount = 0;
     port = 0;
     tokens.clear();
     pairedCount = 0;
@@ -315,6 +417,10 @@ void RemoteServer::handle (juce::StreamingSocket& s)
         }
         return respond (s, 404, "text/plain", "not found");
     }
+
+    // Headset over Wi-Fi: its own token (the link) or the short code form; off = 404. Never the paired remote API.
+    if (path == "/vr" || path.startsWith ("/vr/") || path.startsWith ("/x/"))
+        return handleXr (s, method, path, body, requestLine);
 
     if (method == "GET" && (path == "/" || path == "/index.html"))
         return respond (s, 200, "text/html; charset=utf-8", host.getPage ? host.getPage() : juce::String ("<h1>The Solution</h1>"));

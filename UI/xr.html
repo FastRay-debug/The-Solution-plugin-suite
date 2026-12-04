@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>The Solution - headset view</title>
+<!-- Served by the plug-in on your local network only (Headset over Wi-Fi). No sound and no transport go over this page:
+     it shows the session's Solution tracks in 3D, moves them and turns their main controls. -->
+<style>
+  :root { --bg:#07090C; --panel:rgba(17,22,29,.92); --text:#e5e7eb; --mute:#9ca3af; --accent:#F59E0B; --accent2:#38BDF8; --bad:#EF4444; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; overflow:hidden; }
+  #c { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  #ui { position:fixed; inset:0; display:flex; justify-content:space-between; align-items:stretch; gap:12px; padding:12px; box-sizing:border-box; pointer-events:none; }
+  #left { display:flex; flex-direction:column; gap:10px; max-width:430px; min-width:0; }
+  #left .spacer { flex:1; }
+  .box { pointer-events:auto; background:var(--panel); border:1px solid #2a313b; border-radius:10px; padding:10px 12px; box-sizing:border-box; font-size:13px; line-height:1.4; overflow-wrap:anywhere; }
+  #top b { color:var(--accent); letter-spacing:.14em; font-size:12px; display:block; }
+  #status { color:var(--mute); font-size:12px; display:block; margin-top:2px; }
+  #note { display:none; }
+  #note.show { display:block; }
+  #note.warn { border-color:#7c5a17; }
+  #note code { color:var(--accent2); user-select:all; }
+  #note ol { margin:6px 0 0; padding-left:18px; }
+  #btns { display:flex; flex-wrap:wrap; gap:8px; pointer-events:auto; }
+  #btns button { font:700 15px system-ui,sans-serif; padding:12px 18px; border-radius:10px; border:0; background:var(--accent); color:#111; cursor:pointer; }
+  #btns button.alt { background:#1f2937; color:var(--text); border:1px solid #374151; }
+  #btns button[hidden] { display:none; }
+  #help { color:var(--mute); font-size:12px; }
+  #panel { width:300px; max-height:100%; overflow:auto; display:flex; flex-direction:column; gap:8px; }
+  #panel h2 { margin:0; font-size:16px; color:var(--text); }
+  #pmod { color:var(--accent); font-size:11px; letter-spacing:.12em; text-transform:uppercase; }
+  #ppos { color:var(--accent2); font:12px ui-monospace,monospace; }
+  .ctl { display:flex; flex-direction:column; gap:2px; }
+  .ctl .row { display:flex; justify-content:space-between; gap:8px; font-size:12px; }
+  .ctl .row span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ctl .row span:last-child { color:var(--accent2); white-space:nowrap; font-family:ui-monospace,monospace; }
+  .ctl input[type=range] { width:100%; accent-color:var(--accent); margin:0; height:26px; }
+  .ctl select { width:100%; background:#0b0d10; color:var(--text); border:1px solid #374151; border-radius:6px; padding:6px; }
+  #pfoot { color:var(--mute); font-size:11px; border-top:1px solid #2a313b; padding-top:6px; }
+  #labels { position:fixed; inset:0; pointer-events:none; overflow:hidden; }
+  .lbl { position:absolute; left:0; top:0; padding:2px 6px 3px; border-radius:6px; background:rgba(7,9,12,.78); border:1px solid #2a313b; font-size:11px; line-height:1.25; white-space:nowrap; color:var(--text); }
+  .lbl.focus { border-color:var(--accent); }
+  .lbl i { display:block; height:3px; margin-top:2px; background:#10B981; border-radius:2px; width:0; }
+  .lbl em { font-style:normal; color:var(--mute); }
+  @media (max-width:760px) {
+    #ui { flex-direction:column; justify-content:flex-start; }
+    #left { max-width:none; }
+    #left .spacer { display:none; }
+    #help { display:none; }
+    #panel { width:auto; max-height:42vh; margin-top:auto; }
+  }
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<div id="ui">
+  <div id="left">
+    <div class="box" id="top"><b>THE SOLUTION · HEADSET VIEW</b><span id="status">Connecting…</span></div>
+    <div class="box" id="note"></div>
+    <div id="btns"><button id="enterVr" hidden>ENTER VR</button><button id="enterAr" class="alt" hidden>PASSTHROUGH</button></div>
+    <div class="spacer"></div>
+    <div class="box" id="help">Drag a track to move it (Shift-drag or two fingers up / down = higher / lower) · drag empty space to look around · wheel or pinch = zoom · click a track for its controls · Tab = next track</div>
+  </div>
+  <div class="box" id="panel">
+    <div id="pmod"></div>
+    <h2 id="pname">No track yet</h2>
+    <div id="ppos"></div>
+    <div id="pctl"></div>
+    <div id="pfoot">No sound goes to this page - you hear the mix in the studio as always (The Crate's phone monitor can play the artist cue mix in a browser, about 0.3 s late). The headset never touches play / stop.</div>
+  </div>
+</div>
+<script src="xr.js"></script>
+</body></html>

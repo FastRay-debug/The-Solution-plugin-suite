@@ -27,6 +27,7 @@
 #include <cstdlib>
 #include <new>
 #include <random>
+#include <mutex>
 
 //==============================================================================
 // Allocation tracker: counts heap allocations made while `trackAllocs` is on.
@@ -5158,9 +5159,230 @@ static void testDiagnostics()
     std::printf ("  done\n");
 }
 
+
+//==============================================================================
+// Headset over Wi-Fi (4 Dec 2026): position mapping, controls a headset may write, short code, token routes, moves and
+// control changes from the page through the remote server into the right track.
+static float realParam (SolutionAudioProcessor& p, const char* id) { auto* q = p.apvts.getParameter (id); return q->convertFrom0to1 (q->getValue()); }
+static void runBlocks (SolutionAudioProcessor& p, float amp, int blocks)
+{
+    juce::MidiBuffer midi;
+    static int phase = 0;
+    for (int k = 0; k < blocks; ++k)
+    {
+        juce::AudioBuffer<float> b (2, 512);
+        for (int i = 0; i < 512; ++i) { const float v = amp * std::sin ((float) (phase + i) * 2.0f * juce::MathConstants<float>::pi * 220.0f / 48000.0f); b.setSample (0, i, v); b.setSample (1, i, v); }
+        phase += 512;
+        p.processBlock (b, midi);
+    }
+}
+
+static void testXrLink()
+{
+    std::printf ("== Headset over Wi-Fi (VR page on the local network)\n");
+    namespace X = SolutionDSP::XrLink;
+    {   // where a track sits around the listener, in metres (x right, y up, -z ahead), and back
+        auto near = [] (X::Vec3 v, float x, float y, float z) { return std::abs (v.x - x) < 1e-3f && std::abs (v.y - y) < 1e-3f && std::abs (v.z - z) < 1e-3f; };
+        EXPECT (near (X::toXyz (0, 0, 2), 0, 0, -2), "front, 2 m = straight ahead");
+        EXPECT (near (X::toXyz (90, 0, 3), 3, 0, 0) && near (X::toXyz (-90, 0, 3), -3, 0, 0), "+90 = right, -90 = left");
+        EXPECT (near (X::toXyz (180, 0, 1), 0, 0, 1), "180 = behind");
+        EXPECT (near (X::toXyz (0, 90, 4), 0, 4, 0), "elevation 90 = straight up");
+        EXPECT (near (X::toXyz (0, 0, 0.1f), 0, 0, -0.5f) && near (X::toXyz (0, 0, 99.0f), 0, 0, -40.0f), "distance clamped to the parameter's 0.5-40 m");
+        int bad = 0;
+        for (float az = -175.0f; az <= 180.0f; az += 25.0f)
+            for (float el = -80.0f; el <= 80.0f; el += 20.0f)
+                for (float d : { 0.5f, 1.3f, 2.0f, 7.5f, 40.0f })
+                {
+                    const auto v = X::toXyz (az, el, d); const auto p = X::toPolar (v.x, v.y, v.z);
+                    float da = std::abs (p.az - az); da = std::min (da, 360.0f - da);
+                    if (da > 0.01f || std::abs (p.el - el) > 0.01f || std::abs (p.dist - d) > 1e-3f) ++bad;
+                }
+        EXPECT (bad == 0, "round trip az / el / dist -> metres -> back (%d off)", bad);
+        const auto up = X::toPolar (0, 3, 0);
+        EXPECT (up.az == 0.0f && std::abs (up.el - 90.0f) < 1e-3f && std::abs (up.dist - 3.0f) < 1e-4f, "straight up keeps az 0");
+        const auto p0 = X::toPolar (0, 0, 0), pf = X::toPolar (100, 0, 0), pn = X::toPolar (std::nanf (""), 0, 0);
+        EXPECT (p0.dist == 0.5f && pf.dist == 40.0f && std::abs (pf.az - 90.0f) < 1e-3f && pn.dist == 2.0f && pn.az == 0.0f, "hand at the head / far away / NaN clamp safely");
+    }
+    {   // what a headset may write: the module's main controls + position, nothing else (no transport, presets, monitoring)
+        EXPECT (X::allowed (ModuleId::Bunker, "bunker_sub") && X::allowed (ModuleId::Crate, "crate_beat_level") && X::allowed (ModuleId::PitWall, "pw_trim"), "main controls allowed");
+        EXPECT (X::allowed (ModuleId::Void, "stage_azimuth") && X::allowed (ModuleId::Void, "stage_distance") && X::allowed (ModuleId::Void, "stage_width"), "position allowed on every module");
+        EXPECT (! X::allowed (ModuleId::Bunker, "crate_beat_level") && ! X::allowed (ModuleId::Stage, "motion_on") && ! X::allowed (ModuleId::Crate, "safe_bounce")
+                && ! X::allowed (ModuleId::Crate, "binaural_mode") && ! X::allowed (ModuleId::Stage, ""), "anything else refused");
+        int missing = 0;
+        for (const auto& [name, id] : modules)
+        {
+            SolutionAudioProcessor p (name);
+            for (const auto& c : X::mainControls (id)) if (p.apvts.getParameter (c) == nullptr) { ++missing; std::printf ("  no parameter %s in %s\n", c.toRawUTF8(), name); }
+            for (const auto& c : X::positionControls()) if (p.apvts.getParameter (c) == nullptr) ++missing;
+        }
+        EXPECT (missing == 0, "every main control on the headset panel is a real parameter (%d missing)", missing);
+    }
+    {   // the short code
+        const auto c1 = X::makeShortCode(), c2 = X::makeShortCode();
+        EXPECT (c1.length() == 8 && c1.containsOnly ("ABCDEFGHJKMNPQRSTUVWXYZ23456789") && c1 != c2, "8 characters, no look-alikes, random");
+        EXPECT (X::normaliseCode ("ab2c-d3ef ") == "AB2CD3EF" && X::prettyCode ("AB2CD3EF") == "AB2C-D3EF", "typed code normalised (case, dash, spaces)");
+        EXPECT (X::sameSecret ("ABC", "ABC") && ! X::sameSecret ("ABC", "ABD") && ! X::sameSecret ("", "") && ! X::sameSecret ("AB", "ABC"), "secret compare");
+    }
+
+    // Three tracks in one session; the first serves the headset page.
+    SolutionAudioProcessor a ("TheStage"), b ("TheBunker"), c ("TheVoid");
+    for (auto* p : { &a, &b, &c }) p->prepareToPlay (48000.0, 512);
+    auto& bus = a.getRackBus();
+    bus.slots[(size_t) a.getRackSlot()].trackName = "Lead Vocal"; bus.slots[(size_t) b.getRackSlot()].trackName = "808";
+    a.remoteExecutor = [] (std::function<void()> fn) { fn(); };
+    setParam (b, "stage_azimuth", 90.0f); setParam (b, "stage_distance", 3.0f); setParam (b, "stage_elevation", 0.0f);
+    setParam (b, "bunker_sub", 4.0f);
+    runBlocks (a, 0.0f, 2); runBlocks (b, 0.5f, 100); runBlocks (c, 0.0f, 100);     // ~1 s: b loud, c silent
+
+    // Off by default: the phone remote can run without any headset route
+    EXPECT (! a.xrLinkOn() && bus.xrServing.load() == 0, "headset link is off by default");
+    EXPECT (a.startRemote ("127.0.0.1"), "remote started");
+    {
+        const int port0 = a.getRemote()->getPort();
+        EXPECT (http (port0, "GET", "/vr").status == 404 && http (port0, "GET", "/x/0123456789abcdef0123456789abcdef/state").status == 404, "link off: /vr and /x/ answer 404");
+        a.stopRemote();
+    }
+
+    EXPECT (a.xrLink (true, "127.0.0.1").startsWith ("OK:"), "headset link on");
+    EXPECT (bus.xrServing.load() == 1, "the session knows a copy serves a headset");
+    const int port = a.getRemote()->getPort();
+    EXPECT (port == SolutionAudioProcessor::xrPort, "the headset port is the fixed one (%d) so the one-time browser setting keeps working", port);
+    auto st = a.xrLinkState();
+    const auto url = st["url"].toString(), tok = url.fromFirstOccurrenceOf ("/x/", false, false).upToFirstOccurrenceOf ("/", false, false);
+    const auto path = "/x/" + tok + "/";
+    EXPECT ((bool) st["on"] && tok.length() == 32 && st["shortUrl"].toString().endsWith (":" + juce::String (port) + "/vr"), "full link with a 128-bit token + short address");
+    EXPECT (st["code"].toString().length() == 9 && st["code"].toString()[4] == '-' && st["origin"].toString() == "http://" + SolutionDSP::RemoteServer::findLanAddress() + ":" + juce::String (port), "code shown as XXXX-XXXX, origin for the browser setting");
+    EXPECT (st["qr"].size() >= 21, "QR code for the link");
+
+    EXPECT (http (port, "GET", "/x/0123456789abcdef0123456789abcdef/state").status == 404 && http (port, "GET", "/x/" + tok.substring (1) + "/state").status == 404, "wrong token = 404");
+    EXPECT (http (port, "GET", "/x/" + tok).status == 302 && http (port, "GET", path).status == 200, "page served (redirect to the slash)");
+    EXPECT (http (port, "GET", "/api/state", {}, tok).status == 401, "the headset token doesn't open the paired remote API");
+    EXPECT (http (port, "POST", path + "cmd", R"({"cmd":"play"})").status == 404 && http (port, "POST", path + "transport", R"({"play":true})").status == 404, "no transport / command route on the headset link");
+
+    for (int i = 0; i < 4; ++i) { a.xrTick(); b.xrTick(); c.xrTick(); }       // every copy publishes its main controls
+    a.xrScene();
+    {
+        const auto r = http (port, "GET", path + "state");
+        const auto j = juce::JSON::parse (r.body);
+        juce::var tb, ta, tc;
+        if (auto* arr = j["tracks"].getArray()) for (auto& t : *arr) { const int sl = t["slot"]; if (sl == b.getRackSlot()) tb = t; if (sl == a.getRackSlot()) ta = t; if (sl == c.getRackSlot()) tc = t; }
+        EXPECT (r.status == 200 && j["tracks"].size() == 3 && ! (bool) j["audio"], "scene lists the session's 3 tracks, no audio");
+        EXPECT ((bool) ta["self"] && ta["name"].toString() == "Lead Vocal" && tb["name"].toString() == "808" && tb["module"].toString() == "The Bunker", "names, modules, which one serves");
+        EXPECT (std::abs ((float) tb["x"] - 3.0f) < 0.01f && std::abs ((float) tb["z"]) < 0.01f && std::abs ((float) tb["az"] - 90.0f) < 0.1f, "real position: 3 m to the right (x %.3f z %.3f)", (float) tb["x"], (float) tb["z"]);
+        EXPECT ((float) tb["lufs"] > -20.0f && (float) tc["lufs"] < -60.0f, "live levels: loud %.1f, silent %.1f LUFS", (float) tb["lufs"], (float) tc["lufs"]);
+        bool sub = false;
+        if (auto* arr = tb["controls"].getArray()) for (auto& k : *arr) if (k["id"].toString() == "bunker_sub" && std::abs ((float) k["value"] - 4.0f) < 0.05f && k["name"].toString().isNotEmpty()) sub = true;
+        EXPECT (sub && tb["controls"].size() == X::mainControls (ModuleId::Bunker).size(), "the other track's main controls with their values");
+        EXPECT (a.getRemote()->getXrClients() == 1, "one headset / browser counted");
+    }
+
+    // Grab and move another track: metres from the page -> that track's azimuth / elevation / distance
+    const auto bs = juce::String (b.getRackSlot());
+    EXPECT (http (port, "POST", path + "move", "{\"slot\":" + bs + ",\"x\":0,\"y\":0,\"z\":-5}").status == 200, "move accepted");
+    b.pollSessionRequests();
+    EXPECT (std::abs (realParam (b, "stage_azimuth")) < 0.2f && std::abs (realParam (b, "stage_distance") - 5.0f) < 0.05f && std::abs (realParam (b, "stage_elevation")) < 0.2f,
+            "moved to 5 m straight ahead (az %.1f d %.2f)", realParam (b, "stage_azimuth"), realParam (b, "stage_distance"));
+    http (port, "POST", path + "move", "{\"slot\":" + bs + ",\"x\":-2,\"y\":2,\"z\":0,\"end\":true}");
+    b.pollSessionRequests();
+    EXPECT (std::abs (realParam (b, "stage_azimuth") + 90.0f) < 0.2f && std::abs (realParam (b, "stage_elevation") - 45.0f) < 0.2f && std::abs (realParam (b, "stage_distance") - 2.83f) < 0.05f,
+            "moved up-left (az %.1f el %.1f d %.2f)", realParam (b, "stage_azimuth"), realParam (b, "stage_elevation"), realParam (b, "stage_distance"));
+    http (port, "POST", path + "move", "{\"slot\":" + juce::String (a.getRackSlot()) + ",\"x\":1,\"y\":0,\"z\":-1}");
+    EXPECT (std::abs (realParam (a, "stage_azimuth") - 45.0f) < 0.2f && std::abs (realParam (a, "stage_distance") - 1.414f) < 0.02f, "the serving track itself moves too");
+    http (port, "POST", path + "move", "{\"slot\":" + bs + ",\"x\":0,\"y\":0,\"z\":-500}");
+    b.pollSessionRequests();
+    EXPECT (std::abs (realParam (b, "stage_distance") - 40.0f) < 0.05f, "a throw past 40 m stops at 40 m");
+    EXPECT (http (port, "POST", path + "move", "{\"slot\":" + bs + ",\"x\":1}").status == 400 && http (port, "POST", path + "move", R"({"x":1,"y":0,"z":1})").status == 400, "move without x / z or slot refused");
+    {   int free = -1; for (int i = 0; i < SolutionDSP::RackLinkBus::maxSlots; ++i) if (! bus.slots[(size_t) i].active.load()) { free = i; break; }
+        EXPECT (free >= 0 && http (port, "POST", path + "move", "{\"slot\":" + juce::String (free) + ",\"x\":1,\"y\":0,\"z\":1}").status == 404, "moving a track that isn't there = 404"); }
+
+    // A full request queue on that track: the move waits, then goes through (newest position wins)
+    for (int i = 0; i < SolutionDSP::RackSlot::maxRequests; ++i) a.requestParamOnSlot (b.getRackSlot(), "stage_width", 1.0f);
+    http (port, "POST", path + "move", "{\"slot\":" + bs + ",\"x\":0,\"y\":0,\"z\":-1}");
+    http (port, "POST", path + "move", "{\"slot\":" + bs + ",\"x\":0,\"y\":0,\"z\":-7}");
+    a.xrScene();
+    {   bool waiting = false; const auto j = juce::JSON::parse (http (port, "GET", path + "state").body);
+        if (auto* arr = j["tracks"].getArray()) for (auto& t : *arr) if ((int) t["slot"] == b.getRackSlot()) waiting = (bool) t["pending"];
+        EXPECT (waiting, "scene shows the move waiting"); }
+    b.pollSessionRequests(); a.xrTick(); b.pollSessionRequests();
+    EXPECT (std::abs (realParam (b, "stage_distance") - 7.0f) < 0.05f, "the waiting move arrives once there's room (d %.2f)", realParam (b, "stage_distance"));
+
+    // The floating panel: main controls through the same path; anything else refused
+    EXPECT (http (port, "POST", path + "param", "{\"slot\":" + bs + ",\"id\":\"bunker_sub\",\"value\":7.5}").status == 200, "control change accepted");
+    b.pollSessionRequests();
+    EXPECT (std::abs (realParam (b, "bunker_sub") - 7.5f) < 0.05f, "the other track's main control changed (%.2f)", realParam (b, "bunker_sub"));
+    EXPECT (http (port, "POST", path + "param", "{\"slot\":" + bs + ",\"id\":\"motion_on\",\"value\":1}").status == 403
+            && http (port, "POST", path + "param", "{\"slot\":" + bs + ",\"id\":\"crate_beat_level\",\"value\":0}").status == 403, "not a main control of that track = 403");
+    EXPECT (http (port, "POST", path + "param", "{\"slot\":" + bs + ",\"id\":\"bunker_sub\"}").status == 400, "no value = 400");
+    b.pollSessionRequests();
+    EXPECT (realParam (b, "motion_on") < 0.5f, "refused change didn't happen");
+    EXPECT (http (port, "POST", "/x/0123456789abcdef0123456789abcdef/param", "{\"slot\":" + bs + ",\"id\":\"bunker_sub\",\"value\":1}").status == 404, "wrong token can't write");
+
+    // Short address + code
+    EXPECT (http (port, "GET", "/vr").status == 200 && http (port, "GET", "/vr").body.contains ("HEADSET LINK"), "short address page");
+    const auto code = st["code"].toString();
+    const auto good = http (port, "POST", "/vr/code", "{\"code\":\"" + code.toLowerCase().removeCharacters ("-") + "\"}");
+    EXPECT (good.status == 200 && juce::JSON::parse (good.body)["link"].toString() == path, "right code (any case, no dash) gives the link");
+    for (int i = 0; i < 5; ++i) http (port, "POST", "/vr/code", R"({"code":"AAAA-AAAA"})");
+    EXPECT (http (port, "POST", "/vr/code", "{\"code\":\"" + code + "\"}").status == 429, "5 wrong codes lock the form");
+    EXPECT (a.xrNewCode().startsWith ("OK:"), "new code");
+    const auto st2 = a.xrLinkState(); const auto tok2 = st2["url"].toString().fromFirstOccurrenceOf ("/x/", false, false).upToFirstOccurrenceOf ("/", false, false);
+    EXPECT (tok2 != tok && http (port, "GET", path + "state").status == 404 && http (port, "GET", "/x/" + tok2 + "/state").status == 200, "new code: old link dead, new one works");
+    EXPECT (http (port, "POST", "/vr/code", "{\"code\":\"" + st2["code"].toString() + "\"}").status == 200, "new code accepted (lock cleared)");
+
+    // Off: the server it started stops, the session forgets
+    EXPECT (a.xrLink (false).startsWith ("OK:") && ! a.xrLinkOn() && bus.xrServing.load() == 0, "headset link off");
+    EXPECT (http (port, "GET", "/vr").status == 0, "server stopped with the link");
+
+    {   // The Crate's phone link and the headset share one server: turning the phone link off keeps the headset working
+        SolutionAudioProcessor d ("TheCrate"); d.prepareToPlay (48000.0, 512);
+        EXPECT (d.cratePhoneLink (true).startsWith ("OK:"), "phone link on");
+        EXPECT (d.xrLink (true).startsWith ("OK:"), "headset link on the same server");
+        const auto u = d.xrLinkState()["url"].toString(); const int pd = d.getRemote()->getPort();
+        d.xrScene();
+        d.cratePhoneLink (false);
+        EXPECT (d.getRemote()->isRunning() && http (pd, "GET", u.fromFirstOccurrenceOf (":" + juce::String (pd), false, false) + "state").status == 200, "phone link off, headset still served");
+        d.xrLink (false);
+        EXPECT (! d.getRemote()->isRunning(), "both off: the server they started stops");
+    }
+    std::printf ("  done\n");
+}
+
+// SUITE_XR_SERVE=<seconds>: serve the headset page from three live tracks for the headless browser test (tests/ui_xr_page.py).
+// The page comes from SOLUTION_UI_DIR (the repo's UI folder). Prints "XR_PATH <path> PORT <port> SLOTS a b c".
+static int serveXr (int seconds)
+{
+    SolutionAudioProcessor a ("TheStage"), b ("TheBunker"), c ("TheCrate");
+    for (auto* p : { &a, &b, &c }) p->prepareToPlay (48000.0, 512);
+    auto& bus = a.getRackBus();
+    bus.slots[(size_t) a.getRackSlot()].trackName = "Lead Vocal"; bus.slots[(size_t) b.getRackSlot()].trackName = "808 Bass"; bus.slots[(size_t) c.getRackSlot()].trackName = "Beat";
+    setParam (a, "stage_azimuth", -30.0f); setParam (a, "stage_distance", 2.0f);
+    setParam (b, "stage_azimuth", 60.0f); setParam (b, "stage_elevation", 10.0f); setParam (b, "stage_distance", 3.0f);
+    setParam (c, "stage_azimuth", -100.0f); setParam (c, "stage_distance", 4.0f);
+    std::mutex m; std::vector<std::function<void()>> q;
+    a.remoteExecutor = [&] (std::function<void()> fn) { const std::lock_guard<std::mutex> l (m); q.push_back (std::move (fn)); };
+    // SUITE_XR_ALL=1 listens on every interface too, so the test can also open the page from the LAN address (not a secure page)
+    if (! a.xrLink (true, std::getenv ("SUITE_XR_ALL") != nullptr ? juce::String() : juce::String ("127.0.0.1")).startsWith ("OK:")) { std::printf ("XR_FAIL\n"); return 1; }
+    const auto url = a.xrLinkState()["url"].toString();
+    std::printf ("XR_PATH /x/%s PORT %d SLOTS %d %d %d CODE %s ORIGIN %s\n", url.fromFirstOccurrenceOf ("/x/", false, false).toRawUTF8(), a.getRemote()->getPort(),
+                 a.getRackSlot(), b.getRackSlot(), c.getRackSlot(), a.xrLinkState()["code"].toString().toRawUTF8(), a.xrLinkState()["origin"].toString().toRawUTF8());
+    std::fflush (stdout);
+    const auto until = juce::Time::getMillisecondCounter() + (juce::uint32) seconds * 1000u;
+    while (juce::Time::getMillisecondCounter() < until)
+    {
+        std::vector<std::function<void()>> now; { const std::lock_guard<std::mutex> l (m); now.swap (q); }
+        for (auto& fn : now) fn();
+        runBlocks (a, 0.1f, 2); runBlocks (b, 0.5f, 2); runBlocks (c, 0.02f, 2);
+        for (auto* p : { &a, &b, &c }) { p->pollSessionRequests(); p->xrTick(); }
+        juce::Thread::sleep (20);
+    }
+    a.xrLink (false);
+    return 0;
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
+    if (auto* xs = std::getenv ("SUITE_XR_SERVE")) return serveXr (std::atoi (xs));
     testEngines();
     testProcessorState();
     testPresets();
@@ -5230,6 +5452,7 @@ int main()
     testInnerspaceCore();
     testSpeakerSetsAndAtmos();
     testBusiness();
+    testXrLink();
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

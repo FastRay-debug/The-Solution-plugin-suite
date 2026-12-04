@@ -96,6 +96,8 @@ if(BUNDLE_SKINS)
         UI/index.html
         UI/remote.html
         UI/stage3d.bundle.js
+        UI/xr.html
+        UI/xr.bundle.js
         UI/modules/bunker_chassis.webp
         UI/modules/bunker_board.webp
         UI/modules/bunker_lid.webp
@@ -264,6 +266,8 @@ else()
         UI/index.html
         UI/remote.html
         UI/stage3d.bundle.js
+        UI/xr.html
+        UI/xr.bundle.js
         UI/modules/bunker_chassis.webp
         UI/modules/bunker_board.webp
         UI/modules/bunker_lid.webp
