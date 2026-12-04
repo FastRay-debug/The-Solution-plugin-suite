@@ -3221,10 +3221,10 @@ static void testUnit3D()
     const auto models = juce::File (__FILE__).getParentDirectory().getParentDirectory().getChildFile ("packaging/3d/models");
     if (models.isDirectory())
     {
-        const char* units[] = { "stage", "land", "loft", "orbit", "bridge", "void", "anchor", "aether", "mosaic", "innerspace", "scope", "bunker", "crate", "matrix" };
+        const char* units[] = { "stage", "land", "loft", "orbit", "bridge", "void", "anchor", "aether", "mosaic", "innerspace", "scope", "bunker", "crate", "matrix", "pitwall" };
         int ok = 0; for (auto u : units) { auto f = models.getChildFile (juce::String (u) + ".glb"); juce::MemoryBlock mb;
                                            if (f.loadFileAsData (mb) && mb.getSize() > 100000 && std::memcmp (mb.getData(), "glTF", 4) == 0) ++ok; }
-        EXPECT (ok == 14, "3D: all 14 unit models are in packaging/3d/models (%d)", ok);
+        EXPECT (ok == 15, "3D: all 15 unit models are in packaging/3d/models (%d)", ok);
     }
 }
 

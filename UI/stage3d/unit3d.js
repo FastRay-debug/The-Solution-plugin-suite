@@ -4,6 +4,7 @@
 // Live controls: each model was built facing the camera of its photo, so the faceplate's knob and switch sockets were matched
 // onto it (unit3d_anchors.json). opts.controls gives the knobs (drag / wheel / double-click) and switches (click) that sit there,
 // in the faceplate's own order; they follow the model as it turns and hide when they face away or something is in front.
+// opts.controls.meters (optional) are read-only dials on the model (The Pit Wall's VU): a needle that follows get() 0..1.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -107,14 +108,21 @@ function buildControls(c, opts, model) {
   };
   (a.k || []).forEach((an, i) => { if (ctl.knobs[i]) mk(an, 'k', i); });
   (a.t || []).forEach((an, i) => { if (ctl.toggles[i]) mk(an, 't', i); });
+  (a.d || []).forEach((an, i) => { if (ctl.meters && ctl.meters[i]) mk(an, 'd', i); });
   const svg = (n) => `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="rgba(0,0,0,.55)" stroke-width="7" stroke-dasharray="127 170" transform="rotate(135 32 32)"/>`
     + `<circle cx="32" cy="32" r="27" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(n * 127).toFixed(1)} 170" transform="rotate(135 32 32)"/></svg>`;
+  const dial = (n) => { const ang = (-50 + 100 * n) * Math.PI / 180, x = 32 + 24 * Math.sin(ang), y = 44 - 24 * Math.cos(ang);
+    return `<svg viewBox="0 0 64 64"><path d="M13.6 28.6 A24 24 0 0 1 50.4 28.6" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="4"/>`
+      + `<path d="M39.7 21.3 A24 24 0 0 1 50.4 28.6" fill="none" stroke="#e0402a" stroke-width="4"/>`
+      + `<line x1="32" y1="44" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/><circle cx="32" cy="44" r="3" fill="var(--accent)"/></svg>`; };
   const show = (it) => {
+    if (it.kind === 'd') { const m = ctl.meters[it.i], n = Math.round(Math.min(1, Math.max(0, m.get())) * 200) / 200; if (it.lastN !== n) { it.lastN = n; it.el.innerHTML = dial(n); } it.el.setAttribute('data-tip', m.label + ': ' + m.text()); return; }
     if (it.kind === 'k') { const k = ctl.knobs[it.i], n = k.get(); if (it.lastN !== n) { it.lastN = n; it.el.innerHTML = svg(n); } it.el.setAttribute('data-tip', k.label + ': ' + k.text() + ' · drag up / down (Shift = fine), wheel, double-click = default'); }
     else { const t = ctl.toggles[it.i], on = !!t.on(); it.el.classList.toggle('on', on); it.el.setAttribute('data-tip', t.label + (on ? ': ON' : ': off') + ' · click'); }
   };
   items.forEach((it) => {
     show(it);
+    if (it.kind === 'd') { it.el.addEventListener('pointerdown', (e) => e.stopPropagation()); return; }   // a meter: look only
     if (it.kind === 'k') {
       const k = ctl.knobs[it.i];
       it.el.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); it.el.setPointerCapture(e.pointerId); it.drag = { y: e.clientY, n: k.get() }; it.el.classList.add('turning'); });
@@ -130,7 +138,8 @@ function buildControls(c, opts, model) {
       it.el.addEventListener('dblclick', (e) => e.stopPropagation());
     }
   });
-  c.ctlTimer = setInterval(() => items.forEach(show), 250);              // the DAW, MIDI or the faceplate moved something
+  c.ctlTimer = setInterval(() => items.forEach((it) => { if (it.kind !== 'd') show(it); }), 250);   // the DAW, MIDI or the faceplate moved something
+  if (items.some((it) => it.kind === 'd')) c.meterTimer = setInterval(() => items.forEach((it) => { if (it.kind === 'd' && !it.hidden && !it.blocked) show(it); }), 50);   // meters move with the music
   const v = new THREE.Vector3(), toCam = new THREE.Vector3(), side = new THREE.Vector3();
   c.placeCtl = () => {
     const w = c.host.clientWidth, h = c.host.clientHeight, on = c.ctlOn !== false;
@@ -139,7 +148,7 @@ function buildControls(c, opts, model) {
       const facing = it.n.dot(toCam);
       v.copy(it.p).project(c.cam);
       side.copy(toCam).cross(c.cam.up).normalize().multiplyScalar(it.r).add(it.p).project(c.cam);
-      const rad = Math.max(it.kind === 'k' ? 9 : 6, Math.hypot((side.x - v.x) * w / 2, (side.y - v.y) * h / 2) * (it.kind === 'k' ? 1.25 : 0.9));
+      const rad = Math.max(it.kind === 't' ? 6 : 9, Math.hypot((side.x - v.x) * w / 2, (side.y - v.y) * h / 2) * (it.kind === 't' ? 0.9 : it.kind === 'd' ? 1.0 : 1.25));
       it.hidden = !on || facing < 0.12 || v.z > 1;
       it.el.style.display = it.hidden || it.blocked ? 'none' : '';
       it.el.style.left = ((v.x + 1) / 2 * w - rad) + 'px'; it.el.style.top = ((1 - v.y) / 2 * h - rad) + 'px';
@@ -174,7 +183,7 @@ function state() {
 
 function close() {
   if (!cur) return;
-  const c = cur; cur = null; c.st.disposed = true; cancelAnimationFrame(c.st.raf); c.ro.disconnect(); clearInterval(c.ctlTimer); if (c.layer) c.layer.remove();
+  const c = cur; cur = null; c.st.disposed = true; cancelAnimationFrame(c.st.raf); c.ro.disconnect(); clearInterval(c.ctlTimer); clearInterval(c.meterTimer); if (c.layer) c.layer.remove();
   c.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((mt) => { for (const k in mt) if (mt[k] && mt[k].isTexture) mt[k].dispose(); mt.dispose(); }); });
   c.pmrem.dispose(); c.renderer.dispose(); c.renderer.forceContextLoss(); c.cv.remove();
 }

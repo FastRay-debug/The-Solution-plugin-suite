@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UI = os.path.join(ROOT, 'UI')
 SHOTS = os.path.join(ROOT, "tests", "out") if "--shots" in sys.argv else None
 REAL = os.environ.get("UNIT3D_DIR")
-MODS = ["The Stage", "The Crate", "Innerspace"]
+MODS = ["The Stage", "The Crate", "Innerspace", "The Pit Wall"]
 MOCK = """window.__ls={};window.__sent=[];window.__JUCE__={backend:{addEventListener(n,f){(window.__ls[n]=window.__ls[n]||[]).push(f)},emitEvent(n,d){window.__sent.push([n,d])},removeEventListener(){}},initialisationData:{}};
 window.__push=(n,d)=>(window.__ls[n]||[]).forEach(f=>{try{f(d)}catch(e){}});"""
 
@@ -85,6 +85,17 @@ async def main():
                 st = await pg.evaluate("window.unit3d.state()")
                 if mod in ("The Stage", "Innerspace") and st.get('controls') != 15: fails.append(f"{mod}: {st.get('controls')} controls on the model, want 15 (9 knobs, 6 switches)")
                 if mod == "The Crate" and st.get('controls'): fails.append("The Crate: has no socket map, so no controls on its model")
+                if mod == "The Pit Wall":   # amber display (TARGET), fader (TRIM), LEVEL IT, SIMPLE / EXPERT lever, VU dial
+                    if st.get('controls') != 5: fails.append(f"The Pit Wall: {st.get('controls')} controls on the model, want 5")
+                    if await pg.evaluate("document.querySelectorAll('#unit3dHost .u3d-d').length") != 1: fails.append("The Pit Wall: no VU dial on the model")
+                    await pg.evaluate("window.__sent.length = 0; document.querySelector('#unit3dHost .u3d-t[data-i=\"0\"]').click()"); await pg.wait_for_timeout(150)
+                    if not await pg.evaluate("__sent.some(x => x[0] === 'setParam' && JSON.stringify(x[1]).includes('pw_learn'))"): fails.append("The Pit Wall: LEVEL IT on the model didn't start listening")
+                    await pg.evaluate("document.querySelector('#unit3dHost .u3d-t[data-i=\"1\"]').click()"); await pg.wait_for_timeout(150)
+                    if not await pg.evaluate("document.documentElement.classList.contains('pw-expert')"): fails.append("The Pit Wall: the SIMPLE / EXPERT lever on the model didn't open Expert")
+                    await pg.evaluate("document.querySelector('#unit3dHost .u3d-t[data-i=\"1\"]').click()"); await pg.wait_for_timeout(100)
+                    d0 = await pg.evaluate("document.querySelector('#unit3dHost .u3d-d').innerHTML")
+                    for _ in range(12): await pg.evaluate("__push('pitWallState', {in: -14, out: -18, gain: -4, locked: false})"); await pg.wait_for_timeout(60)
+                    if await pg.evaluate("document.querySelector('#unit3dHost .u3d-d').innerHTML") == d0: fails.append("The Pit Wall: the VU needle on the model didn't move with the level")
                 if REAL and mod in ("The Stage", "Innerspace"):
                     if st.get('shown', 0) < 12: fails.append(f"{mod}: only {st.get('shown')} of 15 controls show from the front")
                     k = await pg.evaluate("""(() => { const e = [...document.querySelectorAll('#unit3dHost .u3d-k')].find(x => x.style.display !== 'none'); if (!e) return null;

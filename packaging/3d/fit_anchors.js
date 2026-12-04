@@ -19,7 +19,7 @@ async function maskOf(url) {
   for (let i = 0; i < W * H; i++) m[i] = Math.min(d[4*i], d[4*i+1], d[4*i+2]) < 232 ? 1 : 0;
   return m;
 }
-window.fitUnit = async (unit, knobs, toggles, model, pic) => {
+window.fitUnit = async (unit, knobs, toggles, model, pic, grid) => {   // grid (optional): { az: [from, to, step], el: [...], dist: [...], fov: [...], azMax }
   const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('w/' + (model || unit) + '.glb');
   const scene = new THREE.Scene(), sil = new THREE.Scene(); scene.add(g.scene);
   const white = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
@@ -37,7 +37,8 @@ window.fitUnit = async (unit, knobs, toggles, model, pic) => {
   };
   // coarse search, then Nelder-Mead on all seven
   let best = null;
-  for (let az = -20; az <= 20; az += 5) for (let el = -15; el <= 15; el += 5) for (const dist of [0.9, 1.1, 1.3, 1.6, 2.0]) for (const fov of [20, 30, 40]) {
+  const G = Object.assign({ az: [-20, 20, 5], el: [-15, 15, 5], dist: [0.9, 1.1, 1.3, 1.6, 2.0], fov: [20, 30, 40], azMax: 30 }, grid || {});
+  for (let az = G.az[0]; az <= G.az[1]; az += G.az[2]) for (let el = G.el[0]; el <= G.el[1]; el += G.el[2]) for (const dist of G.dist) for (const fov of G.fov) {
     const p = [az, el, 0, dist, fov, 0, 0], s = score(p); if (!best || s > best.s) best = { p, s };
   }
   const steps = [3, 3, 2, 0.1, 4, 0.05, 0.05];
@@ -46,7 +47,7 @@ window.fitUnit = async (unit, knobs, toggles, model, pic) => {
   for (let it = 0; it < 500; it++) {
     const order = vals.map((v, i) => i).sort((a, b) => vals[b] - vals[a]); simplex = order.map(i => simplex[i]); vals = order.map(i => vals[i]);
     const n = 7, cen = new Array(n).fill(0); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) cen[j] += simplex[i][j] / n;
-    const pt = (t) => cen.map((c, j) => c + t * (simplex[n][j] - c)), clampFov = (p) => { p[0] = Math.min(30, Math.max(-30, p[0])); p[1] = Math.min(25, Math.max(-25, p[1])); p[2] = Math.min(12, Math.max(-12, p[2])); p[4] = Math.min(70, Math.max(8, p[4])); p[3] = Math.max(0.3, p[3]); return p; };
+    const pt = (t) => cen.map((c, j) => c + t * (simplex[n][j] - c)), clampFov = (p) => { p[0] = Math.min(G.azMax, Math.max(-G.azMax, p[0])); p[1] = Math.min(25, Math.max(-25, p[1])); p[2] = Math.min(12, Math.max(-12, p[2])); p[4] = Math.min(70, Math.max(8, p[4])); p[3] = Math.max(0.3, p[3]); return p; };
     const xr = clampFov(pt(-1)), fr = score(xr);
     if (fr > vals[0]) { const xe = clampFov(pt(-2)), fe = score(xe); if (fe > fr) { simplex[n] = xe; vals[n] = fe; } else { simplex[n] = xr; vals[n] = fr; } }
     else if (fr > vals[n - 1]) { simplex[n] = xr; vals[n] = fr; }
