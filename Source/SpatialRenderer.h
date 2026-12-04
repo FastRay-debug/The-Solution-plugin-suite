@@ -7,6 +7,7 @@
 // It also folds a multichannel input down to stereo, so a plugin can sit on a surround / Atmos bed track.
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "Dialogue.h"
+#include "SpeakerSets.h"
 #include <array>
 #include <vector>
 
@@ -55,7 +56,7 @@ namespace SolutionDSP
 
         void prepare (const juce::AudioChannelSet& out, double fs)
         {
-            layout = out; sampleRate = fs;
+            layout = out; sampleRate = fs; custom = nullptr;
             ambiOrder = out.getAmbisonicOrder();
             n = std::min (maxCh, out.size());
             int unknown = 0; for (int i = 0; i < n; ++i) { float a = 0, e = 0; if (speakerDirection (out.getTypeOfChannel (i), a, e) && a > 900) ++unknown; }
@@ -69,8 +70,31 @@ namespace SolutionDSP
                 const float a = juce::degreesToRadians (az), e = juce::degreesToRadians (el);
                 dir[(size_t) i] = { std::sin (a) * std::cos (e), std::sin (e), std::cos (a) * std::cos (e) };
             }
+            for (int i = 0, k = 0; i < n; ++i) lfeSlot[(size_t) i] = isLfe[(size_t) i] ? std::min (1, k++) : 0;
             for (auto& f : lfeLp) { f.set (0, fs, 80.0, 0.707); f.clear(); }
             curGains = {}; first = true;
+        }
+        // A named speaker set (SpeakerSets.h) instead of the host's channel names: same panning, the set's directions.
+        // No allocation (safe on the audio thread between blocks).
+        void prepareSet (const SpeakerSet& set, double fs)
+        {
+            layout = juce::AudioChannelSet::discreteChannels (set.count); sampleRate = fs; ambiOrder = -1; custom = &set;
+            n = std::min (maxCh, set.count);
+            for (int i = 0; i < n; ++i)
+            {
+                isLfe[(size_t) i] = set.spk[i].lfe;
+                const float a = juce::degreesToRadians (set.spk[i].az), e = juce::degreesToRadians (set.spk[i].el);
+                dir[(size_t) i] = { std::sin (a) * std::cos (e), std::sin (e), std::cos (a) * std::cos (e) };
+            }
+            for (int i = 0, k = 0; i < n; ++i) lfeSlot[(size_t) i] = isLfe[(size_t) i] ? std::min (1, k++) : 0;
+            for (auto& f : lfeLp) { f.set (0, fs, 80.0, 0.707); f.clear(); }
+            curGains = {}; first = true;
+        }
+        const SpeakerSet* speakerSet() const { return custom; }
+        juce::String channelLabel (int c) const
+        {
+            if (custom != nullptr && juce::isPositiveAndBelow (c, custom->count)) return custom->spk[c].label;
+            return juce::AudioChannelSet::getAbbreviatedChannelTypeName (layout.getTypeOfChannel (c));
         }
         int numChannels() const { return n; }
         bool isAmbisonic() const { return ambiOrder > 0; }
@@ -137,7 +161,7 @@ namespace SolutionDSP
                 const float sl = first ? tl : curGains[(size_t) c][0], sr = first ? tr : curGains[(size_t) c][1];
                 if (isLfe[(size_t) c])
                 {
-                    for (int i = 0; i < len; ++i) o[i] = (float) lfeLp[c & 1].run (0.5f * (l[i] + r[i])) * lfeAmount;
+                    for (int i = 0; i < len; ++i) o[i] = (float) lfeLp[lfeSlot[(size_t) c]].run (0.5f * (l[i] + r[i])) * lfeAmount;   // each LFE has its own filter
                     continue;
                 }
                 for (int i = 0; i < len; ++i)                               // glide the gains over the block (moving objects stay smooth)
@@ -194,9 +218,11 @@ namespace SolutionDSP
         int n = 2, ambiOrder = -1;
         std::array<std::array<float, 3>, maxCh> dir {};
         std::array<bool, maxCh> isLfe {};
+        std::array<int, maxCh> lfeSlot {};
         std::array<std::array<float, 2>, maxCh> curGains {};
         std::array<float, maxCh> lastGl {}, lastGr {};
         DBiquad lfeLp[2];
         bool first = true;
+        const SpeakerSet* custom = nullptr;
     };
 }

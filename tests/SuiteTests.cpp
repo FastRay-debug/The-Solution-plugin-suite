@@ -4602,6 +4602,223 @@ static void testCrateSession()
     tmp.deleteRecursively();
 }
 
+// Speaker sets (height layouts with a top speaker, cinema arrays, 22.2) and Send to Atmos (objects + bed + sidecars)
+static double chanEnergy (const juce::AudioBuffer<float>& b, int c, int from, int n) { double e = 0; for (int i = from; i < from + n && i < b.getNumSamples(); ++i) e += (double) b.getSample (c, i) * b.getSample (c, i); return e; }
+static juce::AudioBuffer<float> readWavAll (const juce::File& f, double* fs = nullptr)
+{
+    juce::WavAudioFormat w; std::unique_ptr<juce::AudioFormatReader> r (w.createReaderFor (new juce::FileInputStream (f), true));
+    if (r == nullptr) return {};
+    juce::AudioBuffer<float> b ((int) r->numChannels, (int) r->lengthInSamples); r->read (&b, 0, (int) r->lengthInSamples, 0, true, true);
+    if (fs != nullptr) *fs = r->sampleRate;
+    return b;
+}
+static void testSpeakerSetsAndAtmos()
+{
+    std::printf ("Speaker sets + Send to Atmos (ADM BWF objects, bed, sidecars)...\n");
+    using namespace SolutionDSP;
+    // ---- the sets: channel counts, angles, symmetry, LFE
+    const std::map<juce::String, int> want { { "h91", 10 }, { "h101", 11 }, { "h111", 12 }, { "h131", 14 }, { "c714", 12 }, { "c916", 16 }, { "n222", 24 } };
+    EXPECT ((int) speakerSets().size() == 7, "7 named speaker sets");
+    for (auto& set : speakerSets())
+    {
+        EXPECT (want.count (set.id) && want.at (set.id) == set.count, "%s has %d channels", set.id, set.count);
+        EXPECT (set.numLfe() == (juce::String (set.id) == "n222" ? 2 : 1), "%s: LFE count %d", set.id, set.numLfe());
+        juce::StringArray labels; bool sym = true;
+        for (int i = 0; i < set.count; ++i)
+        {
+            labels.addIfNotAlreadyThere (set.spk[i].label);
+            const auto& a = set.spk[i]; if (a.lfe || std::abs (a.az) < 0.1f || std::abs (std::abs (a.az) - 180.0f) < 0.1f) continue;
+            bool mirror = false; for (int j = 0; j < set.count; ++j) if (! set.spk[j].lfe && std::abs (set.spk[j].az + a.az) < 0.1f && std::abs (set.spk[j].el - a.el) < 0.1f) mirror = true;
+            sym = sym && mirror;
+        }
+        EXPECT (labels.size() == set.count, "%s: every channel has its own label", set.id);
+        EXPECT (sym, "%s: left / right symmetric", set.id);
+        SpatialRenderer r; r.prepareSet (set, 48000.0);
+        bool peaks = true, angles = true; double maxErr = 0;
+        for (int i = 0; i < set.count; ++i)
+        {
+            if (set.spk[i].lfe) { EXPECT (r.channelIsLfe (i), "%s: %s is the LFE", set.id, set.spk[i].label); continue; }
+            std::array<float, SpatialRenderer::maxCh> g {}; r.sourceGains (set.spk[i].az, set.spk[i].el, 0.0f, g);
+            int best = 0; double sum = 0; for (int c = 0; c < set.count; ++c) { sum += g[(size_t) c] * g[(size_t) c]; if (g[(size_t) c] > g[(size_t) best]) best = c; }
+            peaks = peaks && best == i && std::abs (sum - 1.0) < 1e-3;
+            float az = 0, el = 0; r.speakerAngles (i, az, el);
+            if (std::abs (set.spk[i].el) < 89.0f) { double e = std::abs (az - set.spk[i].az); if (e > 180) e = 360 - e; maxErr = std::max (maxErr, e); }
+            maxErr = std::max (maxErr, (double) std::abs (el - set.spk[i].el));
+            angles = angles && r.channelLabel (i) == set.spk[i].label;
+        }
+        EXPECT (peaks, "%s: a sound at each speaker's angle plays loudest on that speaker (energy 1)", set.id);
+        EXPECT (angles && maxErr < 0.05, "%s: the renderer uses the set's angles and labels (max error %.3f deg)", set.id, maxErr);
+    }
+    {
+        auto* n = findSpeakerSet ("n222"); auto lab = [n] (const char* l) { for (int i = 0; i < n->count; ++i) if (juce::String (n->spk[i].label) == l) return n->spk[i]; return SpeakerDef { "", 999, 999, false }; };
+        EXPECT (lab ("FL").az == -60 && lab ("FLc").az == -30 && lab ("BC").az == 180 && lab ("SiR").az == 90 && lab ("TpC").el == 90 && lab ("BtFC").el == -30 && lab ("TpBL").az == -135 && lab ("TpBL").el == 30,
+                "22.2: BS.2051 System H angles (FL -60, FLc -30, BC 180, top centre overhead, bottom layer -30)");
+        EXPECT (juce::String (n->spk[3].label) == "LFE1" && juce::String (n->spk[9].label) == "LFE2" && juce::String (n->spk[15].label) == "TpC", "22.2: standard channel order");
+        auto* c = findSpeakerSet ("c714"); juce::String order; for (int i = 0; i < c->count; ++i) order << c->spk[i].label << " ";
+        EXPECT (order.trim() == "L R C LFE Lss Rss Lrs Rrs Ltf Rtf Ltr Rtr", "7.1.4 bed in the usual channel order (%s)", order.toRawUTF8());
+        for (auto id : { "h101", "h111", "h131" }) { auto* h = findSpeakerSet (id); bool top = false; for (int i = 0; i < h->count; ++i) top = top || (juce::String (h->spk[i].label) == "T" && h->spk[i].el == 90); EXPECT (top, "%s has a top speaker straight overhead", id); }
+        // both LFEs of 22.2 get the low end (each its own filter)
+        SpatialRenderer r; r.prepareSet (*n, 48000.0);
+        juce::AudioBuffer<float> out (24, 4800); std::vector<float> l (4800), rr (4800);
+        for (int i = 0; i < 4800; ++i) l[(size_t) i] = rr[(size_t) i] = 0.5f * std::sin (2.0 * juce::MathConstants<double>::pi * 50.0 * i / 48000.0);
+        r.render (l.data(), rr.data(), out, 4800, 0, 0, 1, 1.0f);
+        const double e1 = chanEnergy (out, 3, 2400, 2400), e2 = chanEnergy (out, 9, 2400, 2400);
+        EXPECT (e1 > 10 && std::abs (e1 - e2) / e1 < 0.01, "22.2: LFE1 and LFE2 carry the same low end (%.1f / %.1f)", e1, e2);
+    }
+
+    // ---- one track's capture: in step with the timeline, a jump ends it
+    juce::TemporaryFile tmp; const auto dir = tmp.getFile(); dir.createDirectory();
+    const double fs = 48000.0;
+    auto sine = [fs] (double hz, int n, juce::int64 from) { std::vector<float> v ((size_t) n); for (int i = 0; i < n; ++i) v[(size_t) i] = 0.4f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * hz * (double) (from + i) / fs); return v; };
+    {
+        SolutionAtmos::Capture cap;
+        EXPECT (cap.arm (dir.getChildFile ("cap.wav"), fs) && cap.getState() == SolutionAtmos::Capture::armed, "capture armed");
+        cap.push (nullptr, nullptr, 0, false, 0, 0, 0, 2, 1, false);
+        EXPECT (cap.getState() == SolutionAtmos::Capture::armed, "nothing happens until the DAW plays");
+        const juce::int64 start = 96000;
+        for (int b = 0; b < 94; ++b) { auto v = sine (440, 512, start + b * 512); cap.push (v.data(), v.data(), 512, true, start + b * 512, -45.0f + b, 10, 3, 0.5f, false); }
+        cap.push (nullptr, nullptr, 0, false, 0, 0, 0, 2, 1, false);
+        EXPECT (cap.getState() == SolutionAtmos::Capture::done, "the DAW stopping ends the recording");
+        const auto r = cap.finish();
+        const auto b = readWavAll (r.file);
+        EXPECT (b.getNumChannels() == 2 && b.getNumSamples() == 94 * 512 && std::abs (r.startSec - 2.0) < 1e-9, "capture: 2 ch, every sample, starts at its timeline spot (%d samples, %.3f s)", b.getNumSamples(), r.startSec);
+        EXPECT ((int) r.points.size() == (int) std::ceil (94 * 512 / 4800.0) && std::abs (r.points[1].t - 0.1) < 1e-9 && std::abs (r.points.back().az - r.points.front().az) > 5.0f,
+                "capture: the stage position 10 times a second, moving with the track (%d points)", (int) r.points.size());
+        auto v = sine (440, 512, start + 10 * 512);
+        EXPECT (std::abs (b.getSample (0, 10 * 512 + 7) - v[7]) < 1e-6f, "capture is bit-exact (32-bit float)");
+        SolutionAtmos::Capture c2; c2.arm (dir.getChildFile ("cap2.wav"), fs);
+        auto w = sine (440, 512, 0); c2.push (w.data(), w.data(), 512, true, 0, 0, 0, 2, 1, false); c2.push (w.data(), w.data(), 512, true, 100000, 0, 0, 2, 1, false);
+        EXPECT (c2.getState() == SolutionAtmos::Capture::done && std::abs (c2.recordedSeconds() - 512 / fs) < 1e-9, "a jump on the timeline (loop / locate) ends the recording");
+        c2.finish();
+    }
+
+    // ---- the export: two tracks -> 4 objects (ADM BWF), a bed, JSON / CSV / ADM XML
+    auto makeSource = [&] (const juce::String& name, double hz, double startSec, double secs, float az, float el)
+    {
+        const int n = (int) (secs * fs); juce::AudioBuffer<float> b (2, n); auto v = sine (hz, n, 0);
+        for (int c = 0; c < 2; ++c) b.copyFrom (c, 0, v.data(), n);
+        const auto f = dir.getChildFile (name + ".wav"); f.deleteFile();
+        { juce::WavAudioFormat w; std::unique_ptr<juce::AudioFormatWriter> wr (w.createWriterFor (new juce::FileOutputStream (f), fs, 2, 32, {}, 0)); wr->writeFromAudioSampleBuffer (b, 0, n); }
+        SolutionAtmos::Source s; s.name = name; s.wav = f; s.startSec = startSec;
+        for (int i = 0; i <= (int) (secs * 10); ++i) s.points.push_back ({ i * 0.1, az, el, 2.0f, 0.0f });
+        return s;
+    };
+    for (auto bedId : { "c714", "n222" })
+    {
+        std::vector<SolutionAtmos::Source> src { makeSource ("Front", 440, 10.0, 1.0, 0, 0), makeSource ("Sky", 1000, 11.5, 1.0, 0, 90) };
+        SolutionAtmos::Options opt; opt.bed = findSpeakerSet (bedId); opt.title = juce::String ("Test ") + bedId;
+        std::atomic<float> prog { 0 };
+        const auto out = dir.getChildFile (bedId);
+        const auto rep = SolutionAtmos::exportSession (src, out, opt, &prog);
+        EXPECT (rep.error.isEmpty() && rep.tracks == 2 && rep.objects == 4 && rep.stereoObjects && std::abs (rep.seconds - 2.5) < 1e-3 && prog.load() == 1.0f,
+                "export %s: 2 tracks -> 4 objects, 2.5 s (%s)", bedId, rep.error.toRawUTF8());
+        const auto obj = readWavAll (rep.objectsWav), bed = readWavAll (rep.bedWav);
+        EXPECT (obj.getNumChannels() == 4 && obj.getNumSamples() == (int) (2.5 * fs), "objects WAV: 4 channels, 2.5 s");
+        EXPECT (bed.getNumChannels() == findSpeakerSet (bedId)->count, "bed WAV: %d channels", bed.getNumChannels());
+        // alignment: "Sky" (objects 3 / 4, sorted by name) is silent before 1.5 s, "Front" after 1.0 s
+        EXPECT (chanEnergy (obj, 2, 0, (int) (1.4 * fs)) < 1e-6 && chanEnergy (obj, 2, (int) (1.6 * fs), 4800) > 10 && chanEnergy (obj, 0, (int) (1.1 * fs), 4800) < 1e-6,
+                "objects are placed on the timeline (each track where it played)");
+        juce::MemoryBlock raw; rep.objectsWav.loadFileAsData (raw);
+        bool hasAxml = false, hasChna = false;
+        for (size_t i = 0; i + 4 <= raw.getSize(); ++i) { auto* p = static_cast<const char*> (raw.getData()) + i; if (! hasAxml && std::memcmp (p, "axml", 4) == 0) hasAxml = true; if (! hasChna && std::memcmp (p, "chna", 4) == 0) hasChna = true; }
+        const auto adm = rep.adm.loadFileAsString();
+        EXPECT (hasAxml && hasChna && adm.contains ("audioObjectName=\"Front L\"") && adm.contains ("audioObjectName=\"Sky R\"") && adm.contains ("typeDefinition=\"Objects\""),
+                "objects WAV carries ADM (axml) + the channel map (chna); objects named per track half");
+        int nObj = 0; for (int i = 0; (i = adm.indexOf (i, "<audioObject ")) >= 0; ++i) ++nObj;
+        EXPECT (nObj == 4, "ADM lists 4 objects (%d)", nObj);
+        EXPECT (adm.contains ("<position coordinate=\"elevation\">90.00</position>"), "ADM has the overhead track's elevation");
+        // the bed: the centre track plays on the front centre, the overhead one on the top speakers
+        const auto& set = *findSpeakerSet (bedId);
+        double cE = 0, allA = 0, topE = 0, allB = 0; int topCentre = -1;
+        for (int c = 0; c < set.count; ++c)
+        {
+            const double a = chanEnergy (bed, c, (int) (0.2 * fs), (int) (0.6 * fs)), bb = chanEnergy (bed, c, (int) (1.7 * fs), (int) (0.6 * fs));
+            allA += a; allB += bb;
+            if (juce::String (set.spk[c].label) == (juce::String (bedId) == "n222" ? "FC" : "C")) cE = a;
+            if (set.spk[c].el > 20) topE += bb;
+            if (set.spk[c].el > 89) topCentre = c;
+        }
+        EXPECT (allA > 0 && cE / allA > 0.9, "bed %s: the front track plays on the centre (%.0f%%)", bedId, 100 * cE / std::max (1e-9, allA));
+        EXPECT (allB > 0 && topE / allB > 0.9, "bed %s: the overhead track plays on the top speakers (%.0f%%)", bedId, 100 * topE / std::max (1e-9, allB));
+        if (topCentre >= 0) EXPECT (chanEnergy (bed, topCentre, (int) (1.7 * fs), (int) (0.6 * fs)) / allB > 0.8, "22.2: straight overhead = the top centre speaker");
+        const auto js = juce::JSON::parse (rep.json);
+        EXPECT (js["objects"].size() == 4 && js["objects"][2]["name"].toString() == "Sky L" && js["bed"].size() == set.count && std::abs ((double) js["timelineStart"] - 10.0) < 1e-9,
+                "JSON sidecar: objects, bed channel order, timeline start");
+        const double firstSky = js["objects"][2]["points"][0][0];
+        EXPECT (std::abs (firstSky - 1.5) < 0.21, "JSON: the late track's path starts where it played (%.2f s)", firstSky);
+        const auto csv = juce::StringArray::fromLines (rep.csv.loadFileAsString());
+        EXPECT (csv[0] == "time_s,object,channel,azimuth_deg,elevation_deg,distance_m,width" && csv.size() > 4 && csv[1].contains ("Front L"), "CSV sidecar with a header and a row per point");
+        EXPECT (rep.readme.loadFileAsString().contains ("not objects") && rep.readme.loadFileAsString().contains ("ADM"), "Read me explains what is in each file");
+    }
+    {   // many tracks: one mono object each, so the object limit holds
+        std::vector<SolutionAtmos::Source> src; for (int i = 0; i < 3; ++i) src.push_back (makeSource ("T" + juce::String (i), 300 + 100 * i, 0, 0.3, -60.0f + 60 * i, 0));
+        SolutionAtmos::Options opt; opt.maxObjects = 4; opt.title = "Mono";
+        const auto rep = SolutionAtmos::exportSession (src, dir.getChildFile ("mono"), opt);
+        EXPECT (! rep.stereoObjects && rep.objects == 3 && readWavAll (rep.objectsWav).getNumChannels() == 3, "past the object limit each track is one mono object");
+        EXPECT (SolutionAtmos::exportSession ({}, dir.getChildFile ("none"), opt).error.isNotEmpty(), "nothing recorded = a clear message, no files");
+    }
+
+    // ---- through the plug-in: one click arms the other track, both record while the DAW plays, the files appear
+    SolutionTime::Roster::folderOverride() = dir;
+    {
+        SolutionAudioProcessor a ("TheStage"), b ("TheStage");
+        for (auto* p : { &a, &b }) p->prepareToPlay (fs, 512);
+        a.apvts.getParameter ("stage_azimuth")->setValueNotifyingHost (a.apvts.getParameter ("stage_azimuth")->convertTo0to1 (-90.0f));
+        { juce::AudioProcessor::TrackProperties tp; tp.name = juce::String ("A lead"); a.updateTrackProperties (tp); tp.name = juce::String ("B pad"); b.updateTrackProperties (tp); }
+        a.tsPublish(); b.tsPublish();
+        juce::DynamicObject::Ptr st = new juce::DynamicObject(); st->setProperty ("what", "start");
+        const auto r = a.atmosCmd (juce::var (st.get()));
+        EXPECT (r.startsWith ("OK:") && r.contains ("1 other"), "Send to Atmos arms this track + the other one (%s)", r.toRawUTF8());
+        b.tsPollInbox();
+        EXPECT (b.atmosCaptureState() == SolutionAtmos::Capture::armed, "the other track is armed through the session roster");
+        FakePlayHead ph; ph.t = 4.0; a.setPlayHead (&ph); b.setPlayHead (&ph);
+        juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer midi;
+        for (int k = 0; k < 120; ++k)
+        {
+            for (auto* p : { &a, &b }) { auto v = sine (p == &a ? 220 : 660, 512, k * 512); buf.copyFrom (0, 0, v.data(), 512); buf.copyFrom (1, 0, v.data(), 512); p->processBlock (buf, midi); }
+            ph.t += 512 / fs;
+        }
+        EXPECT (a.atmosCaptureState() == SolutionAtmos::Capture::recording && (double) a.atmosState()["seconds"] > 1.2, "both record while the DAW plays");
+        ph.playing = false; for (auto* p : { &a, &b }) p->processBlock (buf, midi);
+        juce::DynamicObject::Ptr sp = new juce::DynamicObject(); sp->setProperty ("what", "stop");
+        EXPECT (a.atmosCmd (juce::var (sp.get())).startsWith ("OK:"), "stop");
+        b.tsPollInbox();
+        const bool done = pumpUntil ([&] { a.atmosTick(); return a.atmosState()["phase"].toString() == "done" || a.atmosState()["phase"].toString() == "error"; }, 60000.0);
+        const auto s2 = a.atmosState();
+        EXPECT (done && s2["phase"].toString() == "done" && (int) s2["tracks"] == 2 && (int) s2["objects"] == 4 && s2["files"].size() == 6,
+                "the files are written: 2 tracks, 4 objects, 6 files (%s)", s2["msg"].toString().toRawUTF8());
+        const auto js = juce::JSON::parse (juce::File (s2["files"][2].toString()));
+        float azA = 0, azB = 999; if (auto* objs = js["objects"].getArray()) for (auto& o : *objs) { if (o["name"].toString() == "A lead L") azA = (float) (double) o["points"][0][1]; if (o["name"].toString() == "B pad R") azB = (float) (double) o["points"][0][1]; }
+        EXPECT (std::abs (azA - (-90.0f - SolutionAtmos::halfSpread (1.0f))) < 0.6f && std::abs (azB - SolutionAtmos::halfSpread (1.0f)) < 0.6f,
+                "each track's stage position (and its stereo spread) is in the sidecar, by track name (%.1f / %.1f)", azA, azB);
+        EXPECT (! juce::File (s2["folder"].toString()).getChildFile ("capture").exists(), "the temporary recordings are cleaned up");
+        a.setPlayHead (nullptr); b.setPlayHead (nullptr);
+        // speaker set on a discrete output
+        EXPECT (a.spatialSetCmd ("h131").contains ("14 channels"), "a speaker set that doesn't fit the output is kept and says when it plays");
+        EXPECT (a.spatialSetCmd ("nope") == "Unknown speaker set" && a.spatialSetCmd ({}).startsWith ("OK:"), "unknown set refused; empty = the host's layout");
+    }
+    {   // a 14-channel output with Height 13.1 picked: the track plays on the set's speakers
+        SolutionAudioProcessor p ("TheStage");
+        auto layout = p.getBusesLayout(); layout.outputBuses.getReference (0) = juce::AudioChannelSet::discreteChannels (14);
+        EXPECT (p.setBusesLayout (layout), "14-channel output accepted");
+        p.setUiProperty ("speakerSet", "h131"); p.prepareToPlay (fs, 512);
+        EXPECT (p.spatialSetId() == "h131", "Height 13.1 is used on a 14-channel output");
+        p.apvts.getParameter ("stage_elevation")->setValueNotifyingHost (p.apvts.getParameter ("stage_elevation")->convertTo0to1 (90.0f));
+        p.apvts.getParameter ("stage_width")->setValueNotifyingHost (p.apvts.getParameter ("stage_width")->convertTo0to1 (0.0f));
+        juce::AudioBuffer<float> buf (14, 512); juce::MidiBuffer midi; double top = 0, all = 0;
+        for (int k = 0; k < 40; ++k)
+        {
+            buf.clear(); auto v = sine (500, 512, k * 512); buf.copyFrom (0, 0, v.data(), 512); buf.copyFrom (1, 0, v.data(), 512);
+            p.processBlock (buf, midi);
+            if (k > 20) for (int c = 0; c < 14; ++c) { const double e = chanEnergy (buf, c, 0, 512); all += e; if (c == 13) top += e; }
+        }
+        EXPECT (all > 0 && top / all > 0.5, "straight up plays on the top speaker (T) of Height 13.1 (%.0f%%)", 100 * top / std::max (1e-9, all));
+        EXPECT (p.spatialChannelLabel (13) == "T" && p.spatialChannelLabel (3) == "LFE", "the speaker map shows the set's labels");
+    }
+    SolutionTime::Roster::folderOverride() = juce::File();
+    dir.deleteRecursively();
+}
+
 static void testDiagnostics()
 {
     std::printf ("Diagnostics: real counters + real system readings\n");
@@ -4715,6 +4932,7 @@ int main()
     testTimeSavers();
     testLoftCore();
     testInnerspaceCore();
+    testSpeakerSetsAndAtmos();
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

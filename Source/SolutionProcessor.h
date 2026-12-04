@@ -33,6 +33,7 @@
 #include "ToneAnalyzer.h"
 #include "CinemaTools.h"
 #include "MetadataExport.h"
+#include "AtmosExport.h"
 #include "BunkerCore.h"
 #include "AnchorCore.h"
 #include "AetherCore.h"
@@ -505,6 +506,18 @@ public:
     std::atomic<float> dialogueCarveHz { 2200.0f };            // where the dialogue notch sits right now
     // AI Analyze (message thread unless noted)
     std::atomic<double> hostTimeSec { 0.0 }, hostFps { 0.0 };   // audio thread writes
+    // Send to Atmos (4 Dec 2026): one click arms every Solution track in the session (any plug-in file, through the roster);
+    // each records its output + its stage position while the DAW plays; when it stops, the track you clicked writes
+    // ADM BWF objects + a speaker bed + JSON / CSV / ADM XML sidecars (Source/AtmosExport.h). Off until pressed.
+    juce::String atmosCmd (const juce::var& args);              // { what: start / stop / cancel / reveal / bed (id) }
+    juce::var atmosState() const;
+    static juce::File atmosFolder();
+    int atmosCaptureState() const { return atmosCap.getState(); }
+    void atmosTick();                                           // the 5 Hz timer: starts the export a second after the DAW stops
+    // Speaker set for a discrete (N-channel) output: a named set from SpeakerSets.h with the same channel count; "" = the host's layout
+    juce::String spatialSetCmd (const juce::String& id);
+    juce::String spatialSetId() const { const int i = spatialSetHave.load(); return i >= 0 ? juce::String (SolutionDSP::speakerSets()[(size_t) i].id) : juce::String(); }
+    juce::String spatialChannelLabel (int c) const { return spatial.channelLabel (c); }
     void addCue (const juce::String& name, double timeSec = -1.0, double fadeSec = 1.0);
     void removeCue (double timeSec);
     void editCue (double timeSec, const juce::String& name, double fadeSec, double newTime = -1.0);
@@ -621,6 +634,22 @@ private:
     std::vector<float> moodMono;
     void pollMood();
     SolutionCinema::Trajectory trajectory;
+    // Send to Atmos
+    SolutionAtmos::Capture atmosCap;
+    int atmosPhase = 0;                    // 0 idle, 1 recording (this track leads), 2 collecting, 3 writing, 4 done, 5 error
+    bool atmosMember = false;              // armed by another track
+    juce::File atmosSession, atmosCaptureDir, atmosMemberDir;
+    juce::String atmosMsg, atmosBed { "c714" };
+    juce::StringArray atmosFiles;
+    int atmosTracks = 0, atmosObjects = 0; double atmosSeconds = 0, atmosCollectUntil = 0, atmosQuietSince = 0;
+    std::atomic<float> atmosProgress { 0.0f };
+    std::shared_ptr<std::atomic<bool>> atmosCancel = std::make_shared<std::atomic<bool>> (false);
+    std::unique_ptr<std::thread> atmosThread;
+    bool atmosArmHere (const juce::File& captureDir);
+    void atmosFinishHere (bool keep);
+    void atmosRender();
+    void atmosPush (const juce::AudioBuffer<float>& st, int len);
+    std::atomic<int> spatialSetWant { -1 }, spatialSetSeen { -1 }, spatialSetHave { -1 };   // index into speakerSets(); -1 = the host's layout
     bool trajectoryDirty = false;
     juce::uint32 lastTrajPublish = 0;
     void recordTrajectory();
@@ -644,6 +673,7 @@ private:
         updateVoidRoom();
         pollMood();
         recordTrajectory();
+        atmosTick();
         if (isCrate()) crateTick();
         if (offloadActive.load() && offload != nullptr && offloadStateDirty.exchange (false))
         {

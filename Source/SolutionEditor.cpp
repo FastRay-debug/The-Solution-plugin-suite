@@ -465,6 +465,15 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
                else if (cmd == "edit") audioProcessor.editCue (t, d.getProperty ("name", {}).toString(), (double) d.getProperty ("fade", -1.0), (double) d.getProperty ("newT", -1.0));
                sendAiState();
            })
+           .withEventListener ("atmos", [this] (const juce::var& d)
+           {   // Send to Atmos: { what: start / stop / cancel / reveal / bed, id }
+               const auto r = audioProcessor.atmosCmd (d);
+               if (r.isNotEmpty()) emitToViews ("atmosNotice", r);
+           })
+           .withEventListener ("speakerSet", [this] (const juce::var& d)
+           {
+               emitToViews ("atmosNotice", audioProcessor.spatialSetCmd (d.getProperty ("id", {}).toString()));
+           })
            .withEventListener ("aiMeta", [this] (const juce::var& d)
            {
                const auto cmd = d.getProperty ("cmd", {}).toString();
@@ -1773,11 +1782,15 @@ void SolutionAudioProcessorEditor::timerCallback()
         for (int c = 0; c < audioProcessor.spatial.numChannels(); ++c)
         {
             float az = 0, el = 0; audioProcessor.spatial.speakerAngles (c, az, el);
-            spk.add (juce::Array<juce::var> { juce::AudioChannelSet::getAbbreviatedChannelTypeName (set.getTypeOfChannel (c)), std::round (az), std::round (el),
+            spk.add (juce::Array<juce::var> { audioProcessor.spatialChannelLabel (c), std::round (az), std::round (el),
                                               std::round (audioProcessor.spatial.speakerLevel (c) * 100.0f) / 100.0f, audioProcessor.spatial.channelIsLfe (c) });
         }
         payload->setProperty ("speakers", spk); payload->setProperty ("ambisonic", audioProcessor.spatial.isAmbisonic());
+        payload->setProperty ("spkSet", audioProcessor.spatialSetId()); payload->setProperty ("spkSetWant", audioProcessor.getUiProperty ("speakerSet"));
+        if (audioProcessor.spatialSetId().isNotEmpty()) payload->setProperty ("outLayout", juce::String (SolutionDSP::findSpeakerSet (audioProcessor.spatialSetId())->name));
     }
+    if (frameCounter % 6 == 0) payload->setProperty ("atmos", audioProcessor.atmosState());   // Send to Atmos card
+    payload->setProperty ("outCh", audioProcessor.getMainBusNumOutputChannels());
     payload->setProperty ("hostTime", audioProcessor.hostTimeSec.load()); payload->setProperty ("hostPlaying", audioProcessor.hostPlaying.load());
     {   // The Matrix: live source values (for meters) and how much each of this track's controls is being moved
         juce::Array<juce::var> mv; auto& mb = audioProcessor.getRackBus().mod;

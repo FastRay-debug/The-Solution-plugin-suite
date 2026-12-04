@@ -58,6 +58,8 @@ SolutionAudioProcessor::SolutionAudioProcessor (const juce::String& moduleOverri
 SolutionAudioProcessor::~SolutionAudioProcessor()
 {
     stopTimer();
+    atmosCancel->store (true); if (atmosThread != nullptr && atmosThread->joinable()) atmosThread->join();   // Send to Atmos still writing
+    atmosCap.finish();
     remote.reset();      // stop serving before anything it reads goes away
     crateVerCancel.store (true); crateAlive.reset();
     crateVocLib.reset();
@@ -1099,6 +1101,14 @@ void SolutionAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     infraLift.prepare (sampleRate);
     bunkerCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock));
     spatial.prepare (getChannelLayoutOfBus (false, 0), sampleRate);
+    {   // a named speaker set for a discrete output (saved with the session)
+        int want = -1; const auto id = getUiProperty ("speakerSet");
+        for (size_t i = 0; i < SolutionDSP::speakerSets().size(); ++i) if (id == SolutionDSP::speakerSets()[i].id) want = (int) i;
+        spatialSetWant.store (want); spatialSetSeen.store (want); spatialSetHave.store (-1);
+        const auto out = getChannelLayoutOfBus (false, 0);
+        if (want >= 0 && out.getAmbisonicOrder() < 0 && out.size() == SolutionDSP::speakerSets()[(size_t) want].count)
+        { spatial.prepareSet (SolutionDSP::speakerSets()[(size_t) want], sampleRate); spatialSetHave.store (want); }
+    }
     stereoBus.setSize (2, juce::jmax (16, samplesPerBlock));
     anchorCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock));
     if (moduleId == SolutionDSP::ModuleId::Aether) { aetherCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock)); foley.prepare (sampleRate); }
@@ -1213,14 +1223,22 @@ void SolutionAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
 void SolutionAudioProcessor::processMain (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
     const int outCh = getMainBusNumOutputChannels(), inCh = getMainBusNumInputChannels(), len = buffer.getNumSamples();
-    if (outCh == 2 && inCh == 2) { processStereoCore (buffer, midiMessages); return; }
-    if (outCh == 2 && inCh == 1) { if (buffer.getNumChannels() > 1) buffer.copyFrom (1, 0, buffer, 0, 0, len); processStereoCore (buffer, midiMessages); return; }
+    if (outCh == 2 && inCh == 2) { processStereoCore (buffer, midiMessages); atmosPush (buffer, len); return; }
+    if (outCh == 2 && inCh == 1) { if (buffer.getNumChannels() > 1) buffer.copyFrom (1, 0, buffer, 0, 0, len); processStereoCore (buffer, midiMessages); atmosPush (buffer, len); return; }
+    if (const int want = spatialSetWant.load (std::memory_order_relaxed); want != spatialSetSeen.load (std::memory_order_relaxed))
+    {   // the speaker set was changed in the speaker map (no allocation)
+        const auto out = getChannelLayoutOfBus (false, 0);
+        const bool fits = want >= 0 && out.getAmbisonicOrder() < 0 && out.size() == SolutionDSP::speakerSets()[(size_t) want].count;
+        if (fits) spatial.prepareSet (SolutionDSP::speakerSets()[(size_t) want], preparedSampleRate); else spatial.prepare (out, preparedSampleRate);
+        spatialSetHave.store (fits ? want : -1, std::memory_order_relaxed); spatialSetSeen.store (want, std::memory_order_relaxed);
+    }
     // Surround / Atmos / ambisonics: fold the input to stereo, process, then place it on the speakers.
     if (stereoBus.getNumSamples() < len) stereoBus.setSize (2, len, false, false, true);     // only if the host exceeds its announced block size
     const auto inSet = getChannelLayoutOfBus (true, 0);
     SolutionDSP::SpatialRenderer::downmix (buffer, inSet, stereoBus, len);
     juce::AudioBuffer<float> st (stereoBus.getArrayOfWritePointers(), 2, len);
     processStereoCore (st, midiMessages);
+    atmosPush (st, len);
     if (sleeping.load (std::memory_order_relaxed))                                       // asleep: silence on every speaker
     { for (int ch = 0; ch < buffer.getNumChannels(); ++ch) juce::FloatVectorOperations::clear (buffer.getWritePointer (ch), len); return; }
     const bool moving = pv ("motion_on") > 0.5f;
@@ -1234,6 +1252,7 @@ bool SolutionAudioProcessor::canSleep (const juce::MidiBuffer& midi)
     if (pv ("idle_sleep") < 0.5f || isNonRealtime() || ! midi.isEmpty()) return false;     // bounces always run the full chain
     if (moduleId == M::Crate || moduleId == M::Bridge || moduleId == M::Matrix) return false;   // they can play without input
     if (pv ("sc_send") > 0.5f || isRoomCapturing() || offloadActive.load()) return false;    // others read our sidechain; a sweep plays
+    if (const int as = atmosCap.getState(); as == SolutionAtmos::Capture::armed || as == SolutionAtmos::Capture::recording) return false;   // Send to Atmos is recording
     if (apvts.getRawParameterValue ("tape_cal_tone")->load() > 0.5f) return false;          // the calibration tone plays by itself
     if (auto* f = apvts.getRawParameterValue ("aether_foley")) if (f->load() > 0.0f) return false;   // foley from picture
     return true;
@@ -4719,6 +4738,12 @@ void SolutionAudioProcessor::tsPollInbox()
         const auto type = m.getProperty ("type", {}).toString();
         if (type == "todo") { juce::StringArray items; if (auto* a = m.getProperty ("items", {}).getArray()) for (auto& x : *a) items.add (x.toString()); tsSetTodo (items, false); }
         else if (type == "apply") tsApplySettings (m.getProperty ("values", {}), m.getProperty ("label", "Session template").toString());
+        else if (type == "atmos")
+        {   // Send to Atmos from another track: record while the DAW plays / hand the recording over / drop it
+            const auto cmd = m.getProperty ("cmd", {}).toString();
+            if (cmd == "arm" && atmosPhase == 0) atmosMember = atmosArmHere (juce::File (m.getProperty ("folder", {}).toString()));
+            else if ((cmd == "stop" || cmd == "cancel") && atmosMember) { atmosFinishHere (cmd == "stop"); atmosMember = false; }
+        }
     }
 }
 
@@ -5618,4 +5643,199 @@ juce::var SolutionAudioProcessor::crateLyricsState (const juce::String& keyIn) c
     juce::Array<juce::var> keys; if (auto* d = v.getDynamicObject()) for (auto& p : d->getProperties()) keys.add (p.name.toString());
     o->setProperty ("pads", keys);
     return juce::var (o);
+}
+
+//==============================================================================
+// Send to Atmos (4 Dec 2026): every Solution track records its output + stage position while the DAW plays; the
+// track that was clicked writes ADM BWF objects + a speaker bed + sidecars (Source/AtmosExport.h).
+juce::File SolutionAudioProcessor::atmosFolder()
+{
+    const auto& o = SolutionTime::Roster::folderOverride();          // tests keep everything in one temp folder
+    return o != juce::File() ? o.getChildFile ("Sent to Atmos")
+                             : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (SolutionVendor::name).getChildFile ("Sent to Atmos");
+}
+
+void SolutionAudioProcessor::atmosPush (const juce::AudioBuffer<float>& st, int len)
+{
+    const int as = atmosCap.getState();
+    if (as != SolutionAtmos::Capture::armed && as != SolutionAtmos::Capture::recording) return;
+    bool playing = false; juce::int64 pos = -1;
+    if (auto* ph = getPlayHead()) if (auto p = ph->getPosition()) { playing = p->getIsPlaying(); if (auto smp = p->getTimeInSamples()) pos = *smp; }
+    const bool moving = pv ("motion_on") > 0.5f;
+    atmosCap.push (st.getReadPointer (0), st.getReadPointer (st.getNumChannels() > 1 ? 1 : 0), len, playing, pos,
+                   moving ? animAz.load() : pv ("stage_azimuth"), moving ? animEl.load() : pv ("stage_elevation"),
+                   moving ? animDist.load() : pv ("stage_distance"), pv ("stage_width"), isNonRealtime());
+}
+
+bool SolutionAudioProcessor::atmosArmHere (const juce::File& captureDir)
+{
+    if (preparedSampleRate <= 0) return false;
+    atmosMemberDir = captureDir;
+    const bool ok = atmosCap.arm (captureDir.getChildFile (tsUidStr + ".wav"), preparedSampleRate);
+    if (ok) captureDir.getChildFile (tsUidStr + ".armed").replaceWithText (juce::String (SolutionDSP::moduleDisplayName (moduleId)));
+    return ok;
+}
+
+void SolutionAudioProcessor::atmosFinishHere (bool keep)
+{
+    const auto r = atmosCap.finish();
+    if (atmosMemberDir == juce::File()) return;
+    const auto manifest = atmosMemberDir.getChildFile (tsUidStr + ".json");
+    if (! keep) { r.file.deleteFile(); atmosMemberDir.getChildFile (tsUidStr + ".armed").deleteFile(); atmosMemberDir = juce::File(); return; }
+    SolutionAtmos::Source src;
+    const auto track = rackSlot >= 0 ? rackLinkBus->slots[(size_t) rackSlot].trackName : juce::String();
+    src.name = track.isNotEmpty() ? track : juce::String (SolutionDSP::moduleDisplayName (moduleId));
+    src.wav = r.file; src.startSec = r.startSec; src.lfe = pv ("spatial_lfe"); src.points = r.points;
+    auto v = src.toVar();
+    v.getDynamicObject()->setProperty ("seconds", r.seconds); v.getDynamicObject()->setProperty ("dropped", (double) r.dropped);
+    if (r.seconds <= 0.0) { r.file.deleteFile(); v.getDynamicObject()->setProperty ("empty", true); }
+    manifest.replaceWithText (juce::JSON::toString (v, true));
+    atmosMemberDir = juce::File();
+}
+
+juce::String SolutionAudioProcessor::atmosCmd (const juce::var& args)
+{
+    const auto what = args.getProperty ("what", {}).toString();
+    if (what == "bed")
+    {
+        const auto id = args.getProperty ("id", {}).toString();
+        if (SolutionDSP::findSpeakerSet (id) == nullptr) return "Unknown speaker set";
+        atmosBed = id; setUiProperty ("atmosBed", id);
+        return "OK:Bed: " + juce::String (SolutionDSP::findSpeakerSet (id)->name);
+    }
+    if (what == "reveal") { if (atmosSession.isDirectory()) atmosSession.revealToUser(); else { atmosFolder().createDirectory(); atmosFolder().revealToUser(); } return {}; }
+    if (what == "start")
+    {
+        if (atmosPhase == 1 || atmosPhase == 2 || atmosPhase == 3) return "Send to Atmos is already running";
+        if (preparedSampleRate <= 0) return "The track isn't playing audio yet";
+        if (const auto b = getUiProperty ("atmosBed"); SolutionDSP::findSpeakerSet (b) != nullptr) atmosBed = b;
+        atmosSession = atmosFolder().getNonexistentChildFile ("Session " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S"), {}, false);
+        atmosCaptureDir = atmosSession.getChildFile ("capture");
+        if (! atmosCaptureDir.createDirectory()) return "Couldn't make " + atmosCaptureDir.getFullPathName();
+        if (! atmosArmHere (atmosCaptureDir)) return "Couldn't start recording this track";
+        int others = 0;
+        juce::DynamicObject::Ptr m = new juce::DynamicObject(); m->setProperty ("type", "atmos"); m->setProperty ("cmd", "arm"); m->setProperty ("folder", atmosCaptureDir.getFullPathName());
+        for (auto& v : SolutionTime::Roster::live (tsRosterFolder()))
+            if (const auto uid = v.getProperty ("uid", {}).toString(); uid.isNotEmpty() && uid != tsUidStr) { SolutionTime::Roster::post (tsRosterFolder(), uid, juce::var (m.get())); ++others; }
+        atmosPhase = 1; atmosMember = false; atmosFiles.clear(); atmosProgress.store (0.0f); atmosQuietSince = 0;
+        atmosMsg = "Armed this track" + juce::String (others > 0 ? " + " + juce::String (others) + " other Solution track" + (others == 1 ? "" : "s") : juce::String())
+                 + " - play the song (or bounce it); when it stops, the files are written";
+        return "OK:" + atmosMsg;
+    }
+    if (what == "stop" || what == "cancel")
+    {
+        const bool cancel = what == "cancel";
+        if (atmosPhase == 3) { if (cancel) atmosCancel->store (true); return cancel ? "OK:Stopping the export" : "Already writing the files"; }
+        if (atmosPhase != 1) return "Send to Atmos isn't recording";
+        juce::DynamicObject::Ptr m = new juce::DynamicObject(); m->setProperty ("type", "atmos"); m->setProperty ("cmd", cancel ? "cancel" : "stop");
+        for (auto& v : SolutionTime::Roster::live (tsRosterFolder()))
+            if (const auto uid = v.getProperty ("uid", {}).toString(); uid.isNotEmpty() && uid != tsUidStr) SolutionTime::Roster::post (tsRosterFolder(), uid, juce::var (m.get()));
+        atmosFinishHere (! cancel);
+        if (cancel) { atmosCaptureDir.deleteRecursively(); atmosSession.deleteRecursively(); atmosPhase = 0; atmosMsg = "Cancelled - nothing was written"; return "OK:" + atmosMsg; }
+        atmosPhase = 2; atmosCollectUntil = juce::Time::getMillisecondCounterHiRes() + 6000.0;
+        atmosMsg = "Collecting every track's recording…";
+        atmosTick();
+        return "OK:" + atmosMsg;
+    }
+    return "Unknown Send to Atmos command";
+}
+
+void SolutionAudioProcessor::atmosTick()
+{
+    if (atmosPhase == 1)
+    {   // the leader: one click - the export starts by itself a second after the DAW stops (once something was recorded)
+        const int st = atmosCap.getState();
+        const bool stopped = st == SolutionAtmos::Capture::done || (st == SolutionAtmos::Capture::recording && ! hostPlaying.load());
+        if (stopped && atmosCap.recordedSeconds() > 0.0)
+        {
+            const double now = juce::Time::getMillisecondCounterHiRes();
+            if (atmosQuietSince <= 0) atmosQuietSince = now;
+            else if (now - atmosQuietSince > 1000.0) { juce::DynamicObject::Ptr a = new juce::DynamicObject(); a->setProperty ("what", "stop"); atmosCmd (juce::var (a.get())); }
+        }
+        else atmosQuietSince = 0;
+        return;
+    }
+    if (atmosPhase == 2)
+    {
+        const int armed = atmosCaptureDir.getNumberOfChildFiles (juce::File::findFiles, "*.armed");
+        const int ready = atmosCaptureDir.getNumberOfChildFiles (juce::File::findFiles, "*.json");
+        if (ready >= armed || juce::Time::getMillisecondCounterHiRes() > atmosCollectUntil) atmosRender();
+        return;
+    }
+    if (atmosPhase == 4 || atmosPhase == 5)
+    {
+        if (atmosThread != nullptr && atmosThread->joinable()) atmosThread->join();
+        atmosThread.reset();
+    }
+}
+
+void SolutionAudioProcessor::atmosRender()
+{
+    std::vector<SolutionAtmos::Source> sources; int skipped = 0;
+    for (auto& f : atmosCaptureDir.findChildFiles (juce::File::findFiles, false, "*.json"))
+    {
+        const auto v = juce::JSON::parse (f);
+        if (! v.isObject() || (bool) v.getProperty ("empty", false)) { ++skipped; continue; }
+        sources.push_back (SolutionAtmos::Source::fromVar (v, atmosCaptureDir));
+    }
+    atmosPhase = 3; atmosProgress.store (0.0f); atmosCancel->store (false);
+    atmosMsg = "Writing " + juce::String ((int) sources.size()) + " track" + (sources.size() == 1 ? "" : "s") + "…";
+    SolutionAtmos::Options opt; opt.bed = SolutionDSP::findSpeakerSet (atmosBed); opt.title = atmosSession.getFileName();
+    const auto folder = atmosSession, capture = atmosCaptureDir;
+    auto cancel = atmosCancel;
+    auto* progress = &atmosProgress;
+    atmosThread = std::make_unique<std::thread> ([this, sources, folder, capture, opt, cancel, progress, skipped]
+    {
+        auto rep = SolutionAtmos::exportSession (sources, folder, opt, progress, [cancel] { return cancel->load(); });
+        if (rep.error.isEmpty() || cancel->load()) capture.deleteRecursively();   // the recordings now live in the objects file
+        juce::MessageManager::callAsync ([this, rep, cancel, skipped, folder]
+        {
+            if (cancel->load()) { atmosPhase = 0; atmosMsg = "Stopped - nothing kept"; folder.deleteRecursively(); return; }
+            if (rep.error.isNotEmpty()) { atmosPhase = 5; atmosMsg = rep.error; return; }
+            atmosPhase = 4; atmosTracks = rep.tracks; atmosObjects = rep.objects; atmosSeconds = rep.seconds;
+            atmosFiles.clear();
+            for (auto& f : { rep.objectsWav, rep.bedWav, rep.json, rep.csv, rep.adm, rep.readme }) if (f.existsAsFile()) atmosFiles.add (f.getFullPathName());
+            atmosMsg = juce::String (rep.tracks) + " track" + (rep.tracks == 1 ? "" : "s") + " -> " + (rep.objectsWav.existsAsFile() ? juce::String (rep.objects) + " objects (ADM BWF) + " : juce::String())
+                     + juce::String (rep.bedChannels) + "-channel bed, " + juce::String (rep.seconds, 1) + " s" + (skipped > 0 ? " (" + juce::String (skipped) + " silent / not playing)" : juce::String())
+                     + (rep.note.isNotEmpty() ? ". " + rep.note : juce::String());
+        });
+    });
+}
+
+juce::var SolutionAudioProcessor::atmosState() const
+{
+    auto* o = new juce::DynamicObject();
+    static const char* names[] = { "idle", "recording", "collecting", "writing", "done", "error" };
+    const int st = atmosCap.getState();
+    o->setProperty ("phase", names[juce::jlimit (0, 5, atmosPhase)]);
+    o->setProperty ("member", atmosPhase == 0 && (st == SolutionAtmos::Capture::armed || st == SolutionAtmos::Capture::recording));
+    o->setProperty ("capture", st == SolutionAtmos::Capture::recording ? "recording" : st == SolutionAtmos::Capture::armed ? "armed" : st == SolutionAtmos::Capture::done ? "stopped" : "off");
+    o->setProperty ("seconds", std::round (atmosCap.recordedSeconds() * 10.0) / 10.0);
+    o->setProperty ("tracks", atmosPhase == 1 || atmosPhase == 2 ? atmosCaptureDir.getNumberOfChildFiles (juce::File::findFiles, "*.armed") : atmosTracks);
+    o->setProperty ("objects", atmosObjects); o->setProperty ("length", atmosSeconds);
+    o->setProperty ("progress", std::round (atmosProgress.load() * 100.0f) / 100.0f);
+    o->setProperty ("msg", atmosMsg); o->setProperty ("bed", atmosBed);
+    juce::Array<juce::var> files; for (auto& f : atmosFiles) files.add (f); o->setProperty ("files", files);
+    o->setProperty ("folder", atmosSession.getFullPathName());
+    juce::Array<juce::var> sets;
+    for (auto& s : SolutionDSP::speakerSets()) { auto* x = new juce::DynamicObject(); x->setProperty ("id", s.id); x->setProperty ("name", s.name); x->setProperty ("ch", s.count); sets.add (juce::var (x)); }
+    o->setProperty ("sets", sets);
+    return juce::var (o);
+}
+
+juce::String SolutionAudioProcessor::spatialSetCmd (const juce::String& id)
+{
+    int want = -1;
+    if (id.isNotEmpty())
+    {
+        for (size_t i = 0; i < SolutionDSP::speakerSets().size(); ++i) if (id == SolutionDSP::speakerSets()[i].id) want = (int) i;
+        if (want < 0) return "Unknown speaker set";
+    }
+    setUiProperty ("speakerSet", id);
+    spatialSetWant.store (want);
+    if (want < 0) return "OK:Speakers: the track's own layout";
+    const auto& s = SolutionDSP::speakerSets()[(size_t) want];
+    const int out = getMainBusNumOutputChannels();
+    if (out != s.count) return "OK:" + juce::String (s.name) + " is kept - it plays when this track's output has " + juce::String (s.count) + " channels (it has " + juce::String (out) + ")";
+    return "OK:Speakers: " + juce::String (s.name);
 }

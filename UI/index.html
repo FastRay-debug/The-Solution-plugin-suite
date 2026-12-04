@@ -409,6 +409,16 @@
     #unit3dHost .u3d-t { border-radius: 50%; cursor: pointer; border: 2px solid rgba(255,255,255,.35); background: rgba(0,0,0,.25); box-shadow: 0 0 4px rgba(0,0,0,.7); }
     #unit3dHost .u3d-t.on { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 35%, rgba(0,0,0,.2) 60%); box-shadow: 0 0 10px var(--accent); }
     #unit3dHost .u3d-t:hover { border-color: #fff; }
+    #atmosCard { border: 1px solid var(--bezel); border-radius: 6px; padding: 6px 8px; margin-bottom: 10px; font-size: 11px; background: rgba(0,0,0,.18); }
+    #atmosCard .atm-head { display: flex; justify-content: space-between; gap: 8px; color: var(--gold); letter-spacing: .08em; margin-bottom: 4px; }
+    #atmosCard .atm-head span { color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    #atmosCard .atm-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    #atmosCard .atm-row select { max-width: 220px; min-width: 0; }
+    #atmosCard .atm-bar { height: 4px; background: rgba(255,255,255,.08); border-radius: 2px; margin: 6px 0 4px; overflow: hidden; }
+    #atmosCard .atm-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+    #atmosCard .atm-msg { color: var(--mute); line-height: 1.4; overflow-wrap: anywhere; }
+    #atmosCard .atm-files { font-family: monospace; font-size: 10px; color: var(--mute); line-height: 1.45; max-height: 90px; overflow: auto; overflow-wrap: anywhere; }
+    #atmosBtn.rec { background: #b91c1c; color: #fff; }
     #unit3dHost .u3d-d { border-radius: 50%; pointer-events: auto; cursor: default; }
     #unit3dHost .u3d-d svg { width: 100%; height: 100%; filter: drop-shadow(0 0 3px rgba(0,0,0,.8)); }
     #unit3dHost .u3d-load { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 10px; color: var(--mute); letter-spacing: .1em; }
@@ -1676,6 +1686,7 @@
         <div id="spkMap" style="display:none;position:absolute;right:8px;bottom:44px;z-index:6;background:rgba(5,7,10,0.85);border:1px solid var(--bezel);border-radius:6px;padding:4px;font-size:9px;" data-tip="Surround / Atmos output: each speaker lights up by how much of this track it plays. Move the sound on the stage (azimuth, elevation, width) to place it.">
           <div style="display:flex;justify-content:space-between;gap:6px;color:var(--gold);letter-spacing:.06em;"><b id="spkName">7.1.4</b><span>LFE <input type="range" data-sync="spatial_lfe" min="0" max="1" step="0.01" value="0" style="width:50px;vertical-align:middle" oninput="bind('spatial_lfe', +this.value, '', 1)"></span></div>
           <canvas id="spkCanvas" width="140" height="140" style="width:140px;height:140px;display:block;"></canvas>
+          <select id="spkSetSel" onchange="spkSetPick(this.value)" style="width:140px;font-size:9px;display:block;" data-tip="Speaker set (Ctrl+Alt+Shift+W): the track's own layout, or a named set (height 9.1-13.1 with a top speaker, cinema 7.1.4 / 9.1.6, 22.2) - it plays when the track's output has that many channels"><option value="">Speakers: track layout</option></select>
         </div>
         <div class="tach left"><div class="tach-needle" id="needleL"></div><div class="tach-lbl">IN / SUB</div></div>
         <div class="tach right"><div class="tach-needle" id="needleR"></div><div class="tach-lbl">OUT / AIR</div></div>
@@ -2236,6 +2247,18 @@
         </div>
       </div>
       <div class="ai-tab" data-tab="meta" style="display:none">
+        <div id="atmosCard" data-tip="Send to Atmos (Ctrl+Alt+W): one click arms every Solution track in the session; play the song (or bounce it); when the DAW stops, this track writes the objects (ADM BWF), a speaker bed and position sidecars into one folder">
+          <div class="atm-head"><b>⇪ SEND TO ATMOS</b><span id="atmosPhase">off</span></div>
+          <div class="atm-row">
+            <button id="atmosBtn" onclick="atmosToggle()">⇪ SEND TO ATMOS</button>
+            <select id="atmosBedSel" onchange="emit('atmos', { what: 'bed', id: this.value })" data-tip="The speaker bed written next to the objects"></select>
+            <button id="atmosCancelBtn" onclick="emit('atmos', { what: 'cancel' })" data-tip="Stop without keeping anything">CANCEL</button>
+            <button onclick="emit('atmos', { what: 'reveal' })" data-tip="Open the folder (Documents / Billet Audio Works / Sent to Atmos)">📂</button>
+          </div>
+          <div class="atm-bar"><i id="atmosBarFill"></i></div>
+          <div id="atmosMsg" class="atm-msg">Press it, play the song (or bounce it) - each track records itself and where it sits on the stage.</div>
+          <div id="atmosFiles" class="atm-files"></div>
+        </div>
         <div style="font-size:12px;color:var(--gold);margin-bottom:4px;">SMART METADATA EMBEDDING · 3D positions for immersive / post deliverables</div>
         <div id="aiMetaInfo" style="font-size:12px;margin-bottom:8px;"></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -4662,6 +4685,7 @@
       if (unit3dOn && !mod && !e.altKey && !typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); window.unit3d.turn(e.key === 'ArrowLeft' ? 30 : -30); return; }
       if (typeof crKey === 'function' && crKey(e)) return;
       if (typeof pwKey === 'function' && pwKey(e)) return;              // The Pit Wall's own keys (only in The Pit Wall)
+      if (!typing && newKeys4Dec(e)) return;                             // Send to Atmos, speaker sets, updates / crash reports / licence
       if (e.code === 'Escape' && helpOn) { toggleHelpMode(false); return; }
       if ((e.key === 'F1' && !e.shiftKey) || (e.key === '?' && !typing)) { e.preventDefault(); toggleHelpMode(); return; }
       if (e.code === 'Escape') {
@@ -5341,6 +5365,7 @@
         if (document.getElementById('roomCorrModal').classList.contains('open')) renderRoomPlot();
       });
       window.__JUCE__.backend.addEventListener('roomNotice', (msg) => flashHint(msg));
+      window.__JUCE__.backend.addEventListener('atmosNotice', (msg) => flashHint(String(msg).replace(/^OK:/, '')));
       window.__JUCE__.backend.addEventListener('plateMaps', (all) => applyPlateMaps(all));
       window.__JUCE__.backend.addEventListener('uiSize', (p) => showUiSize(+p || 100));
       // Skin Studio: skins sent from a phone (any plugin) show up in every plugin's skin list.
@@ -5418,6 +5443,7 @@
         else if (t.analysing) document.getElementById('captureStatus').textContent = 'Analysing measurement...';
         if (t.cvLfo !== undefined) document.getElementById('cvReadout').textContent = `CV LFO: ${t.cvLfo.toFixed(2)} · ENV: ${(t.envFollower || 0).toFixed(2)}`;
         if (t.learnedCc !== undefined && t.learnedCc >= 0) document.getElementById('midiStatus').textContent = 'CC: #' + t.learnedCc;
+        if (t.atmos) atmosRender(t.atmos);
         if (t.outLayout) drawSpeakers(t); else document.getElementById('spkMap').style.display = 'none';
         if (t.anchorVerdict !== undefined && document.getElementById('anVerdict')) {
           const V = [['CLEAN', '#4ade80'], ['GLUE', '#a3e635'], ['CRUNCH', '#fbbf24'], ['SQUASHED', '#f87171']][t.anchorVerdict];
@@ -6485,10 +6511,19 @@
       ['aiCues', '', 'AI Analyze: cinematic cues', () => openAssistant('cues')],
       ['aiMood', '', 'AI Analyze: emotional resonance', () => openAssistant('mood')],
       ['aiMeta', '', 'AI Analyze: metadata embedding', () => openAssistant('meta')],
+      ['atmos', 'Ctrl+Alt+W', 'Send to Atmos: every Solution track records while the DAW plays, then this one writes ADM BWF objects + a speaker bed + position files (press again = stop and write)', () => { openAssistant('meta'); atmosToggle(); }],
+      ['spkSet', 'Ctrl+Alt+Shift+W', 'Speaker set for a multichannel output: next one (track layout, height 9.1-13.1, cinema 7.1.4 / 9.1.6, 22.2)', () => spkSetCycle()],
       ['rackHistory', '', 'History of the whole rack', () => openHistory('rack')],
       ...Array.from({ length: 20 }, (_, i) => ['macro' + (i + 1), '', 'Recall macro ' + (i + 1), () => macro(i + 1, false)]),
     ];
     let customKeys = {};                                   // action id -> combo (only the ones the user changed)
+    const NEW_KEYS_4DEC = ['atmos', 'spkSet', 'bizPanel', 'updCheck'];
+    function newKeys4Dec(e) {
+      const combo = comboOf(e); if (!combo) return false;
+      const a = ACTIONS.find(x => NEW_KEYS_4DEC.includes(x[0]) && keyOf(x) === combo);
+      if (!a) return false;
+      e.preventDefault(); a[3](); return true;
+    }
     function comboOf(e) {
       let k = e.key;
       if ((e.altKey || e.metaKey) && !/^[ -~]$/.test(k) && /^(Key|Digit)/.test(e.code || '')) k = e.code.replace(/^(Key|Digit)/, '');
@@ -6814,7 +6849,8 @@
     // ===================== SURROUND / ATMOS SPEAKER MAP =====================
     function drawSpeakers(t) {
       const box = document.getElementById('spkMap'); box.style.display = 'block';
-      document.getElementById('spkName').textContent = (/point|\./.test(t.outLayout) && /4|6|2$/.test(t.outLayout) ? 'ATMOS BED ' : '') + t.outLayout;
+      document.getElementById('spkName').textContent = t.spkSet ? t.outLayout : (/point|\./.test(t.outLayout) && /4|6|2$/.test(t.outLayout) ? 'ATMOS BED ' : '') + t.outLayout;
+      spkSetFill(t);
       const cv = document.getElementById('spkCanvas'), c = cv.getContext('2d'), W = cv.width, H = cv.height, cx = W / 2, cy = H / 2;
       c.clearRect(0, 0, W, H);
       c.strokeStyle = '#1f2937'; c.beginPath(); c.arc(cx, cy, 58, 0, 7); c.stroke(); c.beginPath(); c.arc(cx, cy, 32, 0, 7); c.stroke();
@@ -6824,12 +6860,55 @@
         c.fillStyle = '#9ca3af'; c.fillText((t.speakers || []).length + ' ambisonic channels', 6, H - 4); return;
       }
       (t.speakers || []).forEach(([name, az, el, lvl, lfe]) => {
-        let x, y; if (lfe) { x = cx + 44; y = cy + 50; } else { const r = el > 30 ? 32 : 58, a = az * Math.PI / 180; x = cx + Math.sin(a) * r; y = cy - Math.cos(a) * r; }
+        let x, y; if (lfe) { x = cx + 44; y = cy + 50; } else { const r = el > 80 ? 0 : el >= 20 ? 32 : el < -10 ? 66 : 58, a = az * Math.PI / 180; x = cx + Math.sin(a) * r; y = cy - Math.cos(a) * r; }   // middle ring, height ring, top in the centre, bottom outside
         c.globalAlpha = 0.25 + 0.75 * Math.min(1, lvl * 1.4); c.fillStyle = lvl > 0.05 ? gold : '#475569';
-        if (lfe) c.fillRect(x - 6, y - 6, 12, 12); else { c.beginPath(); c.arc(x, y, el > 30 ? 5 : 6, 0, 7); c.fill(); }
+        if (lfe) c.fillRect(x - 6, y - 6, 12, 12); else if (el < -10) c.fillRect(x - 3, y - 3, 6, 6); else { c.beginPath(); c.arc(x, y, el >= 20 ? 5 : 6, 0, 7); c.fill(); }
         c.globalAlpha = 1; c.fillStyle = '#9ca3af'; c.font = '7px monospace'; c.fillText(name, x - 6, y + 13);
       });
       c.fillStyle = '#e5e7eb'; c.beginPath(); c.moveTo(cx, cy - 6); c.lineTo(cx - 4, cy + 4); c.lineTo(cx + 4, cy + 4); c.fill();   // you
+    }
+    // ===================== SPEAKER SETS + SEND TO ATMOS =====================
+    let atmosSets = [], atmosLast = {}, spkOutCh = 0, spkWant = '';
+    function spkSetFill(t) {
+      spkOutCh = t.outCh || (t.speakers || []).length; spkWant = t.spkSetWant || '';
+      const sel = document.getElementById('spkSetSel'); if (!sel || !atmosSets.length) return;
+      const key = atmosSets.map(s => s.id).join() + '|' + spkOutCh;
+      if (sel.dataset.k !== key) {
+        sel.dataset.k = key;
+        sel.innerHTML = '<option value="">Speakers: track layout</option>' + atmosSets.map(s => `<option value="${s.id}"${s.ch !== spkOutCh ? ' class="dim"' : ''}>${escapeHtml(s.name)}${s.ch !== spkOutCh ? ' · needs ' + s.ch + ' ch' : ''}</option>`).join('');
+      }
+      if (document.activeElement !== sel && sel.value !== spkWant) sel.value = spkWant;
+    }
+    function spkSetPick(id) { spkWant = id; emit('speakerSet', { id }); }
+    function spkSetCycle() {
+      const ids = [''].concat(atmosSets.map(s => s.id)); if (ids.length < 2) { flashHint('Speaker sets: give the track a multichannel output first'); return; }
+      const n = ids[(ids.indexOf(spkWant) + 1) % ids.length]; spkSetPick(n);
+      const s = atmosSets.find(x => x.id === n); flashHint('Speakers: ' + (s ? s.name + (s.ch !== spkOutCh ? ' (plays on a ' + s.ch + '-channel output)' : '') : 'the track\'s own layout'));
+    }
+    function atmosRender(a) {
+      atmosLast = a; if (a.sets && a.sets.length) atmosSets = a.sets;
+      const card = document.getElementById('atmosCard'); if (!card) return;
+      const sel = document.getElementById('atmosBedSel');
+      if (sel && sel.options.length !== atmosSets.length) sel.innerHTML = atmosSets.map(s => `<option value="${s.id}">Bed: ${escapeHtml(s.name)}</option>`).join('');
+      if (sel && document.activeElement !== sel && a.bed && sel.value !== a.bed) sel.value = a.bed;
+      const busy = a.phase === 'recording' || a.phase === 'collecting' || a.phase === 'writing';
+      const ph = a.phase === 'recording' ? (a.capture === 'recording' ? '● RECORDING ' + (+a.seconds).toFixed(1) + ' s · ' + a.tracks + ' track' + (a.tracks === 1 ? '' : 's') : 'ARMED · press play in your DAW (' + a.tracks + ' track' + (a.tracks === 1 ? '' : 's') + ')')
+        : a.phase === 'collecting' ? 'COLLECTING…' : a.phase === 'writing' ? 'WRITING ' + Math.round(a.progress * 100) + '%' : a.phase === 'done' ? 'DONE' : a.phase === 'error' ? 'NOT WRITTEN'
+        : a.member ? (a.capture === 'recording' ? '● RECORDING for another track' : 'ARMED by another track') : 'off';
+      const phEl = document.getElementById('atmosPhase'); if (phEl.textContent !== ph) phEl.textContent = ph;
+      const btn = document.getElementById('atmosBtn'); btn.classList.toggle('rec', a.phase === 'recording');
+      btn.textContent = a.phase === 'recording' ? '■ STOP + WRITE' : '⇪ SEND TO ATMOS'; btn.disabled = a.phase === 'collecting' || a.phase === 'writing';
+      document.getElementById('atmosCancelBtn').style.display = busy ? '' : 'none';
+      document.getElementById('atmosBarFill').style.width = (a.phase === 'writing' ? Math.round(a.progress * 100) : a.phase === 'done' ? 100 : 0) + '%';
+      if (a.msg) { const m = document.getElementById('atmosMsg'); if (m.textContent !== a.msg) m.textContent = a.msg; }
+      const f = document.getElementById('atmosFiles'), html = (a.files || []).map(x => escapeHtml(String(x).split(/[\\/]/).pop())).join('<br>');
+      if (f.dataset.h !== html) { f.innerHTML = html; f.dataset.h = html; }
+    }
+    function atmosToggle() {
+      const a = atmosLast || {};
+      if (a.phase === 'recording') { emit('atmos', { what: 'stop' }); flashHint('Send to Atmos: writing the files'); return; }
+      if (a.phase === 'collecting' || a.phase === 'writing') { flashHint('Send to Atmos is writing the files - one moment'); return; }
+      emit('atmos', { what: 'start' });
     }
     // ===================== FOLEY FROM PICTURE (The Aether) =====================
     let foleyVid = null, foleyPrev = null, foleyAvg = 0.02, foleyCx = 0.5, foleyLast = 0, foleyStream = null;
