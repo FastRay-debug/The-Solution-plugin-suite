@@ -3258,6 +3258,53 @@ static void testCrateClipAudio()
     dir.deleteRecursively();
 }
 
+static void testPitWallCore()
+{
+    std::printf ("The Pit Wall: off = untouched, only gain, SET learns and sleeps, RIDE follows, ceiling, gate, freeze, offline\n");
+    using SolutionDSP::PitWallCore;
+    const double fs = 48000.0;
+    auto tone = [&] (int N, float amp, std::vector<float>& L, std::vector<float>& R) { L.assign ((size_t) N, 0); R.assign ((size_t) N, 0);
+        for (int i = 0; i < N; ++i) L[(size_t) i] = R[(size_t) i] = amp * (float) std::sin (2 * juce::MathConstants<double>::pi * 440.0 * i / fs); };
+    auto run = [&] (PitWallCore& c, PitWallCore::Params p, std::vector<float>& L, std::vector<float>& R) {
+        const int N = (int) L.size(); for (int o = 0; o < N; o += 512) c.process (L.data() + o, R.data() + o, std::min (512, N - o), p); };
+    auto rmsDb = [] (const float* x, int n) { double s = 0; for (int i = 0; i < n; ++i) s += (double) x[i] * x[i]; return 10 * std::log10 (s / n + 1e-20); };
+    // 1. off: bit-exact
+    { std::vector<float> L, R; tone (9000, 0.3f, L, R); auto L0 = L; PitWallCore c; c.prepare (fs); run (c, {}, L, R);
+      EXPECT (L == L0, "The Pit Wall switched off leaves the sound untouched"); }
+    // 2. only gain: output / input is the same at every sample in a stretch where the fader isn't moving (no colouring)
+    { std::vector<float> L, R; tone ((int) (8 * fs), 0.02f, L, R); auto L0 = L; PitWallCore c; c.prepare (fs);
+      PitWallCore::Params p; p.on = true; p.mode = PitWallCore::Mode::Ride; p.dbPerSec = 24.0f; run (c, p, L, R);
+      const int a = (int) (7 * fs); double rmin = 1e9, rmax = -1e9;
+      for (int i = a; i < a + 4800; ++i) if (std::abs (L0[(size_t) i]) > 0.005f) { const double q = L[(size_t) i] / L0[(size_t) i]; rmin = std::min (rmin, q); rmax = std::max (rmax, q); }
+      EXPECT (rmax - rmin < 1e-3 * rmax, "RIDE only changes the gain (ratio spread %.2g)", (rmax - rmin) / rmax);
+      const double out = rmsDb (L.data() + a, (int) fs);
+      std::printf ("  RIDE: -37 dBFS RMS in -> %.1f dBFS out (target -18)\n", out);
+      EXPECT (std::abs (out + 18.0) < 0.5, "RIDE brings a quiet track up to -18 dBFS RMS (got %.1f)", out); }
+    // 3. ceiling: a peaky signal is not pushed past -6 dBFS peak
+    { std::vector<float> L, R; tone ((int) (6 * fs), 0.01f, L, R); for (int i = 0; i < (int) L.size(); i += 4800) { L[(size_t) i] = R[(size_t) i] = 0.25f; }
+      PitWallCore c; c.prepare (fs); PitWallCore::Params p; p.on = true; p.mode = PitWallCore::Mode::Ride; p.dbPerSec = 24.0f; run (c, p, L, R);
+      float pk = 0; for (int i = (int) (4 * fs); i < (int) L.size(); ++i) pk = std::max (pk, std::abs (L[(size_t) i]));
+      std::printf ("  ceiling: loudest peak %.1f dBFS (ceiling -6)\n", juce::Decibels::gainToDecibels (pk));
+      EXPECT (juce::Decibels::gainToDecibels (pk) <= -5.9f, "the peak ceiling holds without limiting"); }
+    // 4. SET: learn, lock, sleep, keep the same gain
+    { std::vector<float> L, R; tone ((int) (3 * fs), 0.4f, L, R); PitWallCore c; c.prepare (fs); PitWallCore::Params p; p.on = true; p.learn = true; p.dbPerSec = 24.0f;
+      run (c, p, L, R); EXPECT (c.finishLearning(), "SET locks after listening");
+      const float g = c.getLearnedDb(); std::printf ("  SET: -11 dBFS RMS in -> learned %+.1f dB\n", g);
+      EXPECT (std::abs (g - (-18.0f - (20 * std::log10 (0.4 / std::sqrt (2.0))))) < 0.3f, "SET learns the gain that hits -18 (%.1f)", g);
+      p.learn = false; tone ((int) fs, 0.05f, L, R); auto L0 = L; run (c, p, L, R);
+      EXPECT (c.isAsleep(), "SET sleeps once locked");
+      EXPECT (std::abs (L[1000] / L0[1000] - juce::Decibels::decibelsToGain (g)) < 1e-3, "locked SET keeps one fixed gain, whatever comes in"); }
+    // 5. gate + freeze: silence and frozen spots don't move the fader
+    { std::vector<float> L, R; tone ((int) (2 * fs), 0.0005f, L, R); PitWallCore c; c.prepare (fs); PitWallCore::Params p; p.on = true; p.mode = PitWallCore::Mode::Ride;
+      run (c, p, L, R); EXPECT (std::abs (c.getGainDb()) < 0.01f, "the gate keeps quiet bits from being pulled up");
+      tone ((int) (2 * fs), 0.02f, L, R); p.freeze = true; run (c, p, L, R); EXPECT (std::abs (c.getGainDb()) < 0.01f, "a freeze spot holds the fader"); }
+    // 6. offline gain for a whole file (right-click menu / standalone / watch folder)
+    { juce::AudioBuffer<float> b (2, (int) (4 * fs)); for (int c = 0; c < 2; ++c) for (int i = 0; i < b.getNumSamples(); ++i) b.setSample (c, i, 0.1f * (float) std::sin (2 * juce::MathConstants<double>::pi * 220.0 * i / fs));
+      PitWallCore::Params p; const float g = PitWallCore::gainForBuffer (b, fs, p); const float expect = -18.0f - 20.0f * std::log10 (0.1f / std::sqrt (2.0f));
+      std::printf ("  file: %+.2f dB (expected %+.2f)\n", g, expect); EXPECT (std::abs (g - expect) < 0.1f, "offline gain puts a file at -18 dBFS RMS");
+      p.targetDb = -20.0f; EXPECT (std::abs (PitWallCore::gainForBuffer (b, fs, p) - (expect - 2.0f)) < 0.1f, "the -20 target is 2 dB lower"); }
+}
+
 static void testLoftCore()
 {
     std::printf ("The Loft: neutral by default, elevation cues, ceiling bounce, air tubes, Smooth\n");
@@ -3601,6 +3648,7 @@ int main()
     testCrateClipAudio();
     testCrateDj();
     testCrateAlign();
+    testPitWallCore();
     testLoftCore();
     testInnerspaceCore();
     std::printf ("\n%d checks, %d failed\n", checks, failures);

@@ -46,6 +46,7 @@
 #include "OrbitCore.h"
 #include "LandCore.h"
 #include "LoftCore.h"
+#include "PitWallCore.h"
 #include "InnerspaceCore.h"
 #include "BridgeHost.h"
 #include "FoleySynth.h"
@@ -363,6 +364,7 @@ public:
     SolutionDSP::OrbitCore orbitCore;
     SolutionDSP::LandCore landCore;
     SolutionDSP::LoftCore loftCore;
+    SolutionDSP::PitWallCore pitWallCore;
     SolutionDSP::InnerspaceCore innerspaceCore;
     SolutionDSP::FoleySynth foley;
     SolutionDSP::SpatialRenderer spatial;                      // surround / Atmos bed / ambisonic output
