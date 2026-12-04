@@ -56,7 +56,7 @@ Name: "utility";            Description: "Solution Utility (diagnostics: CPU cor
 Name: "pitwallapp";         Description: "The Pit Wall app: level whole files to -18 / -20, right-click menu on audio files, watch folder"; Types: full custom
 Name: "skins";              Description: "Default skin (more skins + the Skin Editor: separate Skins installer)"; Types: full custom
 Name: "facetrack";          Description: "Webcam head tracking (offline face model, about 23 MB)"; Types: full custom
-Name: "models3d";           Description: "3D models: every unit in real 3D, plus The Crate's real turntables and mixer (about 54 MB)"; Types: full custom
+Name: "models3d";           Description: "3D models: every unit in real 3D, plus The Crate's real turntables and mixer (about 57 MB, The Pit Wall included)"; Types: full custom
 Name: "aistems";            Description: "AI stems for The Crate (CLEAN) - small setup; the free AI model downloads when you run it (about 3 GB)"
 Name: "modules";            Description: "Modules";                             Types: full custom
 Name: "modules\bunker"; Description: "The Bunker"; Types: full custom

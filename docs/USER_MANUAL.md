@@ -206,8 +206,10 @@ It opens at the same angle as the faceplate photo. **The knobs and switches work
 faceplate: The Stage, Land, Loft, Orbit, Bridge, Void, Anchor, Aether, Mosaic, Innerspace, Scope): a ring sits on each knob -
 drag it up / down (Shift = fine), use the wheel, double-click for its default; a light sits on each switch - click it. They are
 the same controls as the faceplate and follow the model as it turns, hiding when they face away. **C** (or **◉**) hides / shows
-them. The Bunker, The Crate and The Matrix are look-only in 3D for now. The models come with the installer part **"3D models of every
-unit"** (about 42 MB, not ticked unless you choose it); without it the button says how to get them.
+them. **The Pit Wall** in 3D: the amber display is the **TARGET** (drag / wheel), the fader cap is the **TRIM**, the round button is
+**LEVEL IT**, the lever is **SIMPLE / EXPERT**, and the VU needle on the model moves with the level (look only). The Bunker,
+The Crate and The Matrix are look-only in 3D for now. The models come with the installer part **"3D models"** (about 57 MB,
+not ticked unless you choose it); without it the button says how to get them.
 
 **✨ FX menu**
 
@@ -361,8 +363,44 @@ work between copies of the same module.
   bed layouts. Channels the host doesn't name are spread evenly.
 - **Ambisonics (AmbiX ACN/SN3D) up to 7th order.**
 - The module output is placed at its 3D stage position, using energy-preserving 3D panning and an optional LFE send.
-- **Atmos objects:** the plugins sit on **bed** tracks. Object panning and the Dolby renderer belong to your DAW. Object positions
+- **Atmos objects:** the plugins sit on **bed** tracks. Object panning and the renderer belong to your DAW. Object positions
   from the 3D stage can be exported as ADM metadata (AI Analyze → Metadata).
+- **Speaker sets (Ctrl+Alt+Shift+W, or the picker under the speaker map).** When a track's output is a plain multichannel
+  output (the DAW just says "14 channels"), pick what the speakers are and the sound is placed on them:
+  **Height 9.1** (5.1 + 4 high), **Height 10.1** (9.1 + a top speaker straight overhead), **Height 11.1** (5.1 + 5 high + top),
+  **Height 13.1** (7.1 + 5 high + top), **Cinema 7.1.4** (in the usual bed channel order), **Cinema 9.1.6** (adds front wides
+  and top middles) and **22.2** (three layers, 24 channels). A set only plays when the output has that many channels - the
+  picker says how many each one needs; otherwise the track's own layout is used. The angles follow the ITU-R BS.2051 speaker
+  positions (height speakers 30° up, the top speaker straight up, the 22.2 bottom layer 30° down). The speaker map shows the
+  height ring inside, the top speaker in the middle and the bottom layer as small squares outside. Saved with the session.
+  Both LFE channels of 22.2 get the low end.
+
+### Send to Atmos (one click)
+
+**AI Analyze → 6 Metadata → ⇪ SEND TO ATMOS, or Ctrl+Alt+W.** Press it on any Solution track. Every Solution plug-in in the
+session (in any plug-in file) is armed. Play the song - or bounce it - from where you want it to start. Each track records what
+it sends out (its sound before the speaker placement) and where it sits on the 3D stage, ten times a second, exactly in step
+with the audio. When the DAW stops, the track you pressed it on writes everything into one folder
+(*Documents/Billet Audio Works/Sent to Atmos/Session <date>*):
+
+- **…objects (ADM BWF).wav** - every track as two mono objects (its left and right half, placed where it sits on the stage,
+  spread by its width), 24-bit, with **ADM object metadata** (the open ITU-R BS.2076 format: an *axml* chunk plus a *chna*
+  channel map). Import it in a DAW or object renderer that reads ADM BWF files. Past 59 tracks each track becomes one mono
+  object, so the usual 118-object limit holds.
+- **…bed c714.wav** - the same mix rendered onto speakers: **Cinema 7.1.4** by default (pick another speaker set in the card),
+  32-bit float so nothing clips. Put it on a bed / multichannel track if your DAW can't read the ADM objects.
+- **…objects.json** and **…objects.csv** - every object's position over time (seconds from the start of the files; azimuth
+  + = right). **…objects.adm.xml** - the ADM on its own. **Read me.txt** - what is in each file and the channel order.
+
+Press it again while it records to **stop and write** at once; **CANCEL** stops without keeping anything; **📂** opens the folder.
+Things to know (honestly):
+- This is **not** the proprietary master file of any one renderer - it is the open ADM BWF plus a channel bed. Whether your
+  DAW imports the ADM objects directly depends on the DAW; the bed and the JSON / CSV always work. It hasn't been tried in a
+  real object renderer here - only checked against the ADM / BWF layout.
+- A loop or a jump on the timeline ends a track's recording (play it through once). Tracks with no track name from the DAW
+  are numbered ("The Stage 1", "The Stage 2").
+- A plain WAV stops at 4 GB: a very long or very big session writes the bed and the position files, and says the objects file
+  was too big (send a shorter part). The recordings are kept in a *capture* folder only until the files are written.
 
 ---
 
@@ -689,6 +727,9 @@ A track's rating and cues are applied as soon as it's analysed, even if that tak
   click a letter to hear it). **♥** votes for a letter; the next round shuffles the letters again, so you can't follow a beat by its
   letter. After the last round the **winner is revealed** with a scoreboard, the winner plays, and the result (with each round's
   hidden order) is saved in *Documents/Billet Audio Works/Crate Battles* (📂). ✕ stops a battle without a result.
+  While a battle runs, **no beat name shows anywhere**: the phone preview page shows only the letter and "BLIND BATTLE" (no
+  name, tempo or key), the dig history skips the battle plays, **Send to DAW** and rescued takes are named by the letter
+  ("Blind battle - Beat B"), and **Flip** and the **📦 pack** wait until the battle ends (their files would name the beat).
 - **🎧 CUE MIX (Alt+Shift+C):** the artist's own headphone mix: **BEAT**, **VOCAL** (what comes into The Crate - the mic and a
   loaded guide vocal), a **CLICK** on the beat (while it plays) and extra **REVERB** on the voice - only in their headphones, not in
   your mix. Where it goes:
@@ -770,7 +811,8 @@ never coloured, squashed or limited. The level it reads is VU-style RMS (300 ms)
 - Every run writes a numbered log: `%LOCALAPPDATA%\Billet Audio Works\Logs\Pit Wall log N.txt` (never deleted).
 
 **What's not inside the plug-in (yet):** writing the gain into your DAW's clip gain needs ARA, which is a separate item.
-The Pit Wall has no photo faceplate yet: it uses its own racing-orange face.
+The Pit Wall has no photo faceplate yet: it uses its own racing-orange face. It does have a real 3D model (**Ctrl+Alt+4**):
+see "The unit in real 3D" in section 6.
 
 ## 14. Safety, recovery and performance
 
@@ -797,6 +839,24 @@ The Pit Wall has no photo faceplate yet: it uses its own racing-orange face.
   updates a second instead of 60. All plugin windows in a DAW share one web engine.
 - **LAN DSP (AudioGridder-style):** Solution Utility can run a DSP Node on this PC or another one on your network; a plugin can
   offload its processing there (with a latency you choose, reported to the DAW) and falls back to local processing by itself.
+
+### Updates, crash reports and licence (all off)
+
+**Ctrl+Shift+F**, or the Billet Audio Works hub → **🛈 Updates & crash reports**. Everything here is **off** until you switch it
+on, and stays that way until a store is chosen.
+- **Updates:** tick it and set the address (given when a store is chosen). Once a day, when a Solution plug-in opens, it asks
+  that address for the latest version number - sending only the product name and the version you have. If there's a newer one, a
+  small note appears at the bottom right: **DOWNLOAD PAGE** opens the page in your browser, **SKIP** hides that version,
+  **LATER** closes the note. It never downloads or installs anything. **Ctrl+Shift+U** checks now.
+- **Crash reports:** tick it and each Solution plug-in leaves a small "running" note in the Logs folder while it's open and
+  removes it when it closes normally. If one is left behind (the plug-in or the DAW stopped unexpectedly), the next plug-in
+  that opens turns it into a **crash report** (version, which module, the host program's name, the system, how long it ran and,
+  in the standalone app, the stack). Folders, file names, your user name and e-mail addresses are taken out. Nothing is sent by
+  itself: **SHOW** lets you read it, **SEND** sends exactly that file to the address you set, **DELETE** removes it, **📂 LOGS**
+  opens the folder. A plug-in never takes over your DAW's own crash handling.
+- **Licence:** the licence screen is not in this build. The licence check is built and tested (keys made and signed by Billet
+  Audio Works, checked offline, a 14-day trial that turning the clock back doesn't restart), ready for when a store is chosen.
+  Until then nothing is checked and nothing is limited.
 
 ---
 
@@ -832,6 +892,10 @@ The Pit Wall has no photo faceplate yet: it uses its own racing-orange face.
 | Ctrl+Shift+T | Session templates |
 | Ctrl+Shift+L | Smart start: listen and suggest |
 | Ctrl+Shift+B | Song-section scenes |
+| Ctrl+Alt+W | Send to Atmos: arm every Solution track / stop and write |
+| Ctrl+Alt+Shift+W | Speaker set for a multichannel output: next one |
+| Ctrl+Shift+F | Updates, crash reports & licence (all off) |
+| Ctrl+Shift+U | Check for a new version now (when switched on) |
 | Ctrl+Shift held while loading | Safe Load |
 
 ### Faceplate and looks
@@ -1019,7 +1083,11 @@ new company name.
 | The Crate: vocals taken from full songs | `Documents\Billet Audio Works\Crate Vocals From Songs` | `~/Documents/Billet Audio Works/Crate Vocals From Songs` |
 | The Crate: rescued takes | `Documents\Billet Audio Works\Crate Rescued Takes` | `~/Documents/Billet Audio Works/Crate Rescued Takes` |
 | The Crate: beat battle results | `Documents\Billet Audio Works\Crate Battles` | `~/Documents/Billet Audio Works/Crate Battles` |
+| Send to Atmos | `Documents\Billet Audio Works\Sent to Atmos\Session <date>` | `~/Documents/Billet Audio Works/Sent to Atmos/Session <date>` |
+| Crash reports (only if switched on) | `%LOCALAPPDATA%\Billet Audio Works\Logs` (`Crash report <date>.json`, sent ones in `Sent`) | `~/Library/Application Support/Billet Audio Works/Logs` |
+| Update / crash report settings | `%APPDATA%\Billet Audio Works\The Solution\Settings\business.json` | same folder on the Mac |
 | The Crate: DJ controller mappings | `%APPDATA%\Billet Audio Works\The Solution\Crate\Controllers` | `~/Library/Application Support/Billet Audio Works/The Solution/Crate/Controllers` |
 
 Everything stays on your computer. Nothing is sent anywhere (The Crate's phone link, its phone cue monitor and the phone
-remote only serve your own Wi-Fi, and only while you have them on).
+remote only serve your own Wi-Fi, and only while you have them on). The only exceptions are ones you switch on yourself: the
+update check (product name and version only) and a crash report when you press **Send**.
