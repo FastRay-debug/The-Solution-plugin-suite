@@ -1179,11 +1179,43 @@ void SolutionAudioProcessorEditor::handleCrateCommand (const juce::var& data)
     }
     else if (cmd == "openVersions") { const auto f = audioProcessor.crateVersionsFolder(); if (f.isDirectory()) f.revealToUser(); }
     else if (cmd == "dj") audioProcessor.crateDjCommand (obj->getProperty ("args"));
-    else if (cmd == "djImport")
+    else if (cmd == "djImport" || cmd == "importPl")
+    {   // playlists / crates / DJ-app exports (or a folder tree with Alt): tracks, ratings, hot cues and crates come in
+        const bool folder = (bool) obj->getProperty ("folder");
+        crateChooser = std::make_unique<juce::FileChooser> (folder ? "Import a folder tree: every sub-folder becomes a crate" : "Import a playlist or crate: M3U / M3U8, PLS, CSV, a DJ app's exported XML / NML, a music-library XML or a .crate file",
+                                                            juce::File::getSpecialLocation (juce::File::userMusicDirectory), folder ? "*" : "*.m3u;*.m3u8;*.pls;*.csv;*.tsv;*.txt;*.xml;*.nml;*.crate");
+        crateChooser->launchAsync (juce::FileBrowserComponent::openMode | (folder ? juce::FileBrowserComponent::canSelectDirectories : juce::FileBrowserComponent::canSelectFiles), [this] (const juce::FileChooser& fc)
+        { if (fc.getResult().exists()) { emitToViews ("crateError", juce::var (audioProcessor.crateImport (fc.getResult()))); sendCrateList(); } });
+    }
+    else if (cmd == "automix") emitToViews ("crateError", juce::var (audioProcessor.crateAutomix (obj->getProperty ("args"))));
+    else if (cmd == "djMidi")
     {
-        crateChooser = std::make_unique<juce::FileChooser> ("Import a DJ library: rekordbox XML, iTunes / Music Library XML or a Serato .crate", juce::File::getSpecialLocation (juce::File::userMusicDirectory), "*.xml;*.crate");
-        crateChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& fc)
-        { if (fc.getResult().existsAsFile()) { juce::DynamicObject::Ptr a = new juce::DynamicObject(); a->setProperty ("cmd", "import"); a->setProperty ("path", fc.getResult().getFullPathName()); audioProcessor.crateDjCommand (juce::var (a.get())); sendCrateList(); } });
+        auto args = obj->getProperty ("args"); const auto what = args.getProperty ("what", {}).toString();
+        if ((what == "load" || what == "save") && (bool) args.getProperty ("chooser", false))
+        {   // a mapping file anywhere (share it, back it up)
+            const bool save = what == "save"; const auto name = args.getProperty ("name", "My controller").toString();
+            crateChooser = std::make_unique<juce::FileChooser> (save ? "Save the controller mapping" : "Load a controller mapping", SolutionAudioProcessor::crateControllerFolder().getChildFile (juce::File::createLegalFileName (name) + ".json"), "*.json");
+            crateChooser->launchAsync (save ? (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting) : (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles),
+                                       [this, what, name] (const juce::FileChooser& fc)
+            {
+                if (fc.getResult() == juce::File()) return;
+                juce::DynamicObject::Ptr a = new juce::DynamicObject(); a->setProperty ("what", what); a->setProperty ("path", fc.getResult().withFileExtension ("json").getFullPathName()); a->setProperty ("name", name);
+                emitToViews ("crateError", juce::var (audioProcessor.crateDjMidi (juce::var (a.get())))); emitToViews ("crateDjMidi", audioProcessor.crateDjMidiState());
+            });
+            return;
+        }
+        if (what.isNotEmpty() && what != "state") emitToViews ("crateError", juce::var (audioProcessor.crateDjMidi (args)));
+        emitToViews ("crateDjMidi", audioProcessor.crateDjMidiState());
+    }
+    else if (cmd == "hum") emitToViews ("crateError", juce::var (audioProcessor.crateHum (obj->getProperty ("args"))));
+    else if (cmd == "rescue") { const auto r = audioProcessor.crateRescue (obj->getProperty ("args")); if (r.isNotEmpty()) emitToViews ("crateError", juce::var (r)); }
+    else if (cmd == "battle") { const auto r = audioProcessor.crateBattleCmd (obj->getProperty ("args")); if (r.isNotEmpty()) emitToViews ("crateError", juce::var (r)); }
+    else if (cmd == "cue") emitToViews ("crateError", juce::var (audioProcessor.crateCue (obj->getProperty ("args"))));
+    else if (cmd == "lyrics")
+    {
+        const auto key = obj->getProperty ("key").toString();
+        if (obj->hasProperty ("text")) audioProcessor.crateLyricsSet (key.isNotEmpty() ? key : juce::String ("song"), obj->getProperty ("text").toString());
+        emitToViews ("crateLyrics", audioProcessor.crateLyricsState (key));
     }
     else if (cmd == "remote") audioProcessor.crateRemoteCommand (obj->getProperty ("what").toString(), obj->getProperty ("args"));
     else if (cmd == "forgetSong") audioProcessor.crateForgetSong();

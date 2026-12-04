@@ -1130,7 +1130,7 @@
     @media (max-width: 760px) { .cr-row { grid-template-columns: 22px 1fr 40px 50px 44px; } .cr-row > :nth-child(n+6) { display: none; } }
     @media (max-width: 560px) { .cr-decks { grid-template-columns: 1fr; } }
     /* ---------- The Crate: DJ mode ---------- */
-    #crDj { display: none; grid-template-columns: 1fr 210px 1fr; gap: 6px; }
+    #crDj { display: none; grid-template-columns: 1fr 210px 1fr; gap: 6px; min-height: 0; overflow-y: auto; align-content: start; }
     .dj-deck { border: 1px solid var(--bezel); border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 0; background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(0,0,0,.3)); }
     .dj-deck.active { border-color: var(--accent); }
     .dj-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 10px; color: var(--mute); }
@@ -2550,6 +2550,62 @@
               <span id="crPracTakes" class="cr-chip" data-tip="Takes: one per pass through the section">TAKE 0</span>
               <span style="font-size:8px;color:var(--mute);">slowed down, your loaded guide vocal rests (the beat keeps its key)</span>
             </div>
+            <div class="cr-btns cr-pro" id="crSessRow" data-tip="Session tools: find a beat by humming, never lose a take, a blind beat battle, the artist's headphone mix, lyrics with a teleprompter, playlist import">
+              <span style="color:var(--mute);font-size:8px;letter-spacing:.1em;">SESSION</span>
+              <button id="crHumBtn" onclick="crHumToggle()" data-tip="Hum / beatbox search (Alt+Shift+H): hum a melody or beatbox a groove into your mic for a few seconds - The Crate ranks your beats by rhythm (tempo + where the hits fall) and melody (the shape of the tune, in any key)">🔎 HUM SEARCH</button>
+              <button id="crRescueBtn" onclick="crRescueToggle()" data-tip="Never miss a take: The Crate always keeps the last few minutes of your mic. Sang something great while nothing was recording? Alt+Shift+R saves it as a WAV named with the beat and the bar.">⏺ NEVER MISS A TAKE</button>
+              <button id="crBattleBtn" onclick="crBattleToggle()" data-tip="Blind beat battle (Alt+Shift+B): 2-8 beats play under your song as A, B, C... in a hidden order, you vote, the winner is revealed with a scoreboard (saved)">⚔ BATTLE</button>
+              <button id="crCueBtn" onclick="crCueToggle()" data-tip="Artist cue mix (Alt+Shift+C): the artist's own headphone mix - beat, vocal, click, extra reverb - out of The Crate's second output, or on a phone over Wi-Fi">🎧 CUE MIX</button>
+              <button id="crLyrBtn" onclick="crLyricsToggle()" data-tip="Lyrics (Alt+Shift+L): a lyrics pad for the song and for each beat, saved with the session; [Verse] / [Hook] headings land on the sections The Crate learned. Teleprompter: Alt+Shift+P">📝 LYRICS</button>
+              <span id="crSessInfo" class="cr-chip" style="display:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+            </div>
+            <div id="crHumCard" class="cr-btns cr-pro" style="display:none;border:1px solid var(--bezel);border-radius:6px;padding:4px 6px;align-items:flex-start;">
+              <span style="color:var(--accent);font-size:8px;letter-spacing:.1em;">HUM SEARCH</span>
+              <label style="font-size:9px;color:var(--mute);">LISTEN <select id="crHumSec" style="font-size:9px;"><option value="4">4 s</option><option value="6" selected>6 s</option><option value="10">10 s</option></select></label>
+              <button id="crHumGo" onclick="crHumGo()" data-tip="Start listening, then hum or beatbox into the mic on this track">● LISTEN</button>
+              <span id="crHumState" class="cr-chip" style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">hum the tune or beatbox the groove</span>
+              <div id="crHumRes" style="display:flex;flex-wrap:wrap;gap:4px;flex-basis:100%;"></div>
+            </div>
+            <div id="crRescueCard" class="cr-btns cr-pro" style="display:none;border:1px solid var(--bezel);border-radius:6px;padding:4px 6px;">
+              <span style="color:var(--accent);font-size:8px;letter-spacing:.1em;">NEVER MISS A TAKE</span>
+              <label style="font-size:9px;color:var(--mute);">KEEP <select id="crRescueMin" style="font-size:9px;" onchange="crRescueSet(+this.value)"><option value="0">off</option><option value="1">1 min</option><option value="2">2 min</option><option value="5">5 min</option><option value="10">10 min</option></select></label>
+              <button onclick="crRescueSave(0)" data-tip="Save the last thing you sang (back to the last 4 s pause) - Alt+Shift+R">⤓ SAVE LAST TAKE</button>
+              <button onclick="crRescueSave(30)" data-tip="Save the last 30 seconds">LAST 30 s</button>
+              <button onclick="crRescueSave(120)" data-tip="Save the last 2 minutes">LAST 2 min</button>
+              <button onclick="emit('crate', { cmd: 'rescue', args: { what: 'reveal' } })" data-tip="Show the saved takes (Documents / Crate Rescued Takes)">📂</button>
+              <span id="crRescueState" class="cr-chip" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">off</span>
+            </div>
+            <div id="crBattleCard" class="cr-btns cr-pro" style="display:none;border:1px solid var(--bezel);border-radius:6px;padding:4px 6px;">
+              <span style="color:var(--accent);font-size:8px;letter-spacing:.1em;">BLIND BATTLE</span>
+              <span id="crBattleSetup" style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;">
+                <span style="font-size:9px;color:var(--mute);" id="crBattlePick">beats: your shortlist</span>
+                <label style="font-size:9px;color:var(--mute);">ROUNDS <select id="crBattleRounds" style="font-size:9px;"><option>1</option><option selected>3</option><option>5</option></select></label>
+                <label style="font-size:9px;color:var(--mute);">EACH <select id="crBattleBars" style="font-size:9px;"><option value="4">4 bars</option><option value="8" selected>8 bars</option><option value="16">16 bars</option></select></label>
+                <button onclick="crBattleStart()" data-tip="Start: the beats get hidden letters in a random order">▶ START</button>
+              </span>
+              <span id="crBattleLive" style="display:none;gap:4px;align-items:center;flex-wrap:wrap;"></span>
+              <span id="crBattleBoard" style="display:none;gap:4px;align-items:center;flex-wrap:wrap;flex-basis:100%;"></span>
+            </div>
+            <div id="crCueCard" class="cr-btns cr-pro" style="display:none;border:1px solid var(--bezel);border-radius:6px;padding:4px 6px;">
+              <span style="color:var(--accent);font-size:8px;letter-spacing:.1em;">ARTIST CUE MIX</span>
+              <button id="crCueOn" onclick="crCueSet({ on: !crSess().cue.on })" data-tip="Cue mix on / off">ON</button>
+              <label style="font-size:9px;color:var(--mute);">BEAT <input id="crCueBeat" type="range" min="-60" max="6" step="0.5" value="0" style="width:70px;" oninput="crCueSet({ beat: +this.value })"></label>
+              <label style="font-size:9px;color:var(--mute);">VOCAL <input id="crCueVocal" type="range" min="-60" max="6" step="0.5" value="0" style="width:70px;" oninput="crCueSet({ vocal: +this.value })"></label>
+              <label style="font-size:9px;color:var(--mute);">CLICK <input id="crCueClick" type="range" min="-60" max="0" step="0.5" value="-60" style="width:60px;" oninput="crCueSet({ click: +this.value })"></label>
+              <label style="font-size:9px;color:var(--mute);">REVERB <input id="crCueVerb" type="range" min="0" max="1" step="0.01" value="0" style="width:60px;" oninput="crCueSet({ reverb: +this.value })"></label>
+              <button id="crCuePhone" onclick="crCueSet({ phone: !crSess().cue.phone })" data-tip="Phone monitor: the cue mix on the artist's phone over the same Wi-Fi (about a third of a second late - for rehearsing, not for tight timing)">📱 PHONE MONITOR</button>
+              <span id="crCueState" style="font-size:9px;color:var(--mute);flex-basis:100%;"></span>
+            </div>
+            <div id="crLyrCard" class="cr-btns cr-pro" style="display:none;border:1px solid var(--bezel);border-radius:6px;padding:4px 6px;align-items:flex-start;">
+              <div style="display:flex;flex-direction:column;gap:4px;min-width:150px;">
+                <span style="color:var(--accent);font-size:8px;letter-spacing:.1em;">LYRICS</span>
+                <span class="cr-seg"><button data-lyr="song" onclick="crLyricsPad('song')" data-tip="The song's lyrics (saved with the session)">SONG</button><button data-lyr="beat" onclick="crLyricsPad('beat')" data-tip="Lyrics for the beat that's playing (saved with the session and in the beat's notes)">THIS BEAT</button></span>
+                <button onclick="crPrompter(true)" data-tip="Teleprompter (Alt+Shift+P): big lyrics that scroll with the bar you're on">▶ TELEPROMPTER</button>
+                <span style="font-size:8px;color:var(--mute);">sections The Crate learned:</span>
+                <span id="crLyrSecs" style="display:flex;flex-wrap:wrap;gap:3px;"></span>
+              </div>
+              <textarea id="crLyrText" rows="7" style="flex:1;min-width:260px;font-size:11px;font-family:inherit;background:#05070a;color:var(--text);border:1px solid var(--bezel);border-radius:4px;padding:4px;" placeholder="[Verse]&#10;first line&#10;second line&#10;[Hook]&#10;hook line&#10;@33 a line pinned to bar 33" oninput="crLyricsTyped()"></textarea>
+            </div>
             <div id="crPhoneCard" class="cr-btns cr-pro" style="display:none;border:1px solid var(--bezel);border-radius:6px;padding:6px;align-items:flex-start;gap:10px;">
               <canvas id="crPhoneQr" width="150" height="150" style="width:150px;height:150px;background:#fff;border-radius:4px;flex:none;" data-tip="Scan with the phone's camera (same Wi-Fi)"></canvas>
               <div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1;">
@@ -2619,11 +2675,30 @@
           <label data-tip="Your vocal as a channel on the mixer">VOCAL<input type="range" data-sync="dj_vocal" min="-60" max="12" step="0.1" value="0" oninput="bind('dj_vocal', +this.value, '', 1)" ondblclick="crSetParam('dj_vocal', 0)"></label>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <label style="flex-direction:row;gap:2px;align-items:center;" data-tip="When your DAW plays, the decks follow its tempo and bars (beat-swap style). Off = free DJ clock."><input type="checkbox" data-sync="dj_follow_daw" onchange="bind('dj_follow_daw', this.checked ? 1 : 0, '', 1)" checked>Follow DAW</label>
-            <label style="flex-direction:row;gap:2px;align-items:center;" data-tip="Automix: when a track nears its end, the best-fitting next beat is loaded on the other deck, synced, and blended in over 8 bars"><input type="checkbox" id="djAuto" onchange="djAutoOn = this.checked; flashHint(djAutoOn ? 'Automix on' : 'Automix off')">Automix</label>
+            <label style="flex-direction:row;gap:2px;align-items:center;" data-tip="Automix (Alt+Shift+A): the decks mix your queue by themselves - each beat comes in on a 4-bar phrase, beatmatched, with a bass swap and crossfader move. Touch the box again to stop: the mixer is yours."><input type="checkbox" id="djAuto" onchange="djAutomixToggle(this.checked)">Automix</label>
+            <button id="djCtlBtn" onclick="djCtlToggle()" style="font-size:9px;" data-tip="DJ controller (Alt+Shift+M): pick a 2-deck layout or MIDI-learn your own controller; save / load mappings as files">🎛 CONTROLLER</button>
             <label style="flex-direction:row;gap:2px;align-items:center;" data-tip="Sampler pads wait for the next beat"><input type="checkbox" id="djQuant" checked onchange="emit('crate', { cmd: 'dj', args: { cmd: 'quantize', on: this.checked } })">Quantise</label>
           </div>
         </div>
         <div class="dj-deck" id="djDeck1" data-deck="1"></div>
+        <div id="djAutoCard" class="cr-btns" style="grid-column:1/-1;display:none;border:1px solid var(--bezel);border-radius:6px;padding:4px 6px;">
+          <span style="color:var(--accent);font-size:8px;letter-spacing:.1em;">AUTOMIX</span>
+          <label style="font-size:9px;color:var(--mute);">QUEUE <select id="djAutoQ" style="font-size:9px;"><option value="short">my shortlist</option><option value="list" selected>the list (best fit first)</option></select></label>
+          <label style="font-size:9px;color:var(--mute);">BLEND <select id="djAutoBars" style="font-size:9px;" onchange="djAutoSet()"><option value="4">4 bars</option><option value="8" selected>8 bars</option><option value="16">16 bars</option></select></label>
+          <label style="font-size:9px;color:var(--mute);">PLAY EACH <select id="djAutoPlay" style="font-size:9px;" onchange="djAutoSet()"><option value="16">16 bars</option><option value="32" selected>32 bars</option><option value="64">64 bars</option><option value="256">to the end</option></select></label>
+          <button id="djAutoGo" onclick="djAutomixToggle(!crSess().automix.on)">▶ START</button>
+          <span id="djAutoState" class="cr-chip" style="max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+        </div>
+        <div id="djCtlCard" class="cr-btns" style="grid-column:1/-1;display:none;border:1px solid var(--bezel);border-radius:6px;padding:4px 6px;align-items:flex-start;">
+          <span style="color:var(--accent);font-size:8px;letter-spacing:.1em;">CONTROLLER</span>
+          <button id="djCtlOn" onclick="djCtl({ what: crSess().midi.on ? 'off' : 'on' })">ON</button>
+          <select id="djCtlPreset" style="font-size:9px;" onchange="if (this.value !== '') djCtl({ what: 'preset', index: +this.value }); this.value = ''" data-tip="Generic layouts - if a control doesn't answer, MIDI-learn it"><option value="">layout…</option></select>
+          <button onclick="djCtl({ what: 'save', chooser: true, name: (djCtlState.name || 'My controller').replace(' (edited)', '') })" data-tip="Save this mapping as a file">⤓ SAVE</button>
+          <button onclick="djCtl({ what: 'load', chooser: true })" data-tip="Load a mapping file">📂 LOAD</button>
+          <button onclick="if (confirm('Clear every mapping?')) djCtl({ what: 'clear' })" data-tip="Start from nothing and MIDI-learn">✕ CLEAR</button>
+          <span id="djCtlState" class="cr-chip" style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+          <div id="djCtlList" style="flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 8px;max-height:130px;overflow:auto;font-size:9px;"></div>
+        </div>
         <div style="grid-column:1/-1;display:flex;gap:6px;align-items:center;">
           <span style="font-size:8px;letter-spacing:.12em;color:var(--mute);">SAMPLER</span>
           <div class="dj-pads" id="djPads" style="flex:1"></div>
@@ -2642,7 +2717,7 @@
           <span id="crFolders" class="cr-pro" style="display:flex;gap:4px;flex-wrap:wrap;"></span>
           <button onclick="emit('crate', { cmd: crBrowse === 'vocals' ? 'vAddFolder' : 'addFolder' })" style="font-size:9px;" data-tip="Add a folder of beats - or, in 🎤 VOCALS, a folder of vocal takes (MP3, WAV, AIFF, FLAC, OGG). Sub-folders are included; new files show up by themselves.">＋ FOLDER</button>
           <button onclick="emit('crate', { cmd: crBrowse === 'vocals' ? 'vRescan' : 'rescan' })" style="font-size:9px;" data-tip="Look for new or changed files now">⟳</button>
-          <button class="cr-beatonly cr-pro" onclick="emit('crate', { cmd: 'djImport' })" style="font-size:9px;" data-tip="Import your DJ library: rekordbox XML (File > Export Collection), iTunes / Music Library XML, or a Serato .crate - the folders your tracks live in join The Crate">⇪ IMPORT</button>
+          <button class="cr-beatonly cr-pro" onclick="crImport(event.altKey)" style="font-size:9px;" data-tip="Import playlists / crates (Alt+Shift+I): M3U / M3U8, PLS, CSV, a DJ app's exported collection XML or NML, a music-library XML, a .crate file - ratings and hot cues come along, each playlist becomes a #pl- tag. Alt+click: a folder tree (every sub-folder = a crate)">⇪ IMPORT</button>
           <button id="crHistBtn" class="cr-pro" onclick="if (crBrowse === 'vocals') crBrowse = 'beats'; crShowHist = !crShowHist; crRender()" style="font-size:9px;" data-tip="Dig history: every beat you tried in this session, newest first (click one to play it again)">🕘 HISTORY</button>
         </div>
         <div class="cr-list" id="crList" tabindex="0"></div>
@@ -2691,6 +2766,13 @@
         <button id="clGo" onclick="crClipMake()" style="color:var(--gold)">MAKE CLIP</button>
         <button id="clStop" onclick="crClipCancel = true" style="display:none" data-tip="Stop making this clip (Esc)">■ STOP</button>
       </div>
+    </div>
+  </div>
+  <div class="modal" id="crPromptModal" onclick="if(event.target===this)crPrompter(false)">
+    <div class="modal-box" style="width:min(900px,92vw);height:min(560px,80vh);display:flex;flex-direction:column;gap:6px;background:#050608;">
+      <div style="display:flex;gap:8px;align-items:center;"><strong style="color:var(--gold);letter-spacing:.15em;font-size:11px;">TELEPROMPTER</strong><span id="crPromptBar" class="cr-chip">bar 1</span><span id="crPromptSec" class="cr-chip"></span><span style="flex:1"></span>
+        <label style="font-size:9px;color:var(--mute);">SIZE <input type="range" id="crPromptSize" min="18" max="56" value="30" oninput="crPromptDraw(true)"></label></div>
+      <div id="crPromptView" style="flex:1;overflow:hidden;position:relative;"><div id="crPromptLines" style="position:absolute;left:0;right:0;transition:top .35s ease;"></div></div>
     </div>
   </div>
   <div class="modal" id="crNotesModal" onclick="if(event.target===this)this.classList.remove('open')">
@@ -2974,6 +3056,7 @@
         <div><h4>THE CRATE</h4>
           <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> open · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>]</kbd> / <kbd>[</kbd> next / previous beat</p>
           <p>In the Crate: <kbd>↑</kbd><kbd>↓</kbd> pick · <kbd>Enter</kbd> play from the next bar · <kbd>Shift</kbd>+<kbd>Enter</kbd> now · <kbd>K</kbd> keep · <kbd>X</kbd> skip · <kbd>M</kbd> more like this · <kbd>1</kbd>-<kbd>4</kbd> cues (<kbd>Shift</kbd> sets) · <kbd>Shift</kbd>+<kbd>K</kbd> key mode · <kbd>Tab</kbd> layout · <kbd>/</kbd> search · <kbd>Ctrl</kbd>+<kbd>Z</kbd> previous beat · <kbd>[</kbd> <kbd>]</kbd> beat 1 earlier / later (<kbd>Shift</kbd> = 4, <kbd>Alt</kbd> = 8) · <kbd>,</kbd> <kbd>.</kbd> previous / next candidate for next up · <kbd>Shift</kbd>+<kbd>,</kbd> <kbd>.</kbd> nudge 1 ms · hold −5 ms / +5 ms to keep nudging · <kbd>V</kbd> load your vocal · <kbd>A</kbd> auto-align · <kbd>Shift</kbd>+<kbd>A</kbd> align now · drag your vocal file in to teach it your song · <kbd>Esc</kbd> back</p>
+          <p>Crate session tools: <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd> hum / beatbox search · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> save the last take (never miss a take) · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> blind beat battle · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> artist cue mix · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> lyrics · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> teleprompter · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd> import playlists / crates · DJ view: <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> automix · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> controller (MIDI learn)</p>
           <p>Crate tools: <kbd>Shift</kbd>+<kbd>C</kbd> hook check · <kbd>Shift</kbd>+<kbd>Q</kbd> A/B lock on the bars you're on · <kbd>Shift</kbd>+<kbd>T</kbd> practice (count-in, slow-down, takes) · <kbd>Shift</kbd>+<kbd>D</kbd> send to DAW (then drag ⇱) · <kbd>Shift</kbd>+<kbd>U</kbd> flip · <kbd>Shift</kbd>+<kbd>L</kbd> phone link · <kbd>Alt</kbd>+<kbd>T</kbd> tag mute · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> mark / unmark the tag · <kbd>Alt</kbd>+<kbd>V</kbd> beat swap from a full song · DJ view: <kbd>5</kbd>-<kbd>8</kbd> mute drums / bass / vocal / other on the active deck (<kbd>Alt</kbd> = solo)</p>
           <p><kbd>Space</kbd> plays / stops your DAW even while the plugin window has focus · <kbd>Esc</kbd> or the ◀ BACK button closes whatever is open over the face</p></div>
       </div>
@@ -6315,6 +6398,15 @@
       ['crateTagMute', 'Alt+T', 'The Crate (open): tag mute - find the producer tag and take it out while it plays', () => crTagToggle()],
       ['crateTagMark', 'Alt+Shift+T', 'The Crate (open): mark the producer tag here by hand (on a marked spot: unmark it)', () => crTagMark(false)],
       ['crateSwapSong', 'Alt+V', 'The Crate (open): beat swap from a full song - keep its vocal, swap the beat under it', () => crSwapSong()],
+      ['crateHum', 'Alt+Shift+H', 'The Crate (open): hum / beatbox search - hum a tune or beatbox a groove, the crate is ranked by rhythm and melody', () => crHumToggle(true)],
+      ['crateRescue', 'Alt+Shift+R', 'The Crate (open): never miss a take - save the last thing you sang (the rolling buffer must be on)', () => crRescueSave(0)],
+      ['crateBattle', 'Alt+Shift+B', 'The Crate (open): blind beat battle - your shortlist in a hidden order, vote, scoreboard', () => crBattleToggle()],
+      ['crateCue', 'Alt+Shift+C', "The Crate (open): artist cue mix - the artist's headphone mix (second output or phone)", () => crCueToggle()],
+      ['crateLyrics', 'Alt+Shift+L', 'The Crate (open): lyrics pad (song / this beat)', () => crLyricsToggle()],
+      ['cratePrompter', 'Alt+Shift+P', 'The Crate (open): teleprompter - lyrics that scroll with the bar', () => crPrompter(!crPromptOpen)],
+      ['crateImport', 'Alt+Shift+I', 'The Crate (open): import playlists / crates (M3U, PLS, CSV, DJ-app XML / NML, folder tree)', () => crImport(false)],
+      ['crateAutomix', 'Alt+Shift+A', 'The Crate DJ view: automix on / off - the decks mix the queue by themselves (phrase-aligned, beatmatched)', () => djAutomixToggle(!crSess().automix.on)],
+      ['crateController', 'Alt+Shift+M', 'The Crate DJ view: DJ controller - layouts, MIDI learn, save / load mappings', () => djCtlToggle()],
       ['crateDjStems', '5-8 / Alt+5-8', 'The Crate DJ view: mute / solo the drums, bass, vocal, other of the active deck', () => djStem(djActive, 0, false)],
       ['crateVocalLib', 'B', 'The Crate (open): switch the list between your beats and your vocal library (folders of vocal takes)', () => crSetBrowse(crBrowse === 'vocals' ? 'beats' : 'vocals')],
       ['pwLevel', 'W', 'The Pit Wall: LEVEL IT - press, play the loudest part, press again to lock the gain', () => pwLevelIt()],
@@ -8445,7 +8537,172 @@
       const card = $('crPhoneCard'); if (card) { card.style.display = ph.on ? 'flex' : 'none';
         if (ph.on) { crDrawQr(ph.qr); $('crPhoneUrl').textContent = ph.url || '';
           $('crPhoneState').textContent = (ph.busy ? 'getting the beat ready…' : ph.ready ? 'ready - the phone plays it' : S.path ? 'getting the beat ready…' : 'play a beat') + (ph.lan === false ? ' · this computer has no network address the phone can reach' : ''); } }
+      crSessRender();
     }
+
+    // ===================== The Crate session tools (4 Dec 2026, part 2) =====================
+    let crHumOpen = false, crRescueOpen = false, crBattleOpen = false, crCueOpen = false, crLyrOpen = false, crPromptOpen = false, djAutoOpen = false, djCtlOpen = false;
+    let crLyrKey = 'song', crLyr = { lines: [], sections: [], text: '' }, crLyrTimer = 0, djCtlState = {};
+    function crSess() {
+      const s = crSt.sess || {};
+      return { automix: s.automix || {}, hum: s.hum || {}, rescue: s.rescue || {}, battle: s.battle || {}, cue: s.cue || {}, midi: s.midi || {} };
+    }
+    function crSessShow(which) { crHumOpen = which === 'hum' ? !crHumOpen : crHumOpen; crRescueOpen = which === 'rescue' ? !crRescueOpen : crRescueOpen;
+      crBattleOpen = which === 'battle' ? !crBattleOpen : crBattleOpen; crCueOpen = which === 'cue' ? !crCueOpen : crCueOpen; crLyrOpen = which === 'lyr' ? !crLyrOpen : crLyrOpen; crSessRender(); }
+    // hum / beatbox search
+    function crHumToggle(go) { if (go && !crHumOpen) { crSessShow('hum'); crHumGo(); } else crSessShow('hum'); }
+    function crHumGo() { const h = crSess().hum; if (h.listening) return emit('crate', { cmd: 'hum', args: { what: 'cancel' } }); emit('crate', { cmd: 'hum', args: { what: 'record', sec: +(document.getElementById('crHumSec')?.value || 6) } }); }
+    // never miss a take
+    function crRescueToggle() { crSessShow('rescue'); }
+    function crRescueSet(min) { emit('crate', { cmd: 'rescue', args: { what: 'set', minutes: min } }); }
+    function crRescueSave(sec) { if (!crSess().rescue.on) { if (!crRescueOpen) crSessShow('rescue'); return flashHint('Turn Never miss a take on first: KEEP 1-10 min'); } emit('crate', { cmd: 'rescue', args: { what: 'save', sec } }); }
+    // blind beat battle
+    function crBattleToggle() { crSessShow('battle'); }
+    function crBattlePaths() {
+      let p = (crShortlist || []).filter(x => crItems.some(e => e.p === x && !e.bad));
+      if (p.length < 2) p = crVisible().filter(e => e.ok && !e.bad).slice(0, 4).map(e => e.p);
+      return p.slice(0, 8);
+    }
+    function crBattleStart() {
+      const paths = crBattlePaths(); if (paths.length < 2) return flashHint('A battle needs 2-8 beats: add them to your shortlist (K)');
+      emit('crate', { cmd: 'battle', args: { what: 'start', paths, rounds: +(document.getElementById('crBattleRounds')?.value || 3), bars: +(document.getElementById('crBattleBars')?.value || 8) } });
+    }
+    function crBattle(args) { emit('crate', { cmd: 'battle', args }); }
+    // artist cue mix
+    function crCueToggle() { crSessShow('cue'); }
+    function crCueSet(args) { emit('crate', { cmd: 'cue', args }); }
+    // lyrics + teleprompter
+    function crLyricsKeyNow() { return crLyrKey === 'beat' ? (crSt.path && !String(crSt.path).startsWith('battle:') ? crSt.path : '') : 'song'; }
+    function crLyricsAsk() { const k = crLyricsKeyNow(); if (k) emit('crate', { cmd: 'lyrics', key: k }); }
+    function crLyricsToggle() { crSessShow('lyr'); if (crLyrOpen) crLyricsAsk(); }
+    function crLyricsPad(k) { crLyrKey = k; if (k === 'beat' && !crLyricsKeyNow()) flashHint('Play a beat first'); crLyricsAsk(); crSessRender(); }
+    function crLyricsTyped() {
+      clearTimeout(crLyrTimer);
+      crLyrTimer = setTimeout(() => { const k = crLyricsKeyNow(), t = document.getElementById('crLyrText'); if (k && t) emit('crate', { cmd: 'lyrics', key: k, text: t.value }); }, 400);
+    }
+    function crLyricsIn(m) {
+      crLyr = m || crLyr; const t = document.getElementById('crLyrText');
+      if (t && document.activeElement !== t && (m.key === crLyricsKeyNow())) t.value = m.text || '';
+      const sc = document.getElementById('crLyrSecs');
+      if (sc) sc.innerHTML = (m.sections || []).length ? m.sections.map(x => `<button style="font-size:8px;padding:1px 5px;" data-lsec="${crEsc(x.label)}" data-tip="Bars ${x.bar}-${x.bar + x.bars - 1}: click to add this heading">${crEsc(x.label)} · ${x.bar}</button>`).join('')
+                                                       : '<span style="font-size:8px;color:var(--mute);">play your song once (none yet)</span>';
+      sc?.querySelectorAll('[data-lsec]').forEach(b => b.onclick = () => { const ta = document.getElementById('crLyrText'); if (!ta) return;
+        const head = '[' + b.dataset.lsec.replace(/ \d+$/, '') + ']\n', at = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, at) + head + ta.value.slice(at); ta.focus(); crLyricsTyped(); });
+      crPromptDraw(true);
+    }
+    function crPrompter(on) {
+      crPromptOpen = !!on; document.getElementById('crPromptModal')?.classList.toggle('open', crPromptOpen);
+      if (crPromptOpen) { crLyricsAsk(); crPromptDraw(true); }
+    }
+    let crPromptCur = -2;
+    function crPromptDraw(force) {
+      if (!crPromptOpen) return;
+      const box = document.getElementById('crPromptLines'), view = document.getElementById('crPromptView'); if (!box || !view) return;
+      const lines = crLyr.lines || [], size = +(document.getElementById('crPromptSize')?.value || 30);
+      const bpb = crSt.beatsPerBar || 4, bar = (crSt.ppq || 0) / bpb + 1;
+      let cur = -1; lines.forEach((l, i) => { if (!l.m && l.bar <= bar + 1e-6) cur = i; });
+      document.getElementById('crPromptBar').textContent = 'bar ' + Math.max(1, Math.floor(bar));
+      const sec = [...lines.slice(0, cur + 1)].reverse().find(l => l.m); document.getElementById('crPromptSec').textContent = sec ? sec.t : '';
+      if (force || box.childElementCount !== lines.length) {
+        box.innerHTML = lines.length ? lines.map((l, i) => `<div data-pl="${i}" style="font-size:${l.m ? Math.round(size * 0.5) : size}px;line-height:1.35;padding:2px 12px;color:${l.m ? 'var(--accent)' : 'var(--mute)'};letter-spacing:${l.m ? '.15em' : '0'};">${l.m ? crEsc(l.t).toUpperCase() : crEsc(l.t)}<span style="font-size:9px;color:var(--mute);margin-left:8px;">${l.m ? '' : 'bar ' + l.bar}</span></div>`).join('')
+                                 : `<div style="font-size:${size}px;color:var(--mute);padding:12px;">No lyrics yet - write them in 📝 LYRICS (Alt+Shift+L)</div>`;
+        crPromptCur = -2;
+      }
+      if (cur === crPromptCur && !force) return;
+      crPromptCur = cur;
+      box.querySelectorAll('[data-pl]').forEach(d => { const i = +d.dataset.pl; if (lines[i] && !lines[i].m) d.style.color = i === cur ? '#fff' : i < cur ? 'rgba(255,255,255,.3)' : 'var(--mute)'; });
+      const el = box.querySelector(`[data-pl="${Math.max(0, cur)}"]`);
+      box.style.top = (el ? view.clientHeight * 0.35 - el.offsetTop : 0) + 'px';
+    }
+    function crImport(folder) { emit('crate', { cmd: 'importPl', folder: !!folder }); }
+    // DJ automix + controller
+    function djAutoQueue() { return document.getElementById('djAutoQ')?.value === 'short' ? (crShortlist || []).slice() : crVisible().filter(e => e.ok && !e.bad).map(e => e.p); }
+    function djAutomixToggle(on) {
+      if (crLayout !== 'dj') return flashHint('Automix runs on the DJ decks - Tab to the DJ view');
+      djAutoOpen = djAutoOpen || on;
+      const args = { on: !!on, bars: +(document.getElementById('djAutoBars')?.value || 8), playBars: +(document.getElementById('djAutoPlay')?.value || 32) };
+      if (on) args.queue = djAutoQueue().slice(0, 200);
+      emit('crate', { cmd: 'automix', args }); crSessRender();
+    }
+    function djAutoSet() { emit('crate', { cmd: 'automix', args: { bars: +(document.getElementById('djAutoBars')?.value || 8), playBars: +(document.getElementById('djAutoPlay')?.value || 32) } }); }
+    function djCtlToggle() { djCtlOpen = !djCtlOpen; if (djCtlOpen) emit('crate', { cmd: 'djMidi', args: { what: 'state' } }); crSessRender(); }
+    function djCtl(args) { emit('crate', { cmd: 'djMidi', args }); }
+    function djCtlIn(m) {
+      djCtlState = m || {};
+      const sel = document.getElementById('djCtlPreset');
+      if (sel && sel.options.length <= 1) (m.presets || []).forEach((n, i) => { const o = document.createElement('option'); o.value = i; o.textContent = n; sel.appendChild(o); });
+      const list = document.getElementById('djCtlList');
+      if (list) list.innerHTML = (m.targets || []).map(t => `<div style="display:flex;gap:4px;align-items:center;min-width:0;"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${crEsc(t.name)}</span>`
+        + `<b style="color:${t.bind ? 'var(--accent)' : 'var(--mute)'};white-space:nowrap;">${t.bind ? crEsc(t.bind) : '—'}</b>`
+        + `<button style="font-size:8px;padding:0 4px;" class="${m.learning === t.id ? 'active' : ''}" onclick="djCtl({ what: '${m.learning === t.id ? 'cancelLearn' : 'learn'}', target: '${t.id}' })" data-tip="MIDI learn: click, then move the control on your controller">${m.learning === t.id ? '…' : 'LEARN'}</button>`
+        + (t.bind ? `<button style="font-size:8px;padding:0 4px;" onclick="djCtl({ what: 'unbind', target: '${t.id}' })" data-tip="Remove this mapping">✕</button>` : '') + '</div>').join('');
+      crSessRender();
+    }
+    let djCtlLearnSeen = '';
+    function crSessRender() {
+      const S = crSess(), $ = (id) => document.getElementById(id);
+      const show = (id, on, disp) => { const e = $(id); if (e) e.style.display = on ? (disp || 'flex') : 'none'; };
+      // hum
+      const h = S.hum; $('crHumBtn')?.classList.toggle('active', crHumOpen || !!h.listening || !!h.busy);
+      show('crHumCard', crHumOpen);
+      if ($('crHumGo')) { $('crHumGo').textContent = h.listening ? `■ ${Math.max(0, (h.sec || 0) - (h.heard || 0)).toFixed(1)} s` : '● LISTEN'; $('crHumGo').classList.toggle('active', !!h.listening); }
+      if ($('crHumState')) $('crHumState').textContent = h.listening ? 'listening - hum or beatbox now' : h.busy ? `searching your crate… ${h.progress || 0}%` : (h.note || 'hum the tune or beatbox the groove');
+      const rs = $('crHumRes'), sig = JSON.stringify(h.results || []);
+      if (rs && rs.dataset.sig !== sig) { rs.dataset.sig = sig;
+        rs.innerHTML = (h.results || []).slice(0, 10).map((r, i) => `<button data-hp="${crEsc(r.p)}" style="font-size:9px;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" data-tip="Play it from the next bar · match ${r.score}% (rhythm ${r.rhythm}%, melody ${r.melody}%)">${i + 1}. ${crEsc(r.n)} <b>${r.score}%</b></button>`).join('');
+        rs.querySelectorAll('[data-hp]').forEach(b => b.onclick = () => { const e = crItems.find(x => x.p === b.dataset.hp) || { p: b.dataset.hp, n: b.textContent }; crPlay(e, false); }); }
+      // rescue
+      const r = S.rescue; $('crRescueBtn')?.classList.toggle('active', !!r.on || crRescueOpen);
+      if ($('crRescueBtn')) $('crRescueBtn').textContent = r.on ? `⏺ KEEPING ${r.minutes} MIN` : '⏺ NEVER MISS A TAKE';
+      show('crRescueCard', crRescueOpen);
+      if ($('crRescueMin') && document.activeElement !== $('crRescueMin')) $('crRescueMin').value = String(r.minutes || 0);
+      if ($('crRescueState')) $('crRescueState').textContent = r.on ? `${Math.floor((r.kept || 0) / 60)}:${String(Math.floor((r.kept || 0) % 60)).padStart(2, '0')} kept` + (r.last ? ' · last: ' + r.last : '') : 'off - pick how much to keep';
+      // battle
+      const b = S.battle, bOn = !!b.active || !!b.finished; $('crBattleBtn')?.classList.toggle('active', crBattleOpen || !!b.active);
+      show('crBattleCard', crBattleOpen || !!b.active);
+      show('crBattleSetup', !bOn, 'inline-flex'); show('crBattleLive', !!b.active, 'inline-flex'); show('crBattleBoard', !!b.finished, 'inline-flex');
+      if ($('crBattlePick')) { const n = crBattlePaths().length; $('crBattlePick').textContent = (crShortlist || []).length >= 2 ? `${n} beats from your shortlist` : `${n} beats: the top of the list (add beats to your shortlist with K)`; }
+      const L = (i) => String.fromCharCode(65 + i);
+      if (b.active && $('crBattleLive')) {
+        const sig2 = [b.n, b.letter, b.round, b.auto].join(',');
+        if ($('crBattleLive').dataset.sig !== sig2) { $('crBattleLive').dataset.sig = sig2;
+          $('crBattleLive').innerHTML = `<span style="font-size:9px;color:var(--mute);">ROUND <b>${b.round + 1}/${b.rounds}</b> · LISTEN</span>`
+            + Array.from({ length: b.n }, (_, i) => `<button class="${i === b.letter ? 'active' : ''}" onclick="crBattle({ what: 'play', letter: ${i} })" data-tip="Play beat ${L(i)}">${L(i)}</button>`).join('')
+            + `<button class="${b.auto ? 'active' : ''}" onclick="crBattle({ what: 'auto', on: ${!b.auto} })" data-tip="Auto: the beats take turns every ${b.bars} bars while your song plays">AUTO</button>`
+            + `<span style="font-size:9px;color:var(--mute);margin-left:6px;">VOTE</span>` + Array.from({ length: b.n }, (_, i) => `<button onclick="crBattle({ what: 'vote', letter: ${i} })" data-tip="Vote for beat ${L(i)} (the order is shuffled again for the next round)">♥ ${L(i)}</button>`).join('')
+            + `<button onclick="crBattle({ what: 'stop' })" data-tip="Stop the battle (no result)">✕</button>`; } }
+      if (b.finished && $('crBattleBoard')) {
+        const sig3 = JSON.stringify(b.scoreboard || []);
+        if ($('crBattleBoard').dataset.sig !== sig3) { $('crBattleBoard').dataset.sig = sig3;
+          $('crBattleBoard').innerHTML = `<span style="font-size:9px;color:var(--gold);">${b.tie ? 'A TIE AT THE TOP' : '🏆 WINNER'}</span>` + (b.scoreboard || []).map((x, i) => `<span class="cr-chip" style="${i === 0 && !b.tie ? 'border-color:var(--gold);color:var(--gold);' : ''}max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i + 1}. ${crEsc(x.name)} · ${x.votes}</span>`).join('')
+            + `<button onclick="crBattle({ what: 'reveal' })" data-tip="Open the saved scoreboard (Documents / Crate Battles)">📂</button><button onclick="crBattle({ what: 'stop' })" data-tip="Close the result">✕ CLOSE</button>`; } }
+      // cue
+      const c = S.cue; $('crCueBtn')?.classList.toggle('active', crCueOpen || !!c.on);
+      show('crCueCard', crCueOpen);
+      $('crCueOn')?.classList.toggle('active', !!c.on); if ($('crCueOn')) $('crCueOn').textContent = c.on ? 'ON' : 'OFF';
+      [['crCueBeat', c.beat], ['crCueVocal', c.vocal], ['crCueClick', c.click], ['crCueVerb', c.reverb]].forEach(([id, v]) => { const e = $(id); if (e && document.activeElement !== e && v !== undefined) e.value = v; });
+      $('crCuePhone')?.classList.toggle('active', !!c.phone);
+      if ($('crCueState')) $('crCueState').innerHTML = !c.on ? 'Off. The artist hears this mix, not your main mix.'
+        : (c.aux ? 'Going out of The Crate\'s <b>Artist cue</b> output - route it to the artist\'s headphones.' : 'Your DAW hasn\'t given The Crate its second output (<b>Artist cue</b>): turn that output on in your DAW if it offers it, or use 📱 PHONE MONITOR.')
+          + (c.phone && c.url ? ` · Phone: <b style="user-select:text;font-family:monospace;">${crEsc(c.url)}</b> (same Wi-Fi, ~⅓ s late)` : '');
+      // lyrics
+      $('crLyrBtn')?.classList.toggle('active', crLyrOpen); show('crLyrCard', crLyrOpen);
+      document.querySelectorAll('#crLyrCard [data-lyr]').forEach(x => x.classList.toggle('on', x.dataset.lyr === crLyrKey));
+      // session chip
+      const info = $('crSessInfo'); if (info) { const t = b.active ? `⚔ battle: beat ${L(Math.max(0, b.letter))} playing` : r.on ? `⏺ ${r.minutes} min kept` : ''; info.style.display = t ? '' : 'none'; info.textContent = t; }
+      // DJ automix + controller
+      const a = S.automix; show('djAutoCard', djAutoOpen || !!a.on);
+      if ($('djAutoGo')) { $('djAutoGo').textContent = a.on ? '■ STOP' : '▶ START'; $('djAutoGo').classList.toggle('active', !!a.on); }
+      if ($('djAutoState')) $('djAutoState').textContent = a.on ? (a.progress >= 0 ? `blending ${Math.round(a.progress * 100)}%` : `deck ${a.live === 1 ? 'B' : 'A'} on air · next in at bar ${a.startBar} (now ${a.liveBar})`) + ` · ${a.bpm || ''} BPM · ${Math.max(0, (a.queued || 0) - (a.next || 0))} left${a.nextName ? ' · next: ' + a.nextName : ''}` : 'off - pick a queue and START';
+      const cb = $('djAuto'); if (cb && document.activeElement !== cb) cb.checked = !!a.on;
+      const m = S.midi; $('djCtlBtn')?.classList.toggle('active', djCtlOpen || !!m.on); show('djCtlCard', djCtlOpen);
+      $('djCtlOn')?.classList.toggle('active', !!m.on); if ($('djCtlOn')) $('djCtlOn').textContent = m.on ? 'ON' : 'OFF';
+      if ($('djCtlState')) $('djCtlState').textContent = (m.name || 'no mapping') + (m.learning ? ' · move a control…' : '') + (m.last ? ' · last: ' + m.last : '');
+      if (djCtlOpen && (m.learning || '') !== djCtlLearnSeen) { djCtlLearnSeen = m.learning || ''; emit('crate', { cmd: 'djMidi', args: { what: 'state' } }); }
+      if (crLyrOpen || crPromptOpen) { const ls = crLyricsKeyNow() + '|' + (crSt.songBars || 0) + '|' + (crSt.vocalHook ?? ''); if (ls !== crLyrSig) { crLyrSig = ls; crLyricsAsk(); } }
+      crPromptDraw(false);
+    }
+    let crLyrSig = '';
     function crEsc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
     // DJ decks: stems (5-8 = drums / bass / vocal / other on the active deck, Alt = solo; ⟲ = all on)
     function djStem(k, i, solo) {
@@ -9118,28 +9375,10 @@
       });
       document.querySelectorAll('#djPads [data-pad]').forEach(b => { const n = (djSt.pads || [])[+b.dataset.pad]; b.textContent = n ? n : String(+b.dataset.pad + 1); b.style.borderColor = n ? 'var(--accent)' : ''; });
       const rb = document.getElementById('djRec'); if (rb) { rb.classList.toggle('active', !!djSt.rec); rb.textContent = djSt.rec ? `● ${Math.floor(djSt.recSec / 60)}:${String(Math.floor(djSt.recSec % 60)).padStart(2, '0')}` : '● REC'; }
-      djAutomix();
+      djAutomix(); crSessRender();
     }
-    // Automix: near the end of the playing track, the next best fit goes on the other deck, synced, and blends in over 8 bars
-    function djAutomix() {
-      if (!djAutoOn) { djAuto = null; return; }
-      const A = djDeckSt(0), B = djDeckSt(1), p = A.playing && !B.playing ? 0 : B.playing && !A.playing ? 1 : -1;
-      if (!djAuto && p >= 0) {
-        const d = djDeckSt(p), barSec = 4 * 60 / (d.tempo || 120);
-        if (d.len && d.len - d.pos < 24 * barSec) {
-          const o = 1 - p, used = new Set([A.path, B.path]), nx = crVisible().find(e => e.ok && !used.has(e.p));
-          if (nx) { djAuto = { from: p, to: o, t0: 0, phase: 'load' }; djEmit({ cmd: 'load', deck: o, path: nx.p }); djEmit({ cmd: 'master', deck: p }); djEmit({ cmd: 'sync', deck: o, on: true }); flashHint('Automix: next up ' + nx.n); }
-        }
-      } else if (djAuto) {
-        const d = djDeckSt(djAuto.from), o = djDeckSt(djAuto.to), barSec = 4 * 60 / (d.tempo || 120);
-        if (djAuto.phase === 'load' && o.name && d.len - d.pos < 16 * barSec) { djEmit({ cmd: 'play', deck: djAuto.to, on: true }); djAuto.phase = 'blend'; djAuto.t0 = performance.now(); djAuto.x0 = state.dj_xfade ?? 0.5; }
-        if (djAuto.phase === 'blend') {
-          const t = Math.min(1, (performance.now() - djAuto.t0) / 1000 / (8 * barSec)), target = djAuto.to ? 1 : 0;
-          crSetParam('dj_xfade', djAuto.x0 + (target - djAuto.x0) * t);
-          if (t >= 1) { djEmit({ cmd: 'play', deck: djAuto.from, on: false }); djEmit({ cmd: 'master', deck: djAuto.to }); djEmit({ cmd: 'sync', deck: djAuto.to, on: false }); djAuto = null; }
-        }
-      }
-    }
+    // Automix runs in the plug-in now (phrase-aligned, beatmatched, EQ + crossfader moves): see djAutomixToggle
+    function djAutomix() { const cb = document.getElementById('djAuto'); if (cb && document.activeElement !== cb) cb.checked = !!crSess().automix.on; }
     // keys in DJ layout (returns true if handled)
     function djKey(e, down) {
       if (crOpen && crLayout === 'dj' && down && !e.ctrlKey && !e.metaKey && /^Digit[5-8]$/.test(e.code)) { e.preventDefault(); djStem(djActive, +e.code.slice(5) - 5, e.altKey); return true; }
@@ -9249,6 +9488,7 @@
     // keys while the Crate is open (returns true if handled)
     function crKey(e) {
       if (!crOpen) return false;
+      if (crPromptOpen && e.key === 'Escape') { e.preventDefault(); crPrompter(false); return true; }
       const ae = document.activeElement;
       if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.id !== 'crSearch') {
         if (e.key === 'Escape' && document.getElementById('crNotesModal').classList.contains('open')) { document.getElementById('crNotesModal').classList.remove('open'); e.preventDefault(); return true; }
@@ -9263,6 +9503,13 @@
       if (!inSearch && !e.ctrlKey && !e.metaKey && (e.code === 'BracketLeft' || e.code === 'BracketRight')) { e.preventDefault(); const n = e.altKey ? 8 : e.shiftKey ? 4 : 1; crBar1(e.code === 'BracketLeft' ? -n : n); return true; }
       if (!inSearch && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.code === 'KeyV' && crLayout !== 'dj') { e.preventDefault(); crVocalBrowse(); return true; }
       if (!inSearch && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyA' && crLayout !== 'dj') { e.preventDefault(); if (e.shiftKey) crAlignNow(); else crAutoAlign(!crSt.autoAlign); return true; }
+      // session tools (4 Dec 2026, part 2): Alt+Shift + H / R / B / C / L / P / I, DJ view Alt+Shift + A / M
+      if (!inSearch && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) {
+        const djOnly = { KeyA: () => djAutomixToggle(!crSess().automix.on), KeyM: djCtlToggle }[e.code];
+        if (djOnly && crLayout === 'dj') { e.preventDefault(); djOnly(); return true; }
+        const sess = { KeyH: () => crHumToggle(true), KeyR: () => crRescueSave(0), KeyB: crBattleToggle, KeyC: crCueToggle, KeyL: crLyricsToggle, KeyP: () => crPrompter(!crPromptOpen), KeyI: () => crImport(false) }[e.code];
+        if (sess && crLayout !== 'dj') { e.preventDefault(); sess(); return true; }
+      }
       // live tools (4 Dec 2026): Alt+T tag mute, Alt+Shift+T mark / unmark the tag, Alt+V beat swap from a full song
       if (!inSearch && e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyT' && crLayout !== 'dj') { e.preventDefault(); if (e.shiftKey) crTagMark(false); else crTagToggle(); return true; }
       if (!inSearch && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyV' && crLayout !== 'dj') { e.preventDefault(); crSwapSong(); return true; }
@@ -9372,6 +9619,8 @@
       window.__JUCE__.backend.addEventListener('crateTakePeaks', (m) => { crTakePeaks = (m && m.peaks) || []; crDrawTake(); });
       window.__JUCE__.backend.addEventListener('crateVocalList', (m) => { crVItems = m.items || []; crVFolders = m.folders || []; if (crOpen && crBrowse === 'vocals') crRender(); });
       window.__JUCE__.backend.addEventListener('crateStemCache', (m) => flashHint('▣ Saved splits: ' + m + ' · Shift+click clears them'));
+      window.__JUCE__.backend.addEventListener('crateLyrics', (m) => crLyricsIn(m || {}));
+      window.__JUCE__.backend.addEventListener('crateDjMidi', (m) => djCtlIn(m || {}));
       window.__JUCE__.backend.addEventListener('crateError', (m) => flashHint(String(m).startsWith('OK:') ? '✓ ' + String(m).slice(3) : '▤ ' + m));
       window.__JUCE__.backend.addEventListener('hostTransportResult', (m) => { if (m) flashHint('▶ ' + m); });
       window.__JUCE__.backend.addEventListener('telemetry', (t) => { if (t.crate) crOnStatus(t.crate); });

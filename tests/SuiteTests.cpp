@@ -4284,7 +4284,7 @@ static void testCrateSession()
         EXPECT (M::lookup (tb, 1, 1, 0x10) == M::targetIndex ("a.play") && M::lookup (tb, 1, 2, 0x10) == M::targetIndex ("b.play") && M::lookup (tb, 0, 3, 0x08) == M::targetIndex ("xfade"), "standard layout: deck A ch 1, deck B ch 2, mixer ch 3");
         EXPECT (M::lookup (tb, 1, 4, 0x10) == -1, "unmapped channel does nothing");
         EXPECT (M::toNorm (64, 0.3f) == 0.3f && M::toNorm (0, 0.3f) == 0.0f && M::toNorm (127, 0.3f) == 1.0f && M::relSteps (1) == 1 && M::relSteps (127) == -1 && M::relSteps (64) == 0, "centre detent + relative jog values");
-        for (int i = 0; i < M::presetNames().size(); ++i) { auto p = M::preset (i); bool brandFree = ! p.name.containsIgnoreCase ("pioneer") && ! p.name.containsIgnoreCase ("numark"); EXPECT (p.bindings.size() >= 20 && brandFree, "preset %d has %d generic bindings", i, (int) p.bindings.size()); }
+        for (int i = 0; i < M::presetNames().size(); ++i) { auto p = M::preset (i); bool brandFree = p.name.startsWith ("2-deck") || p.name.startsWith ("Mixer"); EXPECT (p.bindings.size() >= 20 && brandFree, "preset %d has %d generic bindings", i, (int) p.bindings.size()); }
         m.bind (0, 5, 20, "b.sync"); m.bind (0, 5, 20, "b.loop");
         int n20 = 0; for (auto& x : m.bindings) if (x.kind == 0 && x.num == 20 && x.ch == 5) ++n20;
         EXPECT (n20 == 1 && M::lookup (m.build(), 0, 5, 20) == M::targetIndex ("b.loop"), "learning the same knob again moves it (no double mapping)");

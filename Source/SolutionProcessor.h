@@ -352,7 +352,7 @@ public:
     juce::String crateDjMidi (const juce::var& args);           // { what: on / off / preset / learn / unbind / clear / save / load }
     juce::var crateDjMidiState() const;
     static juce::File crateControllerFolder();
-    // Library import: M3U / M3U8, PLS, a folder tree, CSV, DJ-app XML / NML / plist, Serato .crate
+    // Library import: M3U / M3U8, PLS, a folder tree, CSV, DJ-app XML / NML / plist, binary .crate files
     juce::String crateImport (const juce::File& f);
     // Hum / beatbox search: records a few seconds of the input, then ranks the crate by rhythm and melody
     juce::String crateHum (const juce::var& args);              // { what: record (sec) / cancel }

@@ -186,7 +186,7 @@ namespace SolutionDSP { namespace Crate {
         juce::StringArray tagsOf (const juce::String& path) const { Entry e; return find (path, e) ? juce::StringArray::fromTokens (e.tags, ",", "") : juce::StringArray(); }
 
         // ---- playlist / crate import: M3U / M3U8, PLS, a folder tree, CSV, DJ-app XML exports (track-collection XML,
-        // NML, iTunes / Music plist) and Serato .crate. The tracks' folders join the crate; ratings and hot cues the file
+        // NML, music-library plist) and binary .crate files. The tracks' folders join the crate; ratings and hot cues the file
         // carries are kept (applied as soon as each track is in the index); every playlist / crate / sub-folder becomes a
         // tag "pl-<name>" so you can filter by it. Tracks that aren't on this computer are counted as missing.
         static juce::String playlistTag (const juce::String& name)
@@ -223,7 +223,7 @@ namespace SolutionDSP { namespace Crate {
             return t.containsOnly ("0123456789.-") ? (float) t.getDoubleValue() : -1.0f;
         }
         static int starsFrom (double r)
-        {   // 0-5, 0-100 (iTunes) or 0-255 (DJ apps)
+        {   // 0-5, 0-100 (music-library apps) or 0-255 (DJ apps)
             if (r <= 0) return 0;
             if (r <= 5) return (int) std::lround (r);
             if (r <= 100) return juce::jlimit (0, 5, (int) std::lround (r / 20.0));
@@ -383,7 +383,7 @@ namespace SolutionDSP { namespace Crate {
                     if (auto* pls = xml->getChildByName ("PLAYLISTS")) walk (*pls);
                 }
                 else if (xml != nullptr && xml->hasTagName ("plist"))
-                {   // iTunes / Music library: Tracks dict (Location, Rating 0-100) + Playlists (Name, Playlist Items > Track ID)
+                {   // music-library plist: Tracks dict (Location, Rating 0-100) + Playlists (Name, Playlist Items > Track ID)
                     res.format = "Music library XML"; std::map<juce::String, juce::String> byId;
                     auto valueOf = [] (const juce::XmlElement& dict, const juce::String& key) -> juce::XmlElement*
                     { for (auto* c = dict.getFirstChildElement(); c != nullptr; c = c->getNextElement()) if (c->hasTagName ("key") && c->getAllSubText() == key) return c->getNextElement(); return nullptr; };
@@ -413,8 +413,8 @@ namespace SolutionDSP { namespace Crate {
                 }
             }
             if (tracks.empty() && (ext == ".xml" || ext == ".crate"))
-            {   // anything else: the older finder (file:// locations, Serato crate)
-                const int n = importDjLibrary (f); res.found = n; res.format = ext == ".crate" ? "Serato crate" : "XML";
+            {   // anything else: the older finder (file:// locations, binary .crate files)
+                const int n = importDjLibrary (f); res.found = n; res.format = ext == ".crate" ? "DJ crate file" : "XML";
                 return res;
             }
             if (res.crates == 0 && res.format != "DJ app XML" && res.format != "NML" && res.format != "Music library XML") res.crates = 1;
