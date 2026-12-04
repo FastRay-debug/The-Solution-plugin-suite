@@ -235,7 +235,70 @@ async def main():
             await pg.evaluate("window.__sent.length = 0"); await pg.click("text=📦 PACK")
             if not await pg.evaluate("__sent.some(x => x[1] && x[1].cmd === 'exportPack')"): fails.append("📦 PACK did not ask for a pack")
 
-            # ---- nothing overlaps in the now-playing deck
+            # ---- live tools (4 Dec 2026): hook check, A/B lock, practice, send to DAW + drag out, flip, tag mute, swap from song, phone link, DJ stems
+            await pg.evaluate("__push('crateList', {folders: ['E:/Beats'], items: [{p: 'E:/Beats/b1.wav', n: 'b1', ok: true, bpm: 92, k: 0, len: 120, lufs: -9, st: 0, th: Array(160).fill(0.5), db: 0}]})")
+            live = "{path: 'E:/Beats/b1.wav', name: 'b1', running: true, bpmHost: 92, beatsPerBar: 4, ppq: 36, vocalHook: 16, pos: 10"
+            await pg.evaluate(f"__push('telemetry', {{crate: {live}}}}})"); await pg.wait_for_timeout(150)
+            await pg.evaluate("window.__sent.length = 0; document.getElementById('crList').focus()")
+            for key in ["Shift+C", "Shift+Q"]: await pg.keyboard.press(key); await pg.wait_for_timeout(80)
+            lp = sent(await pg.evaluate("__sent"), 'loop')
+            if [x.get('mode') for x in lp] != [1, 2]: fails.append(f"Shift+C / Shift+Q did not ask for hook check / A/B lock: {lp}")
+            elif lp[1].get('args', {}).get('startBar') != 10 or lp[1].get('args', {}).get('bars') != 4: fails.append(f"A/B lock should lock bars 10-13 (ppq 36): {lp[1]}")
+            await pg.evaluate(f"__push('telemetry', {{crate: {live}, loopMode: 1, loopStartBar: 17, loopBars: 8, hostPlaying: true}}}})"); await pg.wait_for_timeout(150)
+            if 'ON' not in await pg.evaluate("document.getElementById('crHookBtn').textContent"): fails.append("hook check button doesn't show it's on")
+            li = await pg.evaluate("document.getElementById('crLoopInfo').textContent")
+            if '17-24' not in li or 'stop your DAW' not in li: fails.append(f"loop chip should say bars 17-24 and to stop the DAW: {li!r}")
+            await pg.evaluate("window.__sent.length = 0"); await pg.keyboard.press("Shift+C"); await pg.wait_for_timeout(80)
+            if [x.get('mode') for x in sent(await pg.evaluate("__sent"), 'loop')] != [0]: fails.append("Shift+C again did not turn hook check off")
+            await pg.evaluate(f"__push('telemetry', {{crate: {live}}}}})"); await pg.keyboard.press("Shift+T"); await pg.wait_for_timeout(120)
+            if await pg.evaluate("getComputedStyle(document.getElementById('crPracCard')).display") == 'none': fails.append("Shift+T did not open practice")
+            if await pg.evaluate("document.getElementById('crPracBar').value") != '17': fails.append("practice should start from the hook (bar 17)")
+            await pg.evaluate("window.__sent.length = 0; document.getElementById('crPracSpeed').value = 75"); await pg.click("#crPracGo"); await pg.wait_for_timeout(80)
+            pr = sent(await pg.evaluate("__sent"), 'loop')
+            if not pr or pr[-1].get('mode') != 3 or abs(pr[-1]['args'].get('speed', 0) - 0.75) > 1e-6 or pr[-1]['args'].get('countIn') != 1 or pr[-1]['args'].get('startBar') != 17: fails.append(f"practice START sent {pr}")
+            await pg.evaluate(f"__push('telemetry', {{crate: {live}, loopMode: 3, loopStartBar: 17, loopBars: 8, loopTakes: 2}}}})"); await pg.wait_for_timeout(150)
+            tk = await pg.evaluate("document.getElementById('crPracTakes').textContent")
+            if 'TAKE 3' not in tk or '2 done' not in tk: fails.append(f"take counter shows {tk!r}")
+            await pg.evaluate(f"__push('telemetry', {{crate: {live}, loopMode: 3, loopStartBar: 17, loopBars: 8, loopTakes: 0, loopCounting: true}}}})"); await pg.wait_for_timeout(150)
+            if 'COUNT-IN' not in await pg.evaluate("document.getElementById('crPracTakes').textContent"): fails.append("count-in not shown")
+            await pg.evaluate("window.__sent.length = 0; document.getElementById('crList').focus()")
+            for key in ["Shift+D", "Shift+U", "Alt+T", "Alt+Shift+T", "Alt+V", "Shift+L"]: await pg.keyboard.press(key); await pg.wait_for_timeout(80)
+            got = [d.get('cmd') + ('/' + str(d.get('what')) if d.get('cmd') == 'tagMute' else '') for n, d in await pg.evaluate("__sent") if n == 'crate']
+            want = ['sendToDaw', 'flip', 'tagMute/on', 'tagMute/mark', 'swapSong', 'phone']
+            if got != want: fails.append(f"live tool keys sent {got} (want {want})")
+            await pg.evaluate(f"__push('telemetry', {{crate: {live}, sentName: 'b1 - 92 BPM C.wav', sentPath: 'C:/x/b1 - 92 BPM C.wav', tagMute: true, tagNote: 'found 2 tag spots', tagSpans: [1, 2.5, 30, 31.5], phone: {{on: true, url: 'http://192.168.1.5:47800/p/abc/', qr: ['1111111001111111','1000001001000001','1011101001011101','1011101001011101','1011101001011101','1000001001000001','1111111001111111','0000000000000000','1111111001111111','1000001001000001','1011101001011101','1011101001011101','1011101001011101','1000001001000001','1111111001111111','0000000000000000'], ready: true}}}}}})"); await pg.wait_for_timeout(200)
+            if await pg.evaluate("getComputedStyle(document.getElementById('crSent')).display") == 'none': fails.append("sent file chip not shown")
+            box = await pg.evaluate("(() => { const r = document.getElementById('crSent').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+            await pg.evaluate("window.__sent.length = 0")
+            await pg.mouse.move(box[0], box[1]); await pg.mouse.down(); await pg.mouse.move(box[0] + 30, box[1] + 10, steps=4); await pg.mouse.up(); await pg.wait_for_timeout(80)
+            if len(sent(await pg.evaluate("__sent"), 'dragOut')) != 1: fails.append("dragging the sent chip did not start one file drag")
+            if 'TAG MUTE ON' not in await pg.evaluate("document.getElementById('crTagBtn').textContent") or '2 tag spots' not in await pg.evaluate("document.getElementById('crTagInfo').textContent"): fails.append("tag mute state not shown")
+            if await pg.evaluate("getComputedStyle(document.getElementById('crPhoneCard')).display") == 'none': fails.append("phone card not shown")
+            if '/p/abc/' not in await pg.evaluate("document.getElementById('crPhoneUrl').textContent"): fails.append("phone URL not shown")
+            dark = await pg.evaluate("(() => { const c = document.getElementById('crPhoneQr').getContext('2d').getImageData(0, 0, 150, 150).data; let n = 0; for (let i = 0; i < c.length; i += 4) if (c[i] < 50) n++; return n; })()")
+            if dark < 500: fails.append(f"QR code not drawn ({dark} dark pixels)")
+            await pg.evaluate("window.__sent.length = 0; document.getElementById('crFlipKind').value = '2'"); await pg.click("#crFlipBtn"); await pg.wait_for_timeout(80)
+            fl = sent(await pg.evaluate("__sent"), 'flip')
+            if not fl or fl[-1].get('kind') != 2: fails.append(f"FLIP did not send the chosen kind: {fl}")
+            # DJ stems: 5-8 on the active deck, Alt = solo, deck buttons
+            await pg.evaluate("crSetLayout('dj')"); await pg.wait_for_timeout(200)
+            await pg.evaluate(f"__push('telemetry', {{crate: {live}, dj: {{on: true, decks: [{{name: 'b1', path: 'E:/Beats/b1.wav', bpm: 92, stemsOn: true, stemG: [0, 1, 1, 1], stemsReady: true}}, {{}}], pads: []}}}}}})"); await pg.wait_for_timeout(200)
+            await pg.evaluate("window.__sent.length = 0; djSetActive(0); document.getElementById('crList').focus()")
+            await pg.keyboard.press("6"); await pg.keyboard.press("Alt+7"); await pg.wait_for_timeout(80)
+            ds = [x.get('args') for x in sent(await pg.evaluate("__sent"), 'dj') if x.get('args', {}).get('cmd') == 'stems']
+            if [(a.get('stem'), a.get('what')) for a in ds] != [(1, 'mute'), (2, 'solo')]: fails.append(f"DJ stem keys sent {ds}")
+            if await pg.evaluate("document.querySelector('#djDeck0 [data-dstem=\"0\"]').style.textDecoration") != 'line-through': fails.append("muted drums not shown on deck A")
+            await pg.evaluate("window.__sent.length = 0"); await pg.click("#djDeck0 [data-dstem='3']"); await pg.wait_for_timeout(80)
+            if not [x for x in sent(await pg.evaluate("__sent"), 'dj') if x.get('args', {}).get('cmd') == 'stems' and x['args'].get('stem') == 3]: fails.append("OTHER button on deck A did nothing")
+            dov = await pg.evaluate("""(() => { const els = [...document.querySelectorAll('#djDeck0 .dj-row > *')].filter(e => e.offsetParent && e.getBoundingClientRect().width > 0);
+              const out = []; for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const A = els[i].getBoundingClientRect(), C = els[j].getBoundingClientRect();
+                const w = Math.min(A.right, C.right) - Math.max(A.left, C.left), h = Math.min(A.bottom, C.bottom) - Math.max(A.top, C.top); if (w > 2 && h > 2) out.push(els[i].textContent + ' / ' + els[j].textContent); } return out.slice(0, 5); })()""")
+            if dov: fails.append("overlap on the DJ deck: " + "; ".join(dov))
+            await pg.evaluate("crSetLayout('deck')"); await pg.wait_for_timeout(200)
+            await pg.evaluate(f"__push('telemetry', {{crate: {live}, loopMode: 3, loopStartBar: 17, loopBars: 8, loopTakes: 4, sentName: 'b1 - 92 BPM C.wav', tagMute: true, tagNote: 'found 2 tag spots', phone: {{on: true, url: 'http://192.168.1.5:47800/p/abc/', qr: ['1'], ready: true}}}}}})"); await pg.wait_for_timeout(200)
+            if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, "crate_live_tools.png"))
+
+            # ---- nothing overlaps in the now-playing deck (live tools row, practice and phone cards open)
             ov = await pg.evaluate("""(() => { const els = [...document.querySelectorAll('#crDecks .cr-btns > *, #crStemCtl > *')].filter(e => e.offsetParent && e.getBoundingClientRect().width > 0);
               const r = els.map(e => [e, e.getBoundingClientRect()]); const out = [];
               for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) { const [a, A] = r[i], [c, C] = r[j]; if (a.contains(c) || c.contains(a)) continue;
@@ -247,6 +310,6 @@ async def main():
         srv.terminate()
     if fails:
         print("FAIL\n  " + "\n  ".join(fails)); sys.exit(1)
-    print("OK: vocal library, stems, sliding, video, promo clips, Simple/Pro, A/B, tags, undo and packs work in the Crate UI")
+    print("OK: vocal library, stems, sliding, video, promo clips, Simple/Pro, A/B, tags, undo, packs and the live tools work in the Crate UI")
 
 asyncio.run(main())

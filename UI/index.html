@@ -2517,6 +2517,49 @@
               <button onclick="emit('crate', { cmd: 'exportPack' })" data-tip="Export pack: one folder for the artist - the beat, its 4 stems, your vocal, a rough mix of the vocal over the beat as The Crate plays it, and a Read me with BPM, key, licence and notes (Documents / Crate Packs)">📦 PACK</button>
               <button onclick="emit('crate', { cmd: 'openPack' })" data-tip="Open the last pack's folder">📂</button>
             </div>
+            <div class="cr-btns cr-pro" id="crLiveRow" data-tip="Live tools: audition beats under your hook, compare beats on the same bars, rehearse, send the beat to your DAW, flip it, mute a producer tag, swap the beat under a full song, share it to a phone">
+              <span style="color:var(--mute);font-size:8px;letter-spacing:.1em;">TOOLS</span>
+              <button id="crHookBtn" onclick="crHookCheck()" data-tip="Hook check (Shift+C): jumps to your song's hook (The Crate learned it from your vocal) and loops it, so every beat you pick plays under your hook. Runs on The Crate's own clock - stop your DAW. Again = off.">◎ HOOK CHECK</button>
+              <span style="display:inline-flex;gap:4px;align-items:center;white-space:nowrap;"><button id="crLockBtn" onclick="crLock()" data-tip="A/B lock (Shift+Q): locks the bars you're on (4 or 8) - every beat you switch to plays exactly those bars from the top, so you compare beats on the same spot. Again = off.">🔒 A/B LOCK</button>
+              <select id="crLockBars" style="font-size:9px;" data-tip="How many bars A/B lock holds"><option value="4">4 bars</option><option value="8">8 bars</option></select></span>
+              <button id="crPracBtn" onclick="crPracticeToggle()" data-tip="Practice mode (Shift+T): loop a section for the artist to rehearse over - count-in clicks, slow it down without changing the key, and a take counter">🎙 PRACTICE</button>
+              <span style="width:6px"></span>
+              <button id="crSendBtn" onclick="crSendToDaw()" data-tip="Send to DAW (Shift+D): renders the beat exactly as you hear it (tempo, key, nudge, stems, arrangement) from bar 1 to a WAV in Documents / Sent from The Crate. Then drag ⇱ into your DAW at bar 1.">⇱ SEND TO DAW</button>
+              <span id="crSent" class="cr-chip cr-drag" style="display:none;cursor:grab;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" data-tip="Drag this into your DAW (drop it at bar 1). If your DAW doesn't take it, the file opens in its folder - drag it from there."></span>
+              <button id="crSentOpen" style="display:none" onclick="emit('crate', { cmd: 'revealSent' })" data-tip="Show the sent file in its folder">📂</button>
+              <span style="width:6px"></span>
+              <span style="display:inline-flex;gap:4px;align-items:center;white-space:nowrap;"><select id="crFlipKind" style="font-size:9px;" data-tip="Which flip: Chop (bars re-sequenced 1-3-2-4 + a stutter), Reverse (the 4th bar of every 4 backwards), Half-time (twice as long, same key)"><option value="0">Chop</option><option value="1">Reverse</option><option value="2">Half-time</option></select>
+              <button id="crFlipBtn" onclick="crFlip()" data-tip="Flip (Shift+U): makes a flipped version of the beat that's playing as a new WAV in your crate (Documents / Crate Flips), tagged #flip with a note saying which beat it came from. The original is untouched.">⟲ FLIP</button></span>
+              <span style="width:6px"></span>
+              <span style="display:inline-flex;gap:4px;align-items:center;white-space:nowrap;"><button id="crTagBtn" onclick="crTagToggle()" data-tip="Tag mute (Alt+T): The Crate splits the beat, finds the producer tag (a short vocal drop near the start or repeated every so often) and takes it out while it plays. The file isn't changed.">🏷 TAG MUTE</button>
+              <button onclick="crTagMark(false)" data-tip="Mark the tag by hand (Alt+Shift+T): marks 2 s from where the beat is now (or unmarks a spot that's already marked)">MARK</button></span>
+              <span id="crTagInfo" class="cr-chip" style="display:none;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+              <span style="width:6px"></span>
+              <button id="crSwapBtn" onclick="crSwapSong()" data-tip="Beat swap from a full song (Alt+V): pick a finished song - The Crate splits it, keeps its vocal (fitted to your session tempo, same key) and plays it as your vocal, so you can swap any beat under it. Key match turns on.">🎵 SWAP FROM SONG</button>
+              <button id="crPhoneBtn" onclick="crPhoneToggle()" data-tip="Phone link (Shift+L): a page on your local Wi-Fi that plays the beat as it sounds right now - scan the code with the artist's phone. Nothing goes online; off by default.">📱 PHONE LINK</button>
+              <span id="crLoopInfo" class="cr-chip" style="display:none;"></span>
+            </div>
+            <div id="crPracCard" class="cr-btns cr-pro" style="display:none;border:1px solid var(--bezel);border-radius:6px;padding:4px 6px;" data-tip="Practice mode: the section loops on The Crate's own clock (stop your DAW). Changes apply right away.">
+              <span style="color:var(--accent);font-size:8px;letter-spacing:.1em;">PRACTICE</span>
+              <label style="font-size:9px;color:var(--mute);">FROM BAR <input id="crPracBar" type="number" min="1" max="999" value="1" style="width:46px;font-size:9px;"></label>
+              <label style="font-size:9px;color:var(--mute);">BARS <select id="crPracBars" style="font-size:9px;"><option>2</option><option>4</option><option selected>8</option><option>16</option></select></label>
+              <label style="font-size:9px;color:var(--mute);">COUNT-IN <select id="crPracCount" style="font-size:9px;"><option value="0">none</option><option value="1" selected>1 bar</option><option value="2">2 bars</option></select></label>
+              <label style="font-size:9px;color:var(--mute);"><input id="crPracEvery" type="checkbox"> before every take</label>
+              <label style="font-size:9px;color:var(--mute);">SPEED <input id="crPracSpeed" type="range" min="50" max="100" step="5" value="100" style="width:80px;"><b id="crPracSpeedV">100%</b></label>
+              <button id="crPracGo" onclick="crPracticeGo()" data-tip="Start / stop the practice loop">▶ START</button>
+              <span id="crPracTakes" class="cr-chip" data-tip="Takes: one per pass through the section">TAKE 0</span>
+              <span style="font-size:8px;color:var(--mute);">slowed down, your loaded guide vocal rests (the beat keeps its key)</span>
+            </div>
+            <div id="crPhoneCard" class="cr-btns cr-pro" style="display:none;border:1px solid var(--bezel);border-radius:6px;padding:6px;align-items:flex-start;gap:10px;">
+              <canvas id="crPhoneQr" width="150" height="150" style="width:150px;height:150px;background:#fff;border-radius:4px;flex:none;" data-tip="Scan with the phone's camera (same Wi-Fi)"></canvas>
+              <div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1;">
+                <span style="color:var(--accent);font-size:8px;letter-spacing:.1em;">PHONE LINK · SAME WI-FI ONLY</span>
+                <span id="crPhoneUrl" style="font-family:monospace;font-size:10px;word-break:break-all;user-select:text;"></span>
+                <span id="crPhoneState" style="font-size:9px;color:var(--mute);"></span>
+                <span style="font-size:9px;color:var(--mute);">The page plays the beat as it sounds now (45 s from your hook) and updates when you swap beats. Anyone on this Wi-Fi with the link can listen; turn it off and the link stops working.</span>
+                <span><button onclick="crPhoneToggle()" data-tip="Turn the phone link off">✕ LINK OFF</button></span>
+              </div>
+            </div>
           </div>
         </div>
         <div class="cr-deck" style="flex-direction:column;gap:5px;" data-tip="Next up: the next best fit (or the one you select). DROP plays it from the next bar.">
@@ -2931,6 +2974,7 @@
         <div><h4>THE CRATE</h4>
           <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> open · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>]</kbd> / <kbd>[</kbd> next / previous beat</p>
           <p>In the Crate: <kbd>↑</kbd><kbd>↓</kbd> pick · <kbd>Enter</kbd> play from the next bar · <kbd>Shift</kbd>+<kbd>Enter</kbd> now · <kbd>K</kbd> keep · <kbd>X</kbd> skip · <kbd>M</kbd> more like this · <kbd>1</kbd>-<kbd>4</kbd> cues (<kbd>Shift</kbd> sets) · <kbd>Shift</kbd>+<kbd>K</kbd> key mode · <kbd>Tab</kbd> layout · <kbd>/</kbd> search · <kbd>Ctrl</kbd>+<kbd>Z</kbd> previous beat · <kbd>[</kbd> <kbd>]</kbd> beat 1 earlier / later (<kbd>Shift</kbd> = 4, <kbd>Alt</kbd> = 8) · <kbd>,</kbd> <kbd>.</kbd> previous / next candidate for next up · <kbd>Shift</kbd>+<kbd>,</kbd> <kbd>.</kbd> nudge 1 ms · hold −5 ms / +5 ms to keep nudging · <kbd>V</kbd> load your vocal · <kbd>A</kbd> auto-align · <kbd>Shift</kbd>+<kbd>A</kbd> align now · drag your vocal file in to teach it your song · <kbd>Esc</kbd> back</p>
+          <p>Crate tools: <kbd>Shift</kbd>+<kbd>C</kbd> hook check · <kbd>Shift</kbd>+<kbd>Q</kbd> A/B lock on the bars you're on · <kbd>Shift</kbd>+<kbd>T</kbd> practice (count-in, slow-down, takes) · <kbd>Shift</kbd>+<kbd>D</kbd> send to DAW (then drag ⇱) · <kbd>Shift</kbd>+<kbd>U</kbd> flip · <kbd>Shift</kbd>+<kbd>L</kbd> phone link · <kbd>Alt</kbd>+<kbd>T</kbd> tag mute · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> mark / unmark the tag · <kbd>Alt</kbd>+<kbd>V</kbd> beat swap from a full song · DJ view: <kbd>5</kbd>-<kbd>8</kbd> mute drums / bass / vocal / other on the active deck (<kbd>Alt</kbd> = solo)</p>
           <p><kbd>Space</kbd> plays / stops your DAW even while the plugin window has focus · <kbd>Esc</kbd> or the ◀ BACK button closes whatever is open over the face</p></div>
       </div>
       <textarea placeholder="Session engineer notes..." style="width:100%;height:50px;background:#0B0E13;color:var(--text);border:1px solid var(--bezel);padding:6px;font-size:11px;"></textarea>
@@ -6262,6 +6306,16 @@
       ['crateStems', 'S', 'The Crate (open): stems on / off (split the playing beat into drums, bass, vocal and music, each with its own level)', () => crStemsToggle()],
       ['crateStemMode', 'Shift+S', 'The Crate (open): stems FAST / CLEAN (CLEAN = AI model, needs the one-time AI stems setup)', () => crStemModeToggle()],
       ['crateInstrumental', 'I', 'The Crate (open): instrumental - vocal stem off / on (turns a full song into a beat)', () => crInstrumental()],
+      ['crateHookCheck', 'Shift+C', 'The Crate (open): hook check - loop your song\'s hook so every beat plays under it (again = off)', () => crHookCheck()],
+      ['crateABLock', 'Shift+Q', 'The Crate (open): A/B lock - lock the 4 / 8 bars you\'re on; every beat you switch to plays them from the top', () => crLock()],
+      ['cratePractice', 'Shift+T', 'The Crate (open): practice mode - loop a section with count-in, slow-down and a take counter', () => crPracticeToggle()],
+      ['crateSendDaw', 'Shift+D', 'The Crate (open): send to DAW - render the beat as you hear it from bar 1, then drag it into your DAW', () => crSendToDaw()],
+      ['crateFlip', 'Shift+U', 'The Crate (open): flip the playing beat (chop / reverse / half-time) into a new file in your crate', () => crFlip()],
+      ['cratePhone', 'Shift+L', 'The Crate (open): phone link on / off - the beat on a phone on the same Wi-Fi (QR code)', () => crPhoneToggle()],
+      ['crateTagMute', 'Alt+T', 'The Crate (open): tag mute - find the producer tag and take it out while it plays', () => crTagToggle()],
+      ['crateTagMark', 'Alt+Shift+T', 'The Crate (open): mark the producer tag here by hand (on a marked spot: unmark it)', () => crTagMark(false)],
+      ['crateSwapSong', 'Alt+V', 'The Crate (open): beat swap from a full song - keep its vocal, swap the beat under it', () => crSwapSong()],
+      ['crateDjStems', '5-8 / Alt+5-8', 'The Crate DJ view: mute / solo the drums, bass, vocal, other of the active deck', () => djStem(djActive, 0, false)],
       ['crateVocalLib', 'B', 'The Crate (open): switch the list between your beats and your vocal library (folders of vocal takes)', () => crSetBrowse(crBrowse === 'vocals' ? 'beats' : 'vocals')],
       ['pwLevel', 'W', 'The Pit Wall: LEVEL IT - press, play the loudest part, press again to lock the gain', () => pwLevelIt()],
       ['pwLevelAll', 'Shift+W', 'The Pit Wall: LEVEL ALL - every Pit Wall in the session listens; press again and they all lock', () => pwLevelAll()],
@@ -8262,6 +8316,7 @@
         if (cb) { cb.classList.toggle('active', !!(crSt.capArmed || crSt.capturing)); cb.textContent = crSt.capturing ? `● REC ${Math.floor(crSt.capSec / 60)}:${String(Math.floor(crSt.capSec % 60)).padStart(2, '0')}` : crSt.capArmed ? '● ARMED - press play' : (crSt.take ? '● CAPTURE ✓' : '● CAPTURE'); }
         const vo = document.getElementById('crVerOpen'); if (vo) { const busy = crSt.verTotal > 0 && crSt.verDone < crSt.verTotal; vo.style.display = crSt.verFolder ? '' : 'none'; vo.textContent = busy ? `⇩ ${crSt.verDone + 1}/${crSt.verTotal} ${Math.round((crSt.verProgress || 0) * 100)}%` : '📂'; } }
       const pb = document.getElementById('crPreviewBtn'); if (pb) { pb.classList.toggle('active', !!crSt.preview); pb.textContent = crSt.preview ? '■ PREVIEW' : '▶ PREVIEW'; }
+      crLiveRender();
       const vi = document.getElementById('crVocalInfo'); if (vi) { const vk = crVocalKey(); vi.innerHTML = `VOCALS <b>${vk >= 0 ? crKeyName(vk) + ' · ' + crCamelot(vk) : 'listening…'}</b>`; }
     }
     function crDrawWave(cv, e, posSec) {
@@ -8293,8 +8348,110 @@
     }
     function crFrame() {
       if (!crOpen) return;
-      crDrawRecord(); crDrawWave(document.getElementById('crWave'), crNowItem(), crSt.pos ?? -1); crDrawTake();
+      crDrawRecord(); crDrawWave(document.getElementById('crWave'), crNowItem(), crSt.pos ?? -1); crDrawTagSpans(); crDrawTake();
       requestAnimationFrame(crFrame);
+    }
+    // ===================== The Crate live tools (4 Dec 2026) =====================
+    // tag-mute spots on the now-playing waveform (red = muted while tag mute is on)
+    function crDrawTagSpans() {
+      const cv = document.getElementById('crWave'), e = crNowItem(), sp = crSt.tagSpans || [];
+      if (!cv || !e || !e.len || !sp.length) return;
+      const c = cv.getContext('2d'), W = cv.width, H = cv.height;
+      c.fillStyle = crSt.tagMute ? 'rgba(239,68,68,0.35)' : 'rgba(239,68,68,0.15)';
+      for (let i = 0; i + 1 < sp.length; i += 2) c.fillRect(sp[i] / e.len * W, 0, Math.max(2, (sp[i + 1] - sp[i]) / e.len * W), H);
+    }
+    // song loops: hook check / A/B lock / practice (mode 1 / 2 / 3, 0 = off)
+    function crLoop(mode, args) { emit('crate', { cmd: 'loop', mode, args: args || {} }); }
+    function crHookCheck() { if (crSt.loopMode === 1) return crLoop(0); crLoop(1); }
+    function crLock() {
+      if (crSt.loopMode === 2) return crLoop(0);
+      const bars = +(document.getElementById('crLockBars')?.value || 4), bpb = crSt.beatsPerBar || 4;
+      const startBar = Math.max(1, Math.floor((crSt.ppq || 0) / bpb) + 1);
+      crLoop(2, { bars, startBar });
+    }
+    let crPracOpen = false;
+    function crPracticeArgs(keep) {
+      const v = (id) => document.getElementById(id);
+      return { bars: +(v('crPracBars')?.value || 8), startBar: Math.max(1, +(v('crPracBar')?.value || 1)), countIn: +(v('crPracCount')?.value || 0),
+               speed: +(v('crPracSpeed')?.value || 100) / 100, every: !!v('crPracEvery')?.checked, keep: !!keep };
+    }
+    function crPracticeToggle() {
+      crPracOpen = !crPracOpen;
+      if (crPracOpen && crSt.loopMode !== 3) {   // start from your hook if The Crate knows it, else the bar you're on
+        const bpb = crSt.beatsPerBar || 4, f = document.getElementById('crPracBar');
+        if (f) f.value = crSt.vocalHook >= 0 ? crSt.vocalHook + 1 : Math.max(1, Math.floor((crSt.ppq || 0) / bpb) + 1);
+      }
+      if (!crPracOpen && crSt.loopMode === 3) crLoop(0);
+      crLiveRender();
+    }
+    function crPracticeGo() { if (crSt.loopMode === 3) crLoop(0); else crLoop(3, crPracticeArgs(false)); }
+    function crPracticeLive() { const sv = document.getElementById('crPracSpeedV'), sp = document.getElementById('crPracSpeed'); if (sv && sp) sv.textContent = sp.value + '%';
+      if (crSt.loopMode === 3) crLoop(3, crPracticeArgs(true)); }
+    ['crPracSpeed', 'crPracCount', 'crPracEvery'].forEach(id => document.getElementById(id)?.addEventListener('input', crPracticeLive));
+    ['crPracBar', 'crPracBars'].forEach(id => document.getElementById(id)?.addEventListener('change', () => { if (crSt.loopMode === 3) crLoop(3, crPracticeArgs(false)); }));
+    // send to DAW + drag out (a real file drag from the plug-in window: start dragging the chip with the button held)
+    function crSendToDaw() { if (!crSt.path) return flashHint('Play a beat first'); emit('crate', { cmd: 'sendToDaw' }); }
+    {
+      const chip = document.getElementById('crSent'); let down = null;
+      if (chip) {
+        chip.addEventListener('mousedown', (ev) => { if (ev.button === 0) down = { x: ev.clientX, y: ev.clientY, sent: false }; });
+        window.addEventListener('mousemove', (ev) => { if (!down || down.sent || !(ev.buttons & 1)) return;
+          if (Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 5) { down.sent = true; emit('crate', { cmd: 'dragOut' }); } });
+        window.addEventListener('mouseup', () => { down = null; });
+        chip.addEventListener('dblclick', () => emit('crate', { cmd: 'revealSent' }));
+      }
+    }
+    function crFlip() { if (!crSt.path) return flashHint('Play a beat first'); emit('crate', { cmd: 'flip', kind: +(document.getElementById('crFlipKind')?.value || 0) }); }
+    function crTagToggle() { emit('crate', { cmd: 'tagMute', what: crSt.tagMute ? 'off' : 'on' }); }
+    function crTagMark(unmark) {
+      if (!crSt.path) return flashHint('Play a beat first');
+      const pos = crSt.pos || 0, sp = crSt.tagSpans || [], e = crNowItem();
+      const at = e && e.len ? ((pos % e.len) + e.len) % e.len : pos;
+      let inside = false; for (let i = 0; i + 1 < sp.length; i += 2) if (at >= sp[i] - 0.25 && at <= sp[i + 1] + 0.25) inside = true;
+      emit('crate', { cmd: 'tagMute', what: unmark || inside ? 'unmark' : 'mark' });
+    }
+    function crSwapSong() { emit('crate', { cmd: 'swapSong' }); }
+    function crPhoneToggle() { emit('crate', { cmd: 'phone', on: !(crSt.phone && crSt.phone.on) }); }
+    let crQrDrawn = '';
+    function crDrawQr(rows) {
+      const cv = document.getElementById('crPhoneQr'); if (!cv || !Array.isArray(rows) || !rows.length) return;
+      const key = rows.join(''); if (key === crQrDrawn) return; crQrDrawn = key;
+      const c = cv.getContext('2d'), n = rows.length, q = 4, cell = Math.floor(cv.width / (n + 2 * q)), off = Math.floor((cv.width - cell * n) / 2);
+      c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = '#000';
+      rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === '1') c.fillRect(off + x * cell, off + y * cell, cell, cell); });
+    }
+    function crLiveRender() {
+      const S = crSt, $ = (id) => document.getElementById(id);
+      const lm = S.loopMode || 0, from = Math.round(S.loopStartBar || 1), to = from + Math.round(S.loopBars || 0) - 1;
+      $('crHookBtn')?.classList.toggle('active', lm === 1); if ($('crHookBtn')) $('crHookBtn').textContent = lm === 1 ? '◎ HOOK CHECK ON' : '◎ HOOK CHECK';
+      $('crLockBtn')?.classList.toggle('active', lm === 2); if ($('crLockBtn')) $('crLockBtn').textContent = lm === 2 ? `🔒 LOCKED ${from}-${to}` : '🔒 A/B LOCK';
+      $('crPracBtn')?.classList.toggle('active', lm === 3 || crPracOpen);
+      const li = $('crLoopInfo');
+      if (li) { li.style.display = lm ? '' : 'none';
+        if (lm) li.innerHTML = `${lm === 1 ? 'HOOK' : lm === 2 ? 'LOCK' : 'PRACTICE'} <b>bars ${from}-${to}</b>${S.loopCounting ? ' · <b style="color:var(--accent)">COUNT-IN</b>' : ''}${S.hostPlaying ? ' · stop your DAW to hear the loop' : ''}`; }
+      const pc = $('crPracCard'); if (pc) pc.style.display = crPracOpen || lm === 3 ? 'flex' : 'none';
+      if ($('crPracSpeedV') && $('crPracSpeed')) $('crPracSpeedV').textContent = $('crPracSpeed').value + '%';
+      if ($('crPracGo')) { $('crPracGo').textContent = lm === 3 ? '■ STOP' : '▶ START'; $('crPracGo').classList.toggle('active', lm === 3); }
+      if ($('crPracTakes')) $('crPracTakes').innerHTML = lm === 3 ? (S.loopCounting ? '<b style="color:var(--accent)">COUNT-IN…</b>' : `TAKE <b>${(S.loopTakes || 0) + 1}</b>`) + ` · ${S.loopTakes || 0} done` : 'TAKE 0';
+      // send to DAW
+      const sb = $('crSendBtn'); if (sb) { sb.classList.toggle('active', !!S.sendBusy); sb.textContent = S.sendBusy ? `⇱ RENDERING ${S.sendProgress || 0}%` : '⇱ SEND TO DAW'; }
+      const sc = $('crSent'); if (sc) { sc.style.display = S.sentName ? '' : 'none'; if (S.sentName) sc.innerHTML = `⇱ <b>${crEsc(S.sentName)}</b>`; }
+      if ($('crSentOpen')) $('crSentOpen').style.display = S.sentName ? '' : 'none';
+      const fb = $('crFlipBtn'); if (fb) { fb.classList.toggle('active', !!S.flipBusy); fb.textContent = S.flipBusy ? '⟲ FLIPPING…' : '⟲ FLIP'; }
+      const tb = $('crTagBtn'); if (tb) { tb.classList.toggle('active', !!S.tagMute); tb.textContent = S.tagMute ? '🏷 TAG MUTE ON' : '🏷 TAG MUTE'; }
+      const ti = $('crTagInfo'); if (ti) { const t = S.tagMute ? (S.tagNote || '') : ''; ti.style.display = t ? '' : 'none'; ti.textContent = t; ti.title = t; }
+      const sw = $('crSwapBtn'); if (sw) { sw.classList.toggle('active', !!S.swapBusy); sw.textContent = S.swapBusy ? `🎵 SPLITTING ${S.swapProgress || 0}%` : '🎵 SWAP FROM SONG'; }
+      const ph = S.phone || {}, pb = $('crPhoneBtn'); if (pb) { pb.classList.toggle('active', !!ph.on); pb.textContent = ph.on ? '📱 PHONE LINK ON' : '📱 PHONE LINK'; }
+      const card = $('crPhoneCard'); if (card) { card.style.display = ph.on ? 'flex' : 'none';
+        if (ph.on) { crDrawQr(ph.qr); $('crPhoneUrl').textContent = ph.url || '';
+          $('crPhoneState').textContent = (ph.busy ? 'getting the beat ready…' : ph.ready ? 'ready - the phone plays it' : S.path ? 'getting the beat ready…' : 'play a beat') + (ph.lan === false ? ' · this computer has no network address the phone can reach' : ''); } }
+    }
+    function crEsc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+    // DJ decks: stems (5-8 = drums / bass / vocal / other on the active deck, Alt = solo; ⟲ = all on)
+    function djStem(k, i, solo) {
+      if (!djDeckSt(k).name) return flashHint('Load a track on deck ' + (k ? 'B' : 'A') + ' first');
+      djEmit({ cmd: 'stems', deck: k, what: i < 0 ? 'reset' : solo ? 'solo' : 'mute', stem: Math.max(0, i) });
+      flashHint('Deck ' + (k ? 'B' : 'A') + ': ' + (i < 0 ? 'all stems on' : (solo ? 'solo ' : '') + ['drums', 'bass', 'vocal', 'other'][i]));
     }
     function crPlay(e, now) {
       if (!e) return;
@@ -8865,6 +9022,7 @@
             <div class="dj-ctrls">
               <div class="dj-row"><button class="dj-play" data-a="play" data-tip="Play / pause (${k ? 'P' : 'W'})">▶</button><button data-a="cue" data-tip="Back to the cue point and stop (${k ? 'O' : 'Q'})">CUE</button><button data-a="sync" data-tip="Lock tempo and beat to the master">SYNC</button><button data-a="master" data-tip="This deck is the clock the other deck syncs to">MASTER</button><button data-a="keylock" data-tip="Key lock: the pitch fader changes tempo, not key">KEY</button><button data-a="fx" data-tip="Send this deck to the FX unit">FX</button><button data-a="load" data-tip="Load the beat selected in the list (L loads into the active deck)">⇩ LOAD</button></div>
               <div class="dj-row"><span style="font-size:8px;color:var(--mute)">LOOP</span>${[0.5, 1, 2, 4, 8, 16].map(b => `<button data-loop="${b}">${b === 0.5 ? '½' : b}</button>`).join('')}<button data-loop="0" data-tip="Exit the loop">EXIT</button></div>
+              <div class="dj-row" data-tip="Stems on this deck: click a stem to mute / unmute it, Alt+click to solo it (keys 5-8 on the active deck, Alt = solo). The track is split once (FAST / CLEAN like the beat swapper) and saved."><span style="font-size:8px;color:var(--mute)">STEMS</span>${['DRUMS', 'BASS', 'VOCAL', 'OTHER'].map((n, i) => `<button data-dstem="${i}">${n}</button>`).join('')}<button data-dstem="-1" data-tip="All stems back on">⟲</button><span class="dj-stinfo" style="font-size:8px;color:var(--mute)"></span></div>
               <div class="dj-row"><span style="font-size:8px;color:var(--mute)">JUMP</span><button data-jump="-16">◄◄</button><button data-jump="-4">◄</button><button data-jump="4">►</button><button data-jump="16">►►</button><span style="font-size:8px;color:var(--mute);margin-left:4px">CUES</span>${[0, 1, 2, 3].map(i => `<button data-hc="${i}" data-tip="Hot cue ${i + 1}: click = jump · Shift+click = set">${i + 1}</button>`).join('')}</div>
             </div>
             <input type="range" class="dj-pitch" data-sync="${djPid(k, 'pitch')}" min="-16" max="16" step="0.01" value="0" oninput="bind('${djPid(k, 'pitch')}', +this.value, '', 1)" ondblclick="crSetParam('${djPid(k, 'pitch')}', 0)" data-tip="Pitch / tempo ±16% (double-click = 0)">
@@ -8874,6 +9032,7 @@
         el.querySelectorAll('[data-loop]').forEach(b => b.onclick = () => { djEmit({ cmd: 'loop', deck: k, beats: +b.dataset.loop }); });
         el.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => djJump(k, +b.dataset.jump));
         el.querySelectorAll('[data-hc]').forEach(b => b.onclick = (ev) => djHotCue(k, +b.dataset.hc, ev.shiftKey));
+        el.querySelectorAll('[data-dstem]').forEach(b => b.onclick = (ev) => djStem(k, +b.dataset.dstem, ev.altKey));
         document.getElementById('djWave' + k).onclick = (ev) => { const d = djDeckSt(k); if (!d.len) return; const r = ev.target.getBoundingClientRect(); djEmit({ cmd: 'seek', deck: k, sec: (ev.clientX - r.left) / r.width * d.len }); };
         djJogBind(k);
       });
@@ -8950,6 +9109,12 @@
         el.querySelectorAll('[data-a]').forEach(b => { if (on[b.dataset.a] !== undefined) b.classList.toggle('on', !!on[b.dataset.a]); if (b.dataset.a === 'play') b.textContent = d.playing ? '❚❚' : '▶'; });
         el.querySelectorAll('[data-loop]').forEach(b => b.classList.toggle('on', d.looping && +b.dataset.loop === d.loopBeats));
         el.querySelectorAll('[data-hc]').forEach(b => b.classList.toggle('on', !!(it && it.cu && it.cu[+b.dataset.hc] >= 0)));
+        {   // stems on the deck: lit = playing, dim + struck = muted
+          const g = d.stemG || [1, 1, 1, 1];
+          el.querySelectorAll('[data-dstem]').forEach(b => { const i = +b.dataset.dstem; if (i < 0) return; const off = !!d.stemsOn && g[i] < 0.001;
+            b.classList.toggle('on', !!d.stemsOn && !off); b.style.textDecoration = off ? 'line-through' : ''; b.style.opacity = off ? '0.5' : ''; });
+          const inf = el.querySelector('.dj-stinfo'); if (inf) inf.textContent = d.stemsOn ? (d.stemsBusy ? 'splitting…' : d.stemsReady ? '' : 'waiting…') : '';
+        }
       });
       document.querySelectorAll('#djPads [data-pad]').forEach(b => { const n = (djSt.pads || [])[+b.dataset.pad]; b.textContent = n ? n : String(+b.dataset.pad + 1); b.style.borderColor = n ? 'var(--accent)' : ''; });
       const rb = document.getElementById('djRec'); if (rb) { rb.classList.toggle('active', !!djSt.rec); rb.textContent = djSt.rec ? `● ${Math.floor(djSt.recSec / 60)}:${String(Math.floor(djSt.recSec % 60)).padStart(2, '0')}` : '● REC'; }
@@ -8977,6 +9142,7 @@
     }
     // keys in DJ layout (returns true if handled)
     function djKey(e, down) {
+      if (crOpen && crLayout === 'dj' && down && !e.ctrlKey && !e.metaKey && /^Digit[5-8]$/.test(e.code)) { e.preventDefault(); djStem(djActive, +e.code.slice(5) - 5, e.altKey); return true; }
       if (!crOpen || crLayout !== 'dj' || e.ctrlKey || e.metaKey || e.altKey) return false;
       const k = e.key.toLowerCase(), bends = { z: [0, -1], x: [0, 1], n: [1, -1], m: [1, 1] };
       if (bends[k]) { e.preventDefault(); if (!e.repeat) djEmit({ cmd: 'bend', deck: bends[k][0], dir: down ? bends[k][1] : 0 }); return true; }
@@ -9097,6 +9263,13 @@
       if (!inSearch && !e.ctrlKey && !e.metaKey && (e.code === 'BracketLeft' || e.code === 'BracketRight')) { e.preventDefault(); const n = e.altKey ? 8 : e.shiftKey ? 4 : 1; crBar1(e.code === 'BracketLeft' ? -n : n); return true; }
       if (!inSearch && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.code === 'KeyV' && crLayout !== 'dj') { e.preventDefault(); crVocalBrowse(); return true; }
       if (!inSearch && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyA' && crLayout !== 'dj') { e.preventDefault(); if (e.shiftKey) crAlignNow(); else crAutoAlign(!crSt.autoAlign); return true; }
+      // live tools (4 Dec 2026): Alt+T tag mute, Alt+Shift+T mark / unmark the tag, Alt+V beat swap from a full song
+      if (!inSearch && e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyT' && crLayout !== 'dj') { e.preventDefault(); if (e.shiftKey) crTagMark(false); else crTagToggle(); return true; }
+      if (!inSearch && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyV' && crLayout !== 'dj') { e.preventDefault(); crSwapSong(); return true; }
+      if (!inSearch && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && crLayout !== 'dj') {
+        const live = { KeyC: crHookCheck, KeyQ: crLock, KeyT: crPracticeToggle, KeyD: crSendToDaw, KeyU: crFlip, KeyL: crPhoneToggle }[e.code];
+        if (live) { e.preventDefault(); live(); return true; }
+      }
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); crUndoStep(e.shiftKey); return true; }
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'y') { e.preventDefault(); crUndoStep(true); return true; }
       if (e.ctrlKey || e.metaKey || e.altKey) return false;
