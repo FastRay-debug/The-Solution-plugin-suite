@@ -1164,6 +1164,71 @@
     #djRigWrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
     #crDj.rig-on #djRigWrap { display: block; } #crDj.rig-on .dj-jog { display: none; }
     @media (max-height: 600px) { #djRigWrap { height: 150px; } }
+    /* ===== The Pit Wall: racing-orange faceplate, gunmetal panels, amber display (no photo plates needed) ===== */
+    #pitFace { display: none; position: absolute; inset: 0; z-index: 9; flex-direction: column; gap: 6px; padding: 8px 10px 10px; cursor: default;
+      font-family: system-ui, sans-serif; color: #e5e7eb; container-type: inline-size;
+      background: radial-gradient(ellipse at 50% -20%, rgba(255,255,255,0.22), transparent 55%), linear-gradient(180deg, #FF8A2A 0%, #F26F12 45%, #C9550C 100%);
+      box-shadow: inset 0 0 0 2px rgba(0,0,0,0.35), inset 0 0 26px rgba(0,0,0,0.35); }
+    html.pw-mod #pitFace { display: flex; }
+    html.pw-mod.face-space #pitFace { display: none; }
+    #pitFace::before, #pitFace::after { content: ''; position: absolute; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #e5e7eb, #4b5563 70%); box-shadow: 0 1px 2px #000; }
+    #pitFace::before { left: 6px; } #pitFace::after { right: 6px; }
+    .pw-head { display: flex; align-items: center; gap: 8px; min-height: 22px; padding: 0 12px; flex: 0 0 auto; min-width: 0; }
+    .pw-brand { font: 900 15px/1 system-ui, sans-serif; letter-spacing: .14em; color: #111; white-space: nowrap; }
+    .pw-sub { font: 700 9px/1 system-ui, sans-serif; letter-spacing: .16em; color: #2b1404; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .pw-status { margin-left: auto; font: 700 10px/1.2 ui-monospace, monospace; color: #FFB347; background: #16181c; border: 1px solid #000; border-radius: 4px; padding: 3px 7px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 55%; box-shadow: inset 0 0 8px rgba(255,140,40,0.18); }
+    .pw-on { font: 800 9px/1 system-ui, sans-serif; letter-spacing: .1em; display: flex; gap: 3px; align-items: center; color: #111; white-space: nowrap; cursor: pointer; }
+    .pw-panel { background: linear-gradient(180deg, #3a3f46 0%, #2a2e34 18%, #1d2025 100%); border: 1px solid #0b0c0e; border-radius: 6px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 3px 8px rgba(0,0,0,0.45); }
+    .pw-mid { flex: 1 1 0; min-height: 104px; display: flex; gap: 8px; padding: 8px; }
+    .pw-vuwrap { flex: 1.5; min-width: 0; min-height: 0; position: relative; border-radius: 6px; overflow: hidden; background: #0d0e10; box-shadow: inset 0 0 0 2px #000, inset 0 0 0 4px #5b616b; }
+    .pw-vuwrap canvas { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
+    .pw-read { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; justify-content: safe center; overflow: hidden; }
+    .pw-amber { background: #120900; border: 1px solid #000; border-radius: 5px; padding: 4px 8px; text-align: right; box-shadow: inset 0 0 14px rgba(255,140,30,0.25); cursor: ns-resize; }
+    .pw-amber b { display: block; font: 700 clamp(16px, 6.5cqi, 40px)/1.05 ui-monospace, 'Consolas', monospace; color: #FFB347; text-shadow: 0 0 8px rgba(255,150,40,0.75); letter-spacing: .04em; white-space: nowrap; }
+    .pw-amber small, .pw-gain small { display: block; font: 700 8px/1.2 system-ui, sans-serif; letter-spacing: .14em; color: #a3a7ae; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pw-gain b { display: block; font: 800 clamp(14px, 4.6cqi, 26px)/1.1 ui-monospace, monospace; color: #f3f4f6; white-space: nowrap; }
+    .pw-io { display: flex; gap: 8px; font: 700 10px/1.2 ui-monospace, monospace; color: #cbd5e1; flex-wrap: wrap; }
+    .pw-io span { white-space: nowrap; }
+    .pw-ctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; flex: 0 0 auto; }
+    .pw-ctl button, .pw-ex button, .pw-ex select, .pw-ctl select { font: 700 10px/1.2 system-ui, sans-serif; letter-spacing: .06em; white-space: nowrap; padding: 4px 8px; }
+    .pw-level { font: 900 13px/1.1 system-ui, sans-serif !important; letter-spacing: .14em !important; padding: 7px 14px !important; color: #111 !important; border-radius: 5px;
+      background: linear-gradient(180deg, #FFB062, #FF7A1A 55%, #D85E0D) !important; border: 1px solid #000 !important; box-shadow: 0 2px 0 #6b2b04, inset 0 1px 0 rgba(255,255,255,0.5); }
+    .pw-level.listening { animation: pwPulse 0.9s ease-in-out infinite alternate; }
+    .pw-level.locked { background: linear-gradient(180deg, #ffd8a8, #ffb347 60%, #e08a1e) !important; }
+    @keyframes pwPulse { from { box-shadow: 0 0 0 0 rgba(255,122,26,0.9), 0 2px 0 #6b2b04; } to { box-shadow: 0 0 0 6px rgba(255,122,26,0.0), 0 2px 0 #6b2b04; } }
+    .pw-seg { display: inline-flex; border: 1px solid #000; border-radius: 5px; overflow: hidden; }
+    .pw-seg button { border: 0 !important; border-radius: 0 !important; background: #2a2e34; color: #cbd5e1; }
+    .pw-seg button + button { border-left: 1px solid #000 !important; }
+    .pw-seg button.on { background: #FF7A1A; color: #111; }
+    .pw-ctl .pw-tog.on, .pw-ex .pw-tog.on { background: #FF7A1A; color: #111; }
+    #pwExpertBtn { margin-left: auto; }
+    .pw-ex { max-height: 0; min-height: 0; overflow: hidden; transition: max-height .35s ease, padding .35s ease; padding: 0 8px; display: flex; flex-direction: column; gap: 5px; flex: 0 1 auto; border-width: 0; }
+    html:not(.pw-expert) .pw-ex { visibility: hidden; }
+    html.pw-expert .pw-ex { max-height: 60%; overflow-y: auto; padding: 6px 8px; border-width: 1px; }
+    .pw-ex > * { flex: 0 0 auto; }
+    .pw-row { display: flex; flex-wrap: wrap; gap: 5px 10px; align-items: center; font: 700 9px/1.2 system-ui, sans-serif; letter-spacing: .08em; color: #cbd5e1; }
+    .pw-row label { display: flex; gap: 3px; align-items: center; white-space: nowrap; }
+    .pw-tlhead { display: flex; gap: 8px; align-items: center; font: 700 9px/1.2 system-ui, sans-serif; letter-spacing: .1em; color: #FFB347; }
+    .pw-tlhead span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .pw-tlhead #pwTlInfo { margin-left: auto; color: #a3a7ae; font-family: ui-monospace, monospace; letter-spacing: 0; }
+    #pwTimeline { width: 100%; height: 56px; border: 1px solid #000; border-radius: 4px; background: #0d0e10; cursor: crosshair; flex: 0 0 auto; }
+    #pwBrain table { width: 100%; border-collapse: collapse; table-layout: fixed; font: 10px/1.3 ui-monospace, monospace; color: #e5e7eb; }
+    #pwBrain th { text-align: left; font: 700 8px/1.2 system-ui, sans-serif; letter-spacing: .1em; color: #FFB347; padding: 2px 3px; }
+    #pwBrain td { padding: 2px 3px; border-top: 1px solid #2f343b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #pwBrain tr.me td { color: #FFB347; }
+    #pwBrain .pw-bh { display: flex; align-items: center; gap: 8px; font: 700 9px/1.2 system-ui, sans-serif; letter-spacing: .1em; color: #FFB347; }
+    #pwBrain .pw-bh span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    #pwBrain .pw-bh button { margin-left: auto; }
+    html.pw-mod:not(.pw-expert) .own-grid .knob-cell.pw-x { visibility: hidden; opacity: 0; }
+    html.pw-mod .own-grid .knob-cell.pw-x { transition: opacity .35s ease; }
+    .knob-cell.pw-pulse .knob-wrap { animation: pwPulse 0.8s ease-in-out 3 alternate; border-radius: 50%; }
+    #dgGain table { width: 100%; border-collapse: collapse; table-layout: fixed; font: 10px/1.3 ui-monospace, monospace; color: #cbd5e1; }
+    #dgGain td, #dgGain th { padding: 1px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; } #dgGain th { color: #ffad55; font-size: 9px; letter-spacing: 1px; }
+    #scopeGainCore table { width: 100%; border-collapse: collapse; table-layout: fixed; font: 9px/1.3 ui-monospace, monospace; }
+    #scopeGainCore td, #scopeGainCore th { padding: 1px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+    #scopeGainCore th { color: var(--accent2); font: 700 8px/1.2 system-ui, sans-serif; letter-spacing: .08em; }
   </style>
 </head>
 <body>
@@ -1284,6 +1349,10 @@
       <div class="dg-bay dg-procs" data-teach="SOLUTION PROCESSORS: every Solution plugin running in this session. Grab one with the hand to pull it out and inspect it: its own load, quality level, latency and problems.">
         <div class="dg-lbl dg-split"><span>SOLUTION PROCESSORS</span><span id="dgProcCount" class="dg-hint"></span></div>
         <div class="dg-chips" id="dgChips"></div>
+        <div id="dgGain" style="display:none;flex:0 1 auto;min-height:0;overflow:auto;max-height:55%;border-top:1px solid rgba(255,157,46,0.28);padding-top:4px;" data-teach="GAIN STAGING: every Pit Wall in the session with SCOPE FEED on - level in, level out (dBFS RMS) and the gain it's applying.">
+          <div class="dg-lbl dg-split"><span>GAIN STAGING</span><span id="dgGainN" class="dg-hint"></span></div>
+          <div id="dgGainList" class="dg-hint"></div>
+        </div>
       </div>
       <div class="dg-bay dg-inspect" id="dgInspect">
         <div class="dg-lbl">INSPECTOR</div>
@@ -1500,6 +1569,10 @@
           <div style="display:flex;justify-content:space-between;color:var(--gold);letter-spacing:.08em;"><span>▼ LOW-END CORE</span><span id="bkTamer" style="color:var(--mute)"></span></div>
           <div class="bk-row" data-tip="Sub-harmonic synth: follows the bass note and adds a clean octave below it. Double-click = off"><span>SUB</span><input type="range" data-sync="bunker_sub" min="0" max="100" step="0.5" value="0" oninput="bind('bunker_sub', +this.value, '', 1); bkShow('bunker_sub', +this.value)" ondblclick="this.value=0; bind('bunker_sub', 0, '', 1); bkShow('bunker_sub', 0)"><b id="v-bunker_sub">0%</b></div><div class="bk-row" data-tip="Highest bass note the sub synth follows - lower it to keep kicks/basslines only"><span>TRACK</span><input type="range" data-sync="bunker_sub_hz" min="50" max="160" step="1" value="110" oninput="bind('bunker_sub_hz', +this.value, '', 1); bkShow('bunker_sub_hz', +this.value)" ondblclick="this.value=110; bind('bunker_sub_hz', 110, '', 1); bkShow('bunker_sub_hz', 110)"><b id="v-bunker_sub_hz">110 Hz</b></div><div class="bk-row" data-tip="Dynamic low tamer: a 120 Hz shelf that only dips when the lows boom past the rest"><span>TAMER</span><input type="range" data-sync="bunker_dyn" min="0" max="100" step="0.5" value="0" oninput="bind('bunker_dyn', +this.value, '', 1); bkShow('bunker_dyn', +this.value)" ondblclick="this.value=0; bind('bunker_dyn', 0, '', 1); bkShow('bunker_dyn', 0)"><b id="v-bunker_dyn">0%</b></div><div class="bk-row" data-tip="Split-Core M/S: stereo width of the low band (0% = mono lows, tight and solid)"><span>W LOW</span><input type="range" data-sync="bunker_w_low" min="0" max="200" step="1" value="100" oninput="bind('bunker_w_low', +this.value, '', 1); bkShow('bunker_w_low', +this.value)" ondblclick="this.value=100; bind('bunker_w_low', 100, '', 1); bkShow('bunker_w_low', 100)"><b id="v-bunker_w_low">100%</b></div><div class="bk-row" data-tip="Split-Core M/S: stereo width of the mids"><span>W MID</span><input type="range" data-sync="bunker_w_mid" min="0" max="200" step="1" value="100" oninput="bind('bunker_w_mid', +this.value, '', 1); bkShow('bunker_w_mid', +this.value)" ondblclick="this.value=100; bind('bunker_w_mid', 100, '', 1); bkShow('bunker_w_mid', 100)"><b id="v-bunker_w_mid">100%</b></div><div class="bk-row" data-tip="Split-Core M/S: stereo width of the highs"><span>W HIGH</span><input type="range" data-sync="bunker_w_high" min="0" max="200" step="1" value="100" oninput="bind('bunker_w_high', +this.value, '', 1); bkShow('bunker_w_high', +this.value)" ondblclick="this.value=100; bind('bunker_w_high', 100, '', 1); bkShow('bunker_w_high', 100)"><b id="v-bunker_w_high">100%</b></div><div class="bk-row" data-tip="Split-Core crossover between low and mid bands"><span>X LOW</span><input type="range" data-sync="bunker_x1" min="60" max="300" step="1" value="120" oninput="bind('bunker_x1', +this.value, '', 1); bkShow('bunker_x1', +this.value)" ondblclick="this.value=120; bind('bunker_x1', 120, '', 1); bkShow('bunker_x1', 120)"><b id="v-bunker_x1">120 Hz</b></div><div class="bk-row" data-tip="Split-Core crossover between mid and high bands"><span>X HIGH</span><input type="range" data-sync="bunker_x2" min="800" max="6000" step="10" value="2500" oninput="bind('bunker_x2', +this.value, '', 1); bkShow('bunker_x2', +this.value)" ondblclick="this.value=2500; bind('bunker_x2', 2500, '', 1); bkShow('bunker_x2', 2500)"><b id="v-bunker_x2">2.5 kHz</b></div>
         </div>
+        <div id="scopeGainCore" style="display:none;flex-direction:column;gap:2px;font-size:9px;" data-tip="Gain staging: every Pit Wall in the session with SCOPE FEED on - level in, level out and the gain it's applying">
+          <div style="display:flex;justify-content:space-between;color:var(--gold);letter-spacing:.08em;"><span>◍ GAIN STAGING</span><span id="scopeGainN" style="color:var(--mute)"></span></div>
+          <div id="scopeGainList" style="color:var(--mute);">No Pit Wall is sending yet: turn on SCOPE FEED in The Pit Wall (Expert, Alt+S).</div>
+        </div>
         <button id="sculptBtn" onclick="toggleSculpt()" data-tip="Transient Shaper: Attack makes hits punchier (+) or softer (-); Sustain lengthens (+) or tightens (-) the tails. Runs before the saturation. Shift+S">⚡ TRANSIENT SHAPER: OFF</button>
         <div id="sculptRow" style="display:none;gap:4px;align-items:center;font-size:9px;">
           ATK <input type="range" data-sync="transient_attack" min="-100" max="100" step="1" value="40" style="flex:1;min-width:30px;" oninput="bind('transient_attack', +this.value, '', 1); document.getElementById('v-transient_attack').textContent = (this.value > 0 ? '+' : '') + this.value + '%'"><span id="v-transient_attack" style="min-width:30px;color:var(--gold);">+40%</span>
@@ -1518,6 +1591,41 @@
 
     <div class="center-col">
       <div class="viewport" id="vp" data-panel="stage">
+        <div id="pitFace" data-tip="The Pit Wall: automatic gain staging. It only ever moves one plain fader - no compressor, no limiter, nothing coloured.">
+          <div class="pw-head">
+            <b class="pwt pw-brand">THE PIT WALL</b><span class="pwt pw-sub">AUTOMATIC GAIN STAGING</span>
+            <span class="pwt pw-status" id="pwStatus">SET · press LEVEL IT</span>
+            <label class="pwt pw-on" data-tip="The Pit Wall on / off (off = the sound passes straight through)"><input type="checkbox" data-sync="pw_on" checked onchange="bind('pw_on', this.checked ? 1 : 0, '', 1); pwSync()">ON</label>
+          </div>
+          <div class="pw-mid pw-panel">
+            <div class="pw-vuwrap" data-tip="VU meter: the needle is what comes OUT; 0 on the scale is your target (-18 dBFS RMS by default). The faint needle is what comes IN."><canvas id="pwVu"></canvas></div>
+            <div class="pw-read">
+              <div class="pw-amber" id="pwAmber" data-tip="Target level (dBFS RMS). Scroll or drag up / down here to set a custom target; -18 and -20 are one click below (Alt+1 / Alt+2)."><b class="pwt" id="pwTargetDisp">-18.0</b><small class="pwt">TARGET · dBFS RMS</small></div>
+              <div class="pw-gain" data-tip="The gain The Pit Wall is applying right now: one plain fader, nothing else"><small class="pwt" id="pwGainLbl">FADER</small><b class="pwt" id="pwGainDisp">+0.0 dB</b></div>
+              <div class="pw-io"><span class="pwt" id="pwInDisp">IN —</span><span class="pwt" id="pwOutDisp">OUT —</span></div>
+            </div>
+          </div>
+          <div class="pw-ctl pw-panel">
+            <button id="pwLevelBtn" class="pw-level" onclick="pwLevelIt()" data-tip="LEVEL IT (W): press, play the loudest part of the track, press again. The gain that puts it at the target is locked in and saved with the session, then The Pit Wall goes to sleep.">LEVEL IT</button>
+            <span class="pw-seg" id="pwModeSeg" data-tip="SET: learn once, then hold one fixed gain (like clip gain). RIDE: keep riding the fader toward the target as the song moves. Alt+R"><button data-v="0" onclick="pwSetMode(0)">SET</button><button data-v="1" onclick="pwSetMode(1)">RIDE</button></span>
+            <span class="pw-seg" id="pwTgtSeg" data-tip="Target level: -18 (Alt+1) is the classic sweet spot for plug-ins that model hardware, -20 (Alt+2) leaves more room. CUSTOM: turn the TARGET knob or scroll the amber display."><button data-t="-18" onclick="pwSetTarget(-18)">-18</button><button data-t="-20" onclick="pwSetTarget(-20)">-20</button><button data-t="c" onclick="pwCustomTarget()">CUSTOM</button></span>
+            <select id="pwSpeed" data-sync="pw_speed" onchange="bind('pw_speed', +this.value, '', 1); pwSync()" data-tip="Speed preset: how fast the fader may move and how far back it listens. Slow for vocals and full mixes, quicker for drums. Custom uses the CUSTOM SPEED / LOOK knobs (Expert).">
+              <option value="0">Vocal</option><option value="1">Drums</option><option value="2">Bass</option><option value="3">Keys / Pads</option><option value="4">Guitar</option><option value="5">Full mix</option><option value="6">Dialogue</option><option value="7">Custom</option></select>
+            <button id="pwAbBtn" class="pw-tog" onclick="toggleParamBtn('ab_bypass'); pwSync()" data-tip="A/B (B): hear the track as it came in, matched in loudness, so you judge the staging and not just louder / quieter">A/B</button>
+            <button id="pwExpertBtn" class="pw-tog" onclick="pwSetExpert()" data-tip="Expert (Alt+X): ceiling, gate, range, trim, custom speed, write automation, link groups, Scope feed, freeze and the per-section view">EXPERT ▾</button>
+          </div>
+          <div class="pw-ex pw-panel" id="pwExpert">
+            <div class="pw-row">
+              <label class="pwt" data-tip="Fader moves: Live, or Write automation - while your DAW plays, the moves are written to the 'Pit Wall Fader (dB)' lane (arm automation write / touch on the track). Alt+W"><span>MOVES</span><select data-sync="pw_write" onchange="bind('pw_write', +this.value, '', 1); pwSync()"><option value="0">Live</option><option value="1">Write automation</option></select></label>
+              <label class="pwt" data-tip="Link group (Alt+G): every Pit Wall in the same group levels as one - the drum kit keeps its own balance"><span>GROUP</span><select data-sync="pw_group" onchange="bind('pw_group', +this.value, '', 1); pwSync()"><option value="0">Off</option><option value="1">A</option><option value="2">B</option><option value="3">C</option><option value="4">D</option></select></label>
+              <label class="pwt" data-tip="Send this track's in / out / gain to The Scope's Gain staging list (Alt+S)"><input type="checkbox" data-sync="pw_scope" onchange="bind('pw_scope', this.checked ? 1 : 0, '', 1)">SCOPE FEED</label>
+              <label class="pwt" data-tip="Freeze (Alt+F): hold the fader where it is. Paint freeze spots on the strip below to hold it only in those bars."><input type="checkbox" data-sync="pw_freeze" onchange="bind('pw_freeze', this.checked ? 1 : 0, '', 1)">FREEZE</label>
+            </div>
+            <div class="pw-tlhead"><span class="pwt">PER SECTION · grey in, orange out · drag to paint freeze spots</span><span class="pwt" id="pwTlInfo"></span><button onclick="emit('pitWall', { cmd: 'clearBars' })" style="font-size:9px;padding:1px 6px;" data-tip="Clear the recorded bar levels (freeze spots stay)">CLEAR</button></div>
+            <canvas id="pwTimeline" data-tip="Every bar the DAW plays: grey = level in, orange = level out, the dashed line is your target. Drag across bars to paint a freeze spot (blue) - the fader holds still there. Drag over a blue spot to erase it."></canvas>
+            <div id="pwBrain"></div>
+          </div>
+        </div>
         <div id="spkMap" style="display:none;position:absolute;right:8px;bottom:44px;z-index:6;background:rgba(5,7,10,0.85);border:1px solid var(--bezel);border-radius:6px;padding:4px;font-size:9px;" data-tip="Surround / Atmos output: each speaker lights up by how much of this track it plays. Move the sound on the stage (azimuth, elevation, width) to place it.">
           <div style="display:flex;justify-content:space-between;gap:6px;color:var(--gold);letter-spacing:.06em;"><b id="spkName">7.1.4</b><span>LFE <input type="range" data-sync="spatial_lfe" min="0" max="1" step="0.01" value="0" style="width:50px;vertical-align:middle" oninput="bind('spatial_lfe', +this.value, '', 1)"></span></div>
           <canvas id="spkCanvas" width="140" height="140" style="width:140px;height:140px;display:block;"></canvas>
@@ -1808,6 +1916,7 @@
           <option value="hw_mosaic">The Mosaic · Travertine</option>
           <option value="hw_innerspace">Innerspace · Marble</option>
           <option value="hw_scope">The Scope · Diagnostic Console</option>
+          <option value="pitwall">The Pit Wall · Racing Orange</option>
         </optgroup>
         <optgroup label="/consoles (Your Designs)">
           <option value="biolum">Bioluminescent Console</option><option value="abyssal">Abyssal Console</option>
@@ -2755,6 +2864,10 @@
           <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Y</kbd> Globe style / scene · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>E</kbd> pin the globe large · drag it to spin in 3D</p>
           <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> Fit / fill · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>3</kbd> floating 3D console · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>J</kbd> snapshot picture</p>
           <p><kbd>F1</kbd> / <kbd>?</kbd> Help mode labels every control · hold <kbd>Ctrl</kbd> to see what each control does</p></div>
+        <div><h4>THE PIT WALL <i>(in The Pit Wall)</i></h4>
+          <p><kbd>W</kbd> LEVEL IT (press, play the loudest part, press again to lock) · <kbd>Shift</kbd>+<kbd>W</kbd> LEVEL ALL (every Pit Wall in the session)</p>
+          <p><kbd>Alt</kbd>+<kbd>R</kbd> SET / RIDE · <kbd>Alt</kbd>+<kbd>1</kbd> target -18 · <kbd>Alt</kbd>+<kbd>2</kbd> target -20 · <kbd>Alt</kbd>+<kbd>X</kbd> Simple / Expert · <kbd>B</kbd> A/B</p>
+          <p><kbd>Alt</kbd>+<kbd>F</kbd> freeze · <kbd>Alt</kbd>+<kbd>W</kbd> Live / Write automation · <kbd>Alt</kbd>+<kbd>G</kbd> link group · <kbd>Alt</kbd>+<kbd>S</kbd> Scope feed</p></div>
         <div><h4>THE CRATE</h4>
           <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> open · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>]</kbd> / <kbd>[</kbd> next / previous beat</p>
           <p>In the Crate: <kbd>↑</kbd><kbd>↓</kbd> pick · <kbd>Enter</kbd> play from the next bar · <kbd>Shift</kbd>+<kbd>Enter</kbd> now · <kbd>K</kbd> keep · <kbd>X</kbd> skip · <kbd>M</kbd> more like this · <kbd>1</kbd>-<kbd>4</kbd> cues (<kbd>Shift</kbd> sets) · <kbd>Shift</kbd>+<kbd>K</kbd> key mode · <kbd>Tab</kbd> layout · <kbd>/</kbd> search · <kbd>Ctrl</kbd>+<kbd>Z</kbd> previous beat · <kbd>[</kbd> <kbd>]</kbd> beat 1 earlier / later (<kbd>Shift</kbd> = 4, <kbd>Alt</kbd> = 8) · <kbd>,</kbd> <kbd>.</kbd> previous / next candidate for next up · <kbd>Shift</kbd>+<kbd>,</kbd> <kbd>.</kbd> nudge 1 ms · hold −5 ms / +5 ms to keep nudging · <kbd>V</kbd> load your vocal · <kbd>A</kbd> auto-align · <kbd>Shift</kbd>+<kbd>A</kbd> align now · drag your vocal file in to teach it your song · <kbd>Esc</kbd> back</p>
@@ -2860,7 +2973,9 @@
       impala65:    { img:false, bg:'#0D0A0A', accent:'#F43F5E', accent2:'#E2E8F0', bezel:'#475569', paint:'#7F1D1D' },
       deville67:   { img:false, bg:'#0C0A12', accent:'#C4B5FD', accent2:'#D4AF37', bezel:'#4C1D95' },
       mustang65:   { img:false, bg:'#0A1018', accent:'#EF4444', accent2:'#F8FAFC', bezel:'#1E3A8A' },
-      vidalia:     { img:false, bg:'#0F1209', accent:'#FACC15', accent2:'#4ADE80', bezel:'#3F6212' }
+      vidalia:     { img:false, bg:'#0F1209', accent:'#FACC15', accent2:'#4ADE80', bezel:'#3F6212' },
+      // The Pit Wall: racing-orange faceplate on gunmetal, amber display. No photo yet: painted, and never looks for one.
+      pitwall:     { img:false, noPhoto:true, bg:'#101215', accent:'#FF7A1A', accent2:'#FFB347', bezel:'#4A5058', paint:'#E2661C' }
     };
 
     const knobRegistry = {};
@@ -2922,7 +3037,7 @@
     }
     // Every module's own face: its own controls in the wings and in the photo faceplate's sockets. The spatial controls every
     // module shares stay one flip away (SPACE, Shift+Tab). The Stage's own controls ARE the spatial ones; The Matrix has a full face.
-    const MODULE_FACES = {"bunker": [["bunker_sub", "SUB HARMONICS", "%", 1, "Sub-octave synth: a clean sine an octave under your bass (40-160 Hz tracking)", 0.0, 100.0, 0.0], ["bunker_sub_hz", "SUB TRACKING", " Hz", 1, "Highest note the sub synth follows", 50.0, 160.0, 110.0], ["bunker_dyn", "LOW TAMER", "%", 1, "120 Hz dynamic shelf: only dips when the sub booms past the mix", 0.0, 100.0, 0.0], ["bunker_x1", "LOW / MID", " Hz", 1, "Split-Core crossover between the low and mid bands", 60.0, 300.0, 120.0], ["bunker_x2", "MID / HIGH", " Hz", 1, "Split-Core crossover between the mid and high bands", 800.0, 6000.0, 2500.0], ["bunker_w_low", "LOW WIDTH", "%", 1, "Stereo width of the lows (0 = mono)", 0.0, 200.0, 100.0], ["bunker_w_mid", "MID WIDTH", "%", 1, "Stereo width of the mids", 0.0, 200.0, 100.0], ["bunker_w_high", "HIGH WIDTH", "%", 1, "Stereo width of the highs", 0.0, 200.0, 100.0], ["infra_lift_db", "INFRA LIFT", " dB", 1, "Infrasonic Lift: felt-not-heard weight under 30 Hz", 0.0, 12.0, 6.0]], "land": [["land_dist", "DISTANCE", " m", 1, "How far away the sound is, outdoors", 1.0, 200.0, 10.0], ["land_src_h", "SOURCE HEIGHT", " m", 1, "Height of the sound above the ground", 0.0, 20.0, 1.5], ["land_lis_h", "LISTENER HEIGHT", " m", 1, "Height of your ears above the ground", 0.2, 10.0, 1.7], ["land_wind", "WIND", "%", 1, "Wind: drifts and flutters the sound", 0.0, 100.0, 0.0], ["stage_azimuth", "DIRECTION", "°", 1, "Where the sound is around you", -180.0, 180.0, 0.0], ["land_mix", "OUTDOOR MIX", "%", 1, "How much of the outdoor model you hear", 0.0, 100.0, 100.0], ["stage_width", "WIDTH", "%", 100, "Stereo width of the source", 0.0, 2.0, 1.0], ["trim_out_db", "OUTPUT", " dB", 1, "Output trim", -24.0, 24.0, 0.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "loft": [["loft_elev", "ELEVATION", "°", 1, "Lifts the sound above you: pinna height cues (0° = level, 90° = straight overhead)", -30, 90, 0], ["loft_ceil_h", "CEILING HEIGHT", " m", 1, "How high the ceiling is: sets when its bounce arrives", 2, 20, 4], ["loft_ceiling", "CEILING", "%", 1, "How much of the ceiling bounce you hear", 0, 100, 0], ["loft_tail", "CEILING TAIL", "%", 1, "Floor-to-ceiling flutter after the bounce", 0, 100, 0], ["loft_spread", "SPREAD", "%", 1, "Width of the lifted sound", 0, 200, 100], ["loft_air", "AIR TUBES", "%", 1, "Warm-gold air-band tube stage: open top-end sheen", 0, 100, 0], ["loft_air_hz", "AIR FREQ", " Hz", 1, "Where the air band starts", 6000, 20000, 12000], ["loft_smooth", "SMOOTH", "%", 1, "Holds the air back on sibilance, so it never turns brittle", 0, 100, 0], ["loft_mix", "DRY / WET", "%", 1, "The Loft's dry / wet", 0, 100, 100]], "orbit": [["orbit_tube_drive", "TUBE DRIVE", "%", 1, "Koren triode tube drive", 0.0, 100.0, 40.0], ["orbit_tube_bias", "TUBE BIAS", "", 1, "Asymmetry of the tube: even-harmonic warmth", -1.0, 1.0, 0.0], ["orbit_tube_mix", "TUBE MIX", "%", 1, "Tube parallel blend", 0.0, 100.0, 100.0], ["regen_throttle", "THROTTLE", "%", 100, "Regen Throttle: pushes the loop and the drive harder", 0, 1, 0], ["stage_azimuth", "ORBIT POSITION", "°", 1, "Where the sound orbits around you", -180.0, 180.0, 0.0], ["orbit_regen_mix", "REGEN LOOP", "%", 1, "Level of the clocked BBD loop repeats", 0.0, 100.0, 0.0], ["orbit_regen_ms", "LOOP TIME", " ms", 1, "Loop time when free-running", 20.0, 2000.0, 375.0], ["orbit_regen_clock", "BBD CLOCK", " Hz", 1, "Bucket-brigade clock: lower = darker, grittier repeats", 2000.0, 48000.0, 12000.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "bridge": [["bridge_k1", "CV 1", "%", 100, "Bridge knob 1: map it to any control of a hosted plugin", 0.0, 1.0, 0.5], ["bridge_k2", "CV 2", "%", 100, "Bridge knob 2", 0.0, 1.0, 0.5], ["bridge_k3", "CV 3", "%", 100, "Bridge knob 3", 0.0, 1.0, 0.5], ["bridge_k4", "CV 4", "%", 100, "Bridge knob 4", 0.0, 1.0, 0.5], ["trim_in_db", "INPUT", " dB", 1, "Input trim into the hosted chain", -24.0, 24.0, 0.0], ["bridge_k5", "CV 5", "%", 100, "Bridge knob 5", 0.0, 1.0, 0.5], ["bridge_k6", "CV 6", "%", 100, "Bridge knob 6", 0.0, 1.0, 0.5], ["bridge_k7", "CV 7", "%", 100, "Bridge knob 7", 0.0, 1.0, 0.5], ["bridge_k8", "CV 8", "%", 100, "Bridge knob 8", 0.0, 1.0, 0.5]], "void": [["void_size", "ROOM SCALE", "%", 1, "Size of the room you drew", 25.0, 400.0, 100.0], ["void_height", "CEILING", " m", 1, "Ceiling height", 1.5, 30.0, 3.0], ["void_absorb", "ABSORPTION", "%", 1, "How much the walls soak up", 0.0, 100.0, 30.0], ["void_warp", "SPACE WARP", "%", 1, "Non-Euclidean warp: bends the reflections", -50.0, 50.0, 0.0], ["void_scramble", "PHASE SCRAMBLE", "%", 1, "Quantum phase scrambling for impossible tails", 0.0, 100.0, 0.0], ["void_mix", "ROOM MIX", "%", 1, "How much room you hear", 0.0, 100.0, 35.0], ["void_sx", "SOURCE X", "%", 100, "Where the source stands in the room", 0.0, 1.0, 0.3], ["void_sy", "SOURCE Y", "%", 100, "Where the source stands in the room", 0.0, 1.0, 0.5], ["void_lx", "LISTENER X", "%", 100, "Where you stand in the room", 0.0, 1.0, 0.7]], "anchor": [["anchor_drive", "CLIP DRIVE", " dB", 1, "Drive into the clipper (up to +24 dB)", 0.0, 24.0, 0.0], ["anchor_ceiling", "CEILING", " dB", 1, "Clip ceiling", -12.0, 0.0, -0.3], ["anchor_knee", "KNEE", "%", 1, "How soft the clip corner is", 0.0, 100.0, 50.0], ["glue_amount", "GLUE", "%", 100, "Buss glue", 0.0, 1.0, 0.0], ["trim_in_db", "INPUT", " dB", 1, "Input trim", -24.0, 24.0, 0.0], ["anchor_blend", "CLIP BLEND", "%", 1, "Parallel clean / clipped blend (PAM keeps it comb-free)", 0.0, 100.0, 100.0], ["anchor_out", "OUTPUT", " dB", 1, "Clipper output", -24.0, 12.0, 0.0], ["smooth_amount", "SMOOTH", "%", 100, "Takes the harsh edge off", 0.0, 1.0, 0.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "aether": [["aether_cloud", "PARTICLE CLOUD", "%", 1, "Granular particle cloud amount", 0.0, 100.0, 0.0], ["aether_x", "TEXTURE", "%", 100, "Cloud texture (XY pad X)", 0.0, 1.0, 0.5], ["aether_y", "DENSITY", "%", 100, "Cloud density (XY pad Y)", 0.0, 1.0, 0.5], ["aether_scatter", "SCATTER", "%", 1, "How far the grains scatter in time", 0.0, 100.0, 60.0], ["aether_spread", "SPREAD", "%", 1, "Stereo spread of the cloud", 0.0, 100.0, 70.0], ["aether_dly_mix", "DELAY MIX", "%", 1, "Clarity tape delay mix", 0.0, 100.0, 0.0], ["aether_dly_fb", "FEEDBACK", "%", 1, "Delay feedback", 0.0, 95.0, 35.0], ["aether_dly_focus", "FOCUS", "%", 1, "Narrows the repeats to the midrange", 0.0, 100.0, 0.0], ["aether_dly_duck", "DUCK", "%", 1, "Repeats duck while you sing / play", 0.0, 100.0, 0.0]], "mosaic": [["mosaic_morph", "MORPH", "%", 1, "How much of the spectral morph you hear", 0.0, 100.0, 60.0], ["mosaic_x", "MORPH X", "%", 100, "4-corner XY pad: X", 0.0, 1.0, 0.5], ["mosaic_y", "MORPH Y", "%", 100, "4-corner XY pad: Y", 0.0, 1.0, 0.5], ["mosaic_preserve", "TRANSIENT KEEP", "%", 1, "Keeps drum hits crisp through the morph", 0.0, 100.0, 60.0], ["char_amount", "CHARACTER", "%", 100, "Character amount", 0.0, 1.0, 1.0], ["transient_attack", "ATTACK", "%", 1, "Transient attack", -100.0, 100.0, 40.0], ["smooth_amount", "SMOOTH", "%", 100, "Takes the harsh edge off", 0.0, 1.0, 0.0], ["stage_width", "WIDTH", "%", 100, "Stereo width", 0.0, 2.0, 1.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "innerspace": [["inner_turn", "HEAD TURN", "°", 1, "Turn your head by hand (head tracking adds to it): the speakers stay put in the room", -180, 180, 0], ["inner_tilt", "HEAD TILT", "°", 1, "Look up / down", -45, 45, 0], ["inner_angle", "SPEAKER ANGLE", "°", 1, "How far apart the virtual monitors stand (each side)", 10, 60, 30], ["inner_dist", "SPEAKER DIST", " m", 1, "How far away the virtual monitors are", 0.5, 5, 1.5], ["inner_head", "HEAD SIZE", " cm", 1, "Your head width: sets the delay between your ears", 14, 22, 17.5], ["inner_room", "ROOM", "", 1, "Which of the 24 listening rooms the speakers stand in", 0, 24, 1], ["inner_room_amt", "ROOM AMOUNT", "%", 1, "From bare speakers (0) to the full room (100)", 0, 100, 100], ["inner_track", "HEAD TRACKING", "%", 1, "How much your head tracker (OSC, phone, gamepad) turns you", 0, 100, 100], ["inner_mix", "DRY / WET", "%", 1, "Innerspace dry / wet", 0, 100, 100]], "scope": [["glue_amount", "SUITE GLUE", "%", 100, "Glue across the whole suite", 0.0, 1.0, 0.0], ["trim_in_db", "INPUT", " dB", 1, "Input trim", -24.0, 24.0, 0.0], ["trim_out_db", "OUTPUT", " dB", 1, "Output trim", -24.0, 24.0, 0.0], ["mono_lows_hz", "MONO LOWS", " Hz", 1, "Mono everything below this (0 = off)", 0.0, 300.0, 0.0], ["unmask_depth", "UNMASK", " dB", 1, "Unmask depth across linked tracks", 0.0, 12.0, 6.0], ["smooth_amount", "SMOOTH", "%", 100, "Takes the harsh edge off", 0.0, 1.0, 0.0], ["char_amount", "CHARACTER", "%", 100, "Character amount", 0.0, 1.0, 1.0], ["infra_lift_db", "INFRA LIFT", " dB", 1, "Infrasonic Lift", 0.0, 12.0, 6.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "crate": [["crate_beat_level", "BEAT", " dB", 1, "Beat level", -60.0, 12.0, 0.0], ["crate_vocal_level", "VOCAL", " dB", 1, "Vocal level", -60.0, 12.0, 0.0], ["crate_duck", "DUCK BEAT", "%", 1, "Duck the beat while you sing", 0.0, 100.0, 0.0], ["crate_lowcut", "BEAT LOW CUT", " Hz", 1, "Low cut on the beat", 20.0, 400.0, 20.0], ["crate_pocket", "POCKET LOCK", "%", 1, "Moves the beat's groove toward your pocket", 0.0, 100.0, 0.0], ["crate_xfade", "SWITCH FADE", " ms", 1, "Crossfade when the beat switches", 5.0, 2000.0, 30.0], ["crate_offset_ms", "NUDGE", " ms", 1, "Fine nudge of the beat", -250.0, 250.0, 0.0], ["trim_out_db", "OUTPUT", " dB", 1, "Output trim", -24.0, 24.0, 0.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]]};
+    const MODULE_FACES = {"bunker": [["bunker_sub", "SUB HARMONICS", "%", 1, "Sub-octave synth: a clean sine an octave under your bass (40-160 Hz tracking)", 0.0, 100.0, 0.0], ["bunker_sub_hz", "SUB TRACKING", " Hz", 1, "Highest note the sub synth follows", 50.0, 160.0, 110.0], ["bunker_dyn", "LOW TAMER", "%", 1, "120 Hz dynamic shelf: only dips when the sub booms past the mix", 0.0, 100.0, 0.0], ["bunker_x1", "LOW / MID", " Hz", 1, "Split-Core crossover between the low and mid bands", 60.0, 300.0, 120.0], ["bunker_x2", "MID / HIGH", " Hz", 1, "Split-Core crossover between the mid and high bands", 800.0, 6000.0, 2500.0], ["bunker_w_low", "LOW WIDTH", "%", 1, "Stereo width of the lows (0 = mono)", 0.0, 200.0, 100.0], ["bunker_w_mid", "MID WIDTH", "%", 1, "Stereo width of the mids", 0.0, 200.0, 100.0], ["bunker_w_high", "HIGH WIDTH", "%", 1, "Stereo width of the highs", 0.0, 200.0, 100.0], ["infra_lift_db", "INFRA LIFT", " dB", 1, "Infrasonic Lift: felt-not-heard weight under 30 Hz", 0.0, 12.0, 6.0]], "land": [["land_dist", "DISTANCE", " m", 1, "How far away the sound is, outdoors", 1.0, 200.0, 10.0], ["land_src_h", "SOURCE HEIGHT", " m", 1, "Height of the sound above the ground", 0.0, 20.0, 1.5], ["land_lis_h", "LISTENER HEIGHT", " m", 1, "Height of your ears above the ground", 0.2, 10.0, 1.7], ["land_wind", "WIND", "%", 1, "Wind: drifts and flutters the sound", 0.0, 100.0, 0.0], ["stage_azimuth", "DIRECTION", "°", 1, "Where the sound is around you", -180.0, 180.0, 0.0], ["land_mix", "OUTDOOR MIX", "%", 1, "How much of the outdoor model you hear", 0.0, 100.0, 100.0], ["stage_width", "WIDTH", "%", 100, "Stereo width of the source", 0.0, 2.0, 1.0], ["trim_out_db", "OUTPUT", " dB", 1, "Output trim", -24.0, 24.0, 0.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "loft": [["loft_elev", "ELEVATION", "°", 1, "Lifts the sound above you: pinna height cues (0° = level, 90° = straight overhead)", -30, 90, 0], ["loft_ceil_h", "CEILING HEIGHT", " m", 1, "How high the ceiling is: sets when its bounce arrives", 2, 20, 4], ["loft_ceiling", "CEILING", "%", 1, "How much of the ceiling bounce you hear", 0, 100, 0], ["loft_tail", "CEILING TAIL", "%", 1, "Floor-to-ceiling flutter after the bounce", 0, 100, 0], ["loft_spread", "SPREAD", "%", 1, "Width of the lifted sound", 0, 200, 100], ["loft_air", "AIR TUBES", "%", 1, "Warm-gold air-band tube stage: open top-end sheen", 0, 100, 0], ["loft_air_hz", "AIR FREQ", " Hz", 1, "Where the air band starts", 6000, 20000, 12000], ["loft_smooth", "SMOOTH", "%", 1, "Holds the air back on sibilance, so it never turns brittle", 0, 100, 0], ["loft_mix", "DRY / WET", "%", 1, "The Loft's dry / wet", 0, 100, 100]], "orbit": [["orbit_tube_drive", "TUBE DRIVE", "%", 1, "Koren triode tube drive", 0.0, 100.0, 40.0], ["orbit_tube_bias", "TUBE BIAS", "", 1, "Asymmetry of the tube: even-harmonic warmth", -1.0, 1.0, 0.0], ["orbit_tube_mix", "TUBE MIX", "%", 1, "Tube parallel blend", 0.0, 100.0, 100.0], ["regen_throttle", "THROTTLE", "%", 100, "Regen Throttle: pushes the loop and the drive harder", 0, 1, 0], ["stage_azimuth", "ORBIT POSITION", "°", 1, "Where the sound orbits around you", -180.0, 180.0, 0.0], ["orbit_regen_mix", "REGEN LOOP", "%", 1, "Level of the clocked BBD loop repeats", 0.0, 100.0, 0.0], ["orbit_regen_ms", "LOOP TIME", " ms", 1, "Loop time when free-running", 20.0, 2000.0, 375.0], ["orbit_regen_clock", "BBD CLOCK", " Hz", 1, "Bucket-brigade clock: lower = darker, grittier repeats", 2000.0, 48000.0, 12000.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "bridge": [["bridge_k1", "CV 1", "%", 100, "Bridge knob 1: map it to any control of a hosted plugin", 0.0, 1.0, 0.5], ["bridge_k2", "CV 2", "%", 100, "Bridge knob 2", 0.0, 1.0, 0.5], ["bridge_k3", "CV 3", "%", 100, "Bridge knob 3", 0.0, 1.0, 0.5], ["bridge_k4", "CV 4", "%", 100, "Bridge knob 4", 0.0, 1.0, 0.5], ["trim_in_db", "INPUT", " dB", 1, "Input trim into the hosted chain", -24.0, 24.0, 0.0], ["bridge_k5", "CV 5", "%", 100, "Bridge knob 5", 0.0, 1.0, 0.5], ["bridge_k6", "CV 6", "%", 100, "Bridge knob 6", 0.0, 1.0, 0.5], ["bridge_k7", "CV 7", "%", 100, "Bridge knob 7", 0.0, 1.0, 0.5], ["bridge_k8", "CV 8", "%", 100, "Bridge knob 8", 0.0, 1.0, 0.5]], "void": [["void_size", "ROOM SCALE", "%", 1, "Size of the room you drew", 25.0, 400.0, 100.0], ["void_height", "CEILING", " m", 1, "Ceiling height", 1.5, 30.0, 3.0], ["void_absorb", "ABSORPTION", "%", 1, "How much the walls soak up", 0.0, 100.0, 30.0], ["void_warp", "SPACE WARP", "%", 1, "Non-Euclidean warp: bends the reflections", -50.0, 50.0, 0.0], ["void_scramble", "PHASE SCRAMBLE", "%", 1, "Quantum phase scrambling for impossible tails", 0.0, 100.0, 0.0], ["void_mix", "ROOM MIX", "%", 1, "How much room you hear", 0.0, 100.0, 35.0], ["void_sx", "SOURCE X", "%", 100, "Where the source stands in the room", 0.0, 1.0, 0.3], ["void_sy", "SOURCE Y", "%", 100, "Where the source stands in the room", 0.0, 1.0, 0.5], ["void_lx", "LISTENER X", "%", 100, "Where you stand in the room", 0.0, 1.0, 0.7]], "anchor": [["anchor_drive", "CLIP DRIVE", " dB", 1, "Drive into the clipper (up to +24 dB)", 0.0, 24.0, 0.0], ["anchor_ceiling", "CEILING", " dB", 1, "Clip ceiling", -12.0, 0.0, -0.3], ["anchor_knee", "KNEE", "%", 1, "How soft the clip corner is", 0.0, 100.0, 50.0], ["glue_amount", "GLUE", "%", 100, "Buss glue", 0.0, 1.0, 0.0], ["trim_in_db", "INPUT", " dB", 1, "Input trim", -24.0, 24.0, 0.0], ["anchor_blend", "CLIP BLEND", "%", 1, "Parallel clean / clipped blend (PAM keeps it comb-free)", 0.0, 100.0, 100.0], ["anchor_out", "OUTPUT", " dB", 1, "Clipper output", -24.0, 12.0, 0.0], ["smooth_amount", "SMOOTH", "%", 100, "Takes the harsh edge off", 0.0, 1.0, 0.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "aether": [["aether_cloud", "PARTICLE CLOUD", "%", 1, "Granular particle cloud amount", 0.0, 100.0, 0.0], ["aether_x", "TEXTURE", "%", 100, "Cloud texture (XY pad X)", 0.0, 1.0, 0.5], ["aether_y", "DENSITY", "%", 100, "Cloud density (XY pad Y)", 0.0, 1.0, 0.5], ["aether_scatter", "SCATTER", "%", 1, "How far the grains scatter in time", 0.0, 100.0, 60.0], ["aether_spread", "SPREAD", "%", 1, "Stereo spread of the cloud", 0.0, 100.0, 70.0], ["aether_dly_mix", "DELAY MIX", "%", 1, "Clarity tape delay mix", 0.0, 100.0, 0.0], ["aether_dly_fb", "FEEDBACK", "%", 1, "Delay feedback", 0.0, 95.0, 35.0], ["aether_dly_focus", "FOCUS", "%", 1, "Narrows the repeats to the midrange", 0.0, 100.0, 0.0], ["aether_dly_duck", "DUCK", "%", 1, "Repeats duck while you sing / play", 0.0, 100.0, 0.0]], "mosaic": [["mosaic_morph", "MORPH", "%", 1, "How much of the spectral morph you hear", 0.0, 100.0, 60.0], ["mosaic_x", "MORPH X", "%", 100, "4-corner XY pad: X", 0.0, 1.0, 0.5], ["mosaic_y", "MORPH Y", "%", 100, "4-corner XY pad: Y", 0.0, 1.0, 0.5], ["mosaic_preserve", "TRANSIENT KEEP", "%", 1, "Keeps drum hits crisp through the morph", 0.0, 100.0, 60.0], ["char_amount", "CHARACTER", "%", 100, "Character amount", 0.0, 1.0, 1.0], ["transient_attack", "ATTACK", "%", 1, "Transient attack", -100.0, 100.0, 40.0], ["smooth_amount", "SMOOTH", "%", 100, "Takes the harsh edge off", 0.0, 1.0, 0.0], ["stage_width", "WIDTH", "%", 100, "Stereo width", 0.0, 2.0, 1.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "innerspace": [["inner_turn", "HEAD TURN", "°", 1, "Turn your head by hand (head tracking adds to it): the speakers stay put in the room", -180, 180, 0], ["inner_tilt", "HEAD TILT", "°", 1, "Look up / down", -45, 45, 0], ["inner_angle", "SPEAKER ANGLE", "°", 1, "How far apart the virtual monitors stand (each side)", 10, 60, 30], ["inner_dist", "SPEAKER DIST", " m", 1, "How far away the virtual monitors are", 0.5, 5, 1.5], ["inner_head", "HEAD SIZE", " cm", 1, "Your head width: sets the delay between your ears", 14, 22, 17.5], ["inner_room", "ROOM", "", 1, "Which of the 24 listening rooms the speakers stand in", 0, 24, 1], ["inner_room_amt", "ROOM AMOUNT", "%", 1, "From bare speakers (0) to the full room (100)", 0, 100, 100], ["inner_track", "HEAD TRACKING", "%", 1, "How much your head tracker (OSC, phone, gamepad) turns you", 0, 100, 100], ["inner_mix", "DRY / WET", "%", 1, "Innerspace dry / wet", 0, 100, 100]], "scope": [["glue_amount", "SUITE GLUE", "%", 100, "Glue across the whole suite", 0.0, 1.0, 0.0], ["trim_in_db", "INPUT", " dB", 1, "Input trim", -24.0, 24.0, 0.0], ["trim_out_db", "OUTPUT", " dB", 1, "Output trim", -24.0, 24.0, 0.0], ["mono_lows_hz", "MONO LOWS", " Hz", 1, "Mono everything below this (0 = off)", 0.0, 300.0, 0.0], ["unmask_depth", "UNMASK", " dB", 1, "Unmask depth across linked tracks", 0.0, 12.0, 6.0], ["smooth_amount", "SMOOTH", "%", 100, "Takes the harsh edge off", 0.0, 1.0, 0.0], ["char_amount", "CHARACTER", "%", 100, "Character amount", 0.0, 1.0, 1.0], ["infra_lift_db", "INFRA LIFT", " dB", 1, "Infrasonic Lift", 0.0, 12.0, 6.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]], "pitwall": [["pw_target", "TARGET", " dB", 1, "The level it stages to (dBFS RMS, VU-style). -18 is the classic sweet spot for plug-ins that model hardware; -20 leaves more room", -30.0, -6.0, -18.0], ["pw_ceiling", "PEAK CEILING", " dB", 1, "The fader never goes higher than what keeps the loudest peak under this. It caps the fader - nothing is squashed", -20.0, 0.0, -6.0], ["pw_gate", "GATE", " dB", 1, "Below this level (silence, breaths, bleed) the fader holds still, so gaps never get pulled up", -80.0, -20.0, -50.0], ["pw_range", "RANGE", " dB", 1, "The most it will move the fader, up or down", 3.0, 36.0, 24.0], ["pw_trim", "TRIM", " dB", 1, "Your own offset on top of what The Pit Wall sets", -12.0, 12.0, 0.0], ["pw_custom_speed", "CUSTOM SPEED", " dB/s", 1, "Speed preset Custom: how fast the fader may move", 0.2, 24.0, 3.0], ["pw_look", "CUSTOM LOOK", " s", 1, "Speed preset Custom: how far back the level reading looks", 0.3, 5.0, 1.5], ["trim_in_db", "INPUT", " dB", 1, "Input trim, before The Pit Wall listens", -24.0, 24.0, 0.0], ["trim_out_db", "OUTPUT", " dB", 1, "Output trim, after the fader", -24.0, 24.0, 0.0]], "crate": [["crate_beat_level", "BEAT", " dB", 1, "Beat level", -60.0, 12.0, 0.0], ["crate_vocal_level", "VOCAL", " dB", 1, "Vocal level", -60.0, 12.0, 0.0], ["crate_duck", "DUCK BEAT", "%", 1, "Duck the beat while you sing", 0.0, 100.0, 0.0], ["crate_lowcut", "BEAT LOW CUT", " Hz", 1, "Low cut on the beat", 20.0, 400.0, 20.0], ["crate_pocket", "POCKET LOCK", "%", 1, "Moves the beat's groove toward your pocket", 0.0, 100.0, 0.0], ["crate_xfade", "SWITCH FADE", " ms", 1, "Crossfade when the beat switches", 5.0, 2000.0, 30.0], ["crate_offset_ms", "NUDGE", " ms", 1, "Fine nudge of the beat", -250.0, 250.0, 0.0], ["trim_out_db", "OUTPUT", " dB", 1, "Output trim", -24.0, 24.0, 0.0], ["global_mix", "DRY / WET", "%", 100, "Whole plugin dry / wet", 0.0, 1.0, 1.0]]};
     {
       const modKey = (new URLSearchParams(location.search).get('module') || '').toLowerCase().replace(/^the\s+/, '').replace(/\s+/g, '');
       const isMtx = modKey === 'matrix';
@@ -2970,7 +3085,7 @@
         : "radial-gradient(circle at 30% 20%, " + s.accent + "22, " + s.bg + " 75%)");
       // racing stripes: twin stripes down the middle with fine pinstripe edges (on the photo too)
       r.setProperty('--skin-stripes', s.stripes ? `linear-gradient(90deg, transparent 0 40.6%, ${s.accent}55 40.6% 40.9%, ${s.stripes}ee 40.9% 47.2%, ${s.accent}55 47.2% 47.5%, transparent 47.5% 52.5%, ${s.accent}55 52.5% 52.8%, ${s.stripes}ee 52.8% 59.1%, ${s.accent}55 59.1% 59.4%, transparent 59.4%)` : 'linear-gradient(transparent, transparent)');
-      if (!s.img && !s.hw && !String(key).startsWith('custom_')) {          // photo installed later (Skins installer / dropped in the folder)? use it
+      if (!s.img && !s.hw && !s.noPhoto && !String(key).startsWith('custom_')) {          // photo installed later (Skins installer / dropped in the folder)? use it
         const probe = new Image(); probe.onload = () => { s.img = true; r.setProperty('--skin-img', "url('/skins/" + key + ".jpg')"); applyPaint(); }; probe.src = '/skins/' + key + '.jpg';
       }
       currentSkin = key; applyPaint(); refreshPlate();
@@ -3023,7 +3138,7 @@
     // ---- the unit's real 3D model (UI/stage3d/unit3d.js), over the main area; the faceplate comes back when it closes
     let unit3dOn = false;
     const UNIT3D_NAMES = { stage: 'The Stage', land: 'The Land', loft: 'The Loft', orbit: 'The Orbit', bridge: 'The Bridge', void: 'The Void', anchor: 'The Anchor',
-      aether: 'The Aether', mosaic: 'The Mosaic', innerspace: 'Innerspace', scope: 'The Scope', bunker: 'The Bunker', crate: 'The Crate', matrix: 'The Matrix' };
+      aether: 'The Aether', mosaic: 'The Mosaic', innerspace: 'Innerspace', scope: 'The Scope', bunker: 'The Bunker', crate: 'The Crate', matrix: 'The Matrix' };   // (no 3D model for The Pit Wall yet)
     // The faceplate's own knobs and switches, in socket order (knob i on the model = knob i on the faceplate)
     let unit3dCtlOn = true;
     function unit3dControls() {
@@ -4330,6 +4445,7 @@
       if (unit3dOn && !mod && !e.altKey && !e.shiftKey && !typing && keyLetter(e) === 'c') { e.preventDefault(); toggleUnit3dControls(); return; }
       if (unit3dOn && !mod && !e.altKey && !typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); window.unit3d.turn(e.key === 'ArrowLeft' ? 30 : -30); return; }
       if (typeof crKey === 'function' && crKey(e)) return;
+      if (typeof pwKey === 'function' && pwKey(e)) return;              // The Pit Wall's own keys (only in The Pit Wall)
       if (e.code === 'Escape' && helpOn) { toggleHelpMode(false); return; }
       if ((e.key === 'F1' && !e.shiftKey) || (e.key === '?' && !typing)) { e.preventDefault(); toggleHelpMode(); return; }
       if (e.code === 'Escape') {
@@ -4908,6 +5024,7 @@
         if (id === 'smooth_amount' || id === 'phone_bass') showValue(id, v, '%', 100);
         if (id === 'mono_lows_hz') document.getElementById('v-mono_lows_hz').textContent = v < 20 ? 'OFF' : Math.round(v) + ' Hz';
       }
+      if (typeof pwSync === 'function') pwSync();
       const on = (id) => values[id] !== undefined && values[id] > 0.5;
       if (values.dialogue_duck !== undefined && on('dialogue_duck') !== duckOn) toggleDuck();
       if (values.transient_sculpt !== undefined && on('transient_sculpt') !== sculptOn) toggleSculpt();
@@ -4974,6 +5091,7 @@
         if (m.ui && (m.ui.mtxLook === 'photo' || m.ui.mtxLook === 'code') && typeof mtxLook === 'function' && document.getElementById('mtxPhoto')) mtxLook(m.ui.mtxLook, true);
         if (m.ui && m.ui.faceSpace !== undefined && (m.ui.faceSpace === '1') !== document.documentElement.classList.contains('face-space') && typeof faceSpace === 'function'
             && (document.documentElement.classList.contains('has-own') || document.documentElement.classList.contains('face-matrix'))) faceSpace(m.ui.faceSpace === '1', true);
+        if (m.ui && m.ui.pwExpert !== undefined && typeof pwSetExpert === 'function' && pwIsModule) pwSetExpert(m.ui.pwExpert === '1', true);
         if (m.ui && m.ui.engrave !== undefined) setEngrave(m.ui.engrave, true);
         if (m.ui && m.ui.vizFx) { try { const f = JSON.parse(m.ui.vizFx); Object.keys(vizFx).forEach(k => { if (typeof f[k] === 'boolean') setViz(k, f[k], true); }); } catch (e) {} }
         if (hasHardware()) { document.getElementById('hwOpt').hidden = false; if (isoFace) { const sel = document.getElementById('skinSelect'); if (sel) sel.value = '__hw'; } }
@@ -4986,7 +5104,7 @@
           window._defaultSkinDone = true;
           // (the 11 Billet hardware units are their modules' own faces; the older photo skins are still in the menu)
           const MODULE_SKIN = { stage: 'hw_stage', bunker: 'camaro71', land: 'hw_land', loft: 'hw_loft', orbit: 'hw_orbit', bridge: 'hw_bridge', void: 'hw_void',
-                                anchor: 'hw_anchor', aether: 'hw_aether', mosaic: 'hw_mosaic', innerspace: 'hw_innerspace', matrix: 'cuda70', scope: 'hw_scope', crate: 'gto67' };
+                                anchor: 'hw_anchor', aether: 'hw_aether', mosaic: 'hw_mosaic', innerspace: 'hw_innerspace', matrix: 'cuda70', scope: 'hw_scope', crate: 'gto67', pitwall: 'pitwall' };
           const k = MODULE_SKIN[xKey];
           if (k && SKINS[k] && skinsEnabled) { const sel = document.getElementById('skinSelect'); if (sel) sel.value = k; applySkin(k); if (hasHardware() && isoFace && sel) sel.value = '__hw'; }
         }
@@ -6007,7 +6125,7 @@
       ['handNext', 'H', 'Hand pointer: next style', () => cycleCursor()],
       ['handPrev', 'Shift+H', 'Hand pointer: back to normal', () => cycleCursor(true)],
       ['binaural', 'Shift+B', 'Headphones (binaural)', () => toggleBinaural()],
-      ['ab', 'B', 'A/B (loudness-matched original)', () => toggleParamBtn('ab_bypass')],
+      ['ab', 'B', 'A/B (loudness-matched original) - also The Pit Wall\'s A/B button', () => toggleParamBtn('ab_bypass')],
       ['delta', 'D', 'Delta: hear what changed', () => toggleParamBtn('delta_listen')],
       ['voice', 'Shift+V', 'Voice control on/off', () => toggleVoice()],
       ['fly', 'Shift+F', 'Fly through the mix', () => toggleFly()],
@@ -6061,6 +6179,16 @@
       ['crateStemMode', 'Shift+S', 'The Crate (open): stems FAST / CLEAN (CLEAN = AI model, needs the one-time AI stems setup)', () => crStemModeToggle()],
       ['crateInstrumental', 'I', 'The Crate (open): instrumental - vocal stem off / on (turns a full song into a beat)', () => crInstrumental()],
       ['crateVocalLib', 'B', 'The Crate (open): switch the list between your beats and your vocal library (folders of vocal takes)', () => crSetBrowse(crBrowse === 'vocals' ? 'beats' : 'vocals')],
+      ['pwLevel', 'W', 'The Pit Wall: LEVEL IT - press, play the loudest part, press again to lock the gain', () => pwLevelIt()],
+      ['pwLevelAll', 'Shift+W', 'The Pit Wall: LEVEL ALL - every Pit Wall in the session listens; press again and they all lock', () => pwLevelAll()],
+      ['pwMode', 'Alt+R', 'The Pit Wall: SET / RIDE', () => pwToggleMode()],
+      ['pwTarget18', 'Alt+1', 'The Pit Wall: target -18 dBFS', () => pwSetTarget(-18)],
+      ['pwTarget20', 'Alt+2', 'The Pit Wall: target -20 dBFS', () => pwSetTarget(-20)],
+      ['pwExpert', 'Alt+X', 'The Pit Wall: Simple / Expert', () => { if (pwOnly()) pwSetExpert(); }],
+      ['pwFreeze', 'Alt+F', 'The Pit Wall: freeze the fader on / off', () => pwFlip('pw_freeze', 'Freeze')],
+      ['pwWrite', 'Alt+W', 'The Pit Wall: fader moves Live / Write automation', () => pwCycleWrite()],
+      ['pwScope', 'Alt+S', 'The Pit Wall: send readings to The Scope on / off', () => pwFlip('pw_scope', 'Scope feed')],
+      ['pwGroup', 'Alt+G', 'The Pit Wall: link group Off / A / B / C / D', () => pwCycleGroup()],
       ['hostPlay', 'Space', 'Play / stop your DAW (passes Space through to the DAW)', () => hostTransportToggle()],
       ['goBack', 'Esc', 'Back: close whatever is open over the plugin face', () => goBack()],
       ['beginner', 'U', 'Beginner mode', () => toggleBeginner()],
@@ -8998,6 +9126,172 @@
     if (crIsModule) {
       document.getElementById('crateCore').style.display = 'flex';
       setTimeout(() => { emit('crate', { cmd: 'list' }); if (!IS_POPOUT) openCrate(); }, 700);
+    }
+    // ===================== THE PIT WALL: automatic gain staging =====================
+    // The face: LEVEL IT, SET / RIDE, target, speed, the VU needle, the amber target display and the fader readout (Simple);
+    // EXPERT slides open the rest. Everything here moves the real parameters; the readings come from the plug-in.
+    const pwIsModule = xKey === 'pitwall';
+    const PW_X = ['pw_ceiling', 'pw_gate', 'pw_range', 'pw_trim', 'pw_custom_speed', 'pw_look'];   // knobs shown in Expert only
+    let pwTele = {}, pwBars = { in: [], out: [], freeze: '' }, pwVuOut = -60, pwVuIn = -60, pwPaint = null, pwFreezeSet = new Set();
+    function pwOnly() { if (!pwIsModule) { flashHint('That lives in The Pit Wall - insert "The Pit Wall" on a track'); return false; } return true; }
+    function pwLevelIt() {
+      if (!pwOnly()) return;
+      const listening = (state.pw_learn || 0) > 0.5;
+      if (!listening && (state.pw_mode || 0) > 0.5) { bind('pw_mode', 0, '', 1); flashHint('Switched to SET to learn the level'); }
+      if (!listening && !((state.pw_on ?? 1) > 0.5)) bind('pw_on', 1, '', 1);
+      bind('pw_learn', listening ? 0 : 1, '', 1); pwSync();
+      flashHint(listening ? 'LEVEL IT: locking the gain' : 'LEVEL IT: listening - play the loudest part of the track, then press again (W)');
+    }
+    function pwLevelAll() { if (!pwOnly()) return; emit('pitWall', { cmd: 'levelAll' }); flashHint((pwTele.allListening ? 'LEVEL ALL: every Pit Wall locks its gain' : 'LEVEL ALL: every Pit Wall in the session is listening - play the song, then press again (Shift+W)')); }
+    function pwSetMode(v) { if (!pwOnly()) return; bind('pw_mode', v, '', 1); pwSync(); flashHint(v ? 'RIDE: the fader follows the song toward the target' : 'SET: one fixed gain (press LEVEL IT to learn it)'); }
+    function pwToggleMode() { pwSetMode((state.pw_mode || 0) > 0.5 ? 0 : 1); }
+    function pwSetTarget(db) { if (!pwOnly()) return; bind('pw_target', db, ' dB', 1); if (knobRegistry.pw_target) knobRegistry.pw_target.set(db); pwSync(); flashHint('Target ' + db + ' dBFS RMS'); }
+    function pwCustomTarget() {
+      if (!pwOnly()) return; const c = document.querySelector('.own-grid [data-param="pw_target"]'), cell = c && c.closest('.knob-cell');
+      if (cell) { cell.classList.remove('pw-pulse'); void cell.offsetWidth; cell.classList.add('pw-pulse'); }
+      flashHint('Custom target: turn the TARGET knob, or scroll / drag on the amber display (-30 to -6 dBFS)');
+    }
+    function pwSetExpert(on, silent) {
+      on = on === undefined ? !document.documentElement.classList.contains('pw-expert') : !!on;
+      document.documentElement.classList.toggle('pw-expert', on);
+      const b = document.getElementById('pwExpertBtn'); if (b) { b.classList.toggle('on', on); b.textContent = on ? 'EXPERT ▴' : 'EXPERT ▾'; }
+      if (!silent) { emit('setUiProp', { key: 'pwExpert', value: on ? '1' : '0' }); flashHint(on ? 'Expert: every control' : 'Simple'); }
+      requestAnimationFrame(pwDrawTimeline);
+    }
+    function pwFlip(id, name) { if (!pwOnly()) return; const on = !(state[id] > 0.5); bind(id, on ? 1 : 0, '', 1); syncFromPlugin({ [id]: on ? 1 : 0 }); pwSync(); flashHint(name + ': ' + (on ? 'ON' : 'OFF')); }
+    function pwCycleWrite() { if (!pwOnly()) return; const v = (state.pw_write || 0) > 0.5 ? 0 : 1; bind('pw_write', v, '', 1); syncFromPlugin({ pw_write: v }); pwSync(); flashHint(v ? 'Fader moves: WRITE AUTOMATION (arm touch / write on the track, then play)' : 'Fader moves: Live'); }
+    function pwCycleGroup() { if (!pwOnly()) return; const v = (Math.round(state.pw_group || 0) + 1) % 5; bind('pw_group', v, '', 1); syncFromPlugin({ pw_group: v }); pwSync(); flashHint('Link group: ' + ['Off', 'A', 'B', 'C', 'D'][v]); }
+    const fmtDb = (v, plus) => (v <= -119 ? '—' : (plus && v >= 0 ? '+' : '') + (+v).toFixed(1));
+    function pwSync() {
+      if (!pwIsModule) return;
+      const learn = (state.pw_learn || 0) > 0.5, ride = (state.pw_mode || 0) > 0.5, tgt = state.pw_target ?? -18;
+      document.querySelectorAll('#pwModeSeg button').forEach(b => b.classList.toggle('on', +b.dataset.v === (ride ? 1 : 0)));
+      document.querySelectorAll('#pwTgtSeg button').forEach(b => b.classList.toggle('on', b.dataset.t === 'c' ? Math.abs(tgt + 18) > 0.05 && Math.abs(tgt + 20) > 0.05 : Math.abs(tgt - +b.dataset.t) < 0.05));
+      const lv = document.getElementById('pwLevelBtn'); lv.classList.toggle('listening', learn && !ride); lv.classList.toggle('locked', !!pwTele.locked && !learn);
+      lv.textContent = learn && !ride ? 'LISTENING… LOCK IT' : 'LEVEL IT';
+      document.getElementById('pwAbBtn').classList.toggle('on', (state.ab_bypass || 0) > 0.5);
+      document.getElementById('pwTargetDisp').textContent = (+tgt).toFixed(1);
+    }
+    function pwStatusText() {
+      const t = pwTele, learn = (state.pw_learn || 0) > 0.5, ride = (state.pw_mode || 0) > 0.5, grp = Math.round(state.pw_group || 0);
+      if (!((state.pw_on ?? 1) > 0.5)) return 'OFF · passing straight through';
+      let s = ride ? (t.frozen ? 'RIDE · FROZEN' : 'RIDE · riding the fader') : learn ? 'SET · LISTENING… play the loudest part' : t.locked ? 'SET · LOCKED ' + fmtDb(t.lockedDb, true) + ' dB' + (t.asleep ? ' · asleep' : '') : 'SET · press LEVEL IT';
+      if (grp) s += ' · GROUP ' + 'ABCD'[grp - 1];
+      if (t.writing) s += ' · ● WRITING';
+      if (t.bar >= 0) s += ' · BAR ' + (t.bar + 1);
+      return s;
+    }
+    function pwOnTele(p) {
+      const wasShort = pwTele.short; pwTele = p;
+      if (p.short && !wasShort) flashHint('LEVEL IT needs at least half a second of real sound above the gate - play the track and try again');
+      if (p.barsIn) { pwBars.in = p.barsIn; pwBars.out = p.barsOut; if (p.freeze !== pwBars.freeze && !pwPaint) { pwBars.freeze = p.freeze; pwFreezeSet = pwParseSpots(p.freeze); } pwDrawTimeline(); }
+      const st = document.getElementById('pwStatus'), txt = pwStatusText(); if (st.textContent !== txt) st.textContent = txt;
+      const g = fmtDb(p.gain, true) + ' dB'; const gd = document.getElementById('pwGainDisp'); if (gd.textContent !== g) gd.textContent = g;
+      document.getElementById('pwGainLbl').textContent = (state.pw_mode || 0) > 0.5 ? 'FADER · RIDING' : p.locked ? 'FADER · LOCKED' : 'FADER';
+      document.getElementById('pwInDisp').textContent = 'IN ' + fmtDb(p.in) + ' dB'; document.getElementById('pwOutDisp').textContent = 'OUT ' + fmtDb(p.out) + ' dB';
+      pwRenderBrain(p); pwSync();
+    }
+    function pwRenderBrain(p) {
+      const box = document.getElementById('pwBrain'); if (!box) return;
+      if (!p.brain) { const h = '<div class="pw-bh"><span class="pwt">SESSION TABLE + LEVEL ALL live in the first Pit Wall of the session</span></div>'; if (box.dataset.k !== 'n') { box.innerHTML = h; box.dataset.k = 'n'; } return; }
+      const rows = (p.table || []).map(r => `<tr class="${r.me ? 'me' : ''}"><td>${escapeHtml(r.name)}</td><td>${fmtDb(r.in)}</td><td>${fmtDb(r.out)}</td><td>${fmtDb(r.gain, true)}</td><td>${!r.on ? 'off' : r.learning ? 'listening' : r.ride ? 'riding' : r.locked ? 'locked' : '—'}${r.group ? ' · ' + 'ABCD'[r.group - 1] : ''}</td></tr>`).join('');
+      const html = `<div class="pw-bh"><span class="pwt">THE BRAIN · ${(p.table || []).length} PIT WALL TRACK${(p.table || []).length === 1 ? '' : 'S'}</span><button onclick="pwLevelAll()" class="${p.allListening ? 'pw-tog on' : 'pw-tog'}" data-tip="LEVEL ALL (Shift+W): every Pit Wall in the session listens; press again and they all lock">${p.allListening ? 'LOCK ALL' : 'LEVEL ALL'}</button></div>`
+        + `<table><colgroup><col style="width:34%"><col><col><col><col style="width:24%"></colgroup><tr><th>TRACK</th><th>IN</th><th>OUT</th><th>GAIN</th><th>STATE</th></tr>${rows}</table>`;
+      if (box.dataset.h !== html) { box.innerHTML = html; box.dataset.h = html; box.dataset.k = 'b'; }
+    }
+    function pwParseSpots(txt) { const s = new Set(); String(txt || '').split(',').forEach(r => { const [a, b] = r.split('-').map(Number); if (a > 0) for (let i = a; i <= (b || a); i++) s.add(i - 1); }); return s; }
+    function pwSpotsText(set) { const a = [...set].sort((x, y) => x - y), out = []; for (let i = 0; i < a.length; i++) { let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push((a[i] + 1) + '-' + (a[j] + 1)); i = j; } return out.join(','); }
+    function pwDrawVu() {
+      requestAnimationFrame(pwDrawVu);
+      if (!pwIsModule || document.documentElement.classList.contains('face-space')) return;
+      const cv = document.getElementById('pwVu'); if (!cv || !cv.clientWidth) return;
+      const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+      if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+      const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const tgt = state.pw_target ?? -18, outVu = (pwTele.out ?? -120) - tgt, inVu = (pwTele.in ?? -120) - tgt;
+      pwVuOut += (Math.max(-22, Math.min(4, outVu)) - pwVuOut) * 0.25; pwVuIn += (Math.max(-22, Math.min(4, inVu)) - pwVuIn) * 0.25;
+      const bg = c.createRadialGradient(W / 2, H * 1.1, 10, W / 2, H * 0.9, Math.max(W, H)); bg.addColorStop(0, '#fff4d6'); bg.addColorStop(0.6, '#f2dfae'); bg.addColorStop(1, '#c9a560');
+      c.fillStyle = bg; c.fillRect(0, 0, W, H);
+      const fs = Math.max(7, Math.min(13, Math.min(W, H) / 14));   // the scale is sized so its numbers always fit inside the meter
+      const cx = W / 2, cy = H * 0.97, R = Math.max(10, Math.min((W / 2 - 1.4 * fs) / 0.78 - 10 - fs, cy - 12 - 1.8 * fs)), a0 = -Math.PI * 0.78, a1 = -Math.PI * 0.22;
+      const ang = (vu) => { const f = (Math.pow(10, vu / 20) - 0.1) / (Math.pow(10, 3 / 20) - 0.1); return a0 + (a1 - a0) * Math.max(-0.02, Math.min(1.02, f)); };   // VU law: linear in voltage
+      c.lineWidth = 2; c.strokeStyle = '#2b2116'; c.beginPath(); c.arc(cx, cy, R, ang(-20), ang(0)); c.stroke();
+      c.strokeStyle = '#c0261b'; c.lineWidth = 5; c.beginPath(); c.arc(cx, cy, R, ang(0), ang(3)); c.stroke();
+      c.font = `700 ${fs}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      [-20, -10, -7, -5, -3, -1, 0, 1, 2, 3].forEach(v => { const a = ang(v), big = v === 0 || v === -20 || v === -10 || v === 3 || v === -5;
+        c.strokeStyle = v > 0 ? '#c0261b' : '#2b2116'; c.lineWidth = big ? 2 : 1.2; c.beginPath(); c.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.lineTo(cx + Math.cos(a) * (R + (big ? 10 : 6)), cy + Math.sin(a) * (R + (big ? 10 : 6))); c.stroke();
+        if ([-20, -10, -5, -3, -1, 0, 1, 3].includes(v)) { c.fillStyle = v > 0 ? '#c0261b' : '#2b2116'; c.fillText((v > 0 ? '+' : '') + v, cx + Math.cos(a) * (R + 10 + fs), cy + Math.sin(a) * (R + 10 + fs)); } });
+      c.fillStyle = '#2b2116'; c.font = `900 ${Math.round(fs * 1.5)}px system-ui, sans-serif`; c.fillText('VU', cx, cy - R * 0.5);
+      if (R > 70) { c.font = `700 ${Math.max(7, Math.round(fs * 0.75))}px system-ui, sans-serif`; c.fillStyle = '#5b4630'; c.fillText('0 VU = ' + (+tgt).toFixed(1) + ' dBFS', cx, cy - R * 0.5 + fs * 1.5); }
+      const needle = (vu, col, w) => { const a = ang(vu); c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * R * 1.02, cy + Math.sin(a) * R * 1.02); c.stroke(); };
+      needle(pwVuIn, 'rgba(43,33,22,0.28)', 1.5); needle(pwVuOut, '#14100b', 2.2);
+      c.fillStyle = '#14100b'; c.beginPath(); c.arc(cx, cy, Math.max(5, R * 0.06), 0, 7); c.fill();
+      const glow = c.createLinearGradient(0, 0, 0, H); glow.addColorStop(0, 'rgba(255,170,60,0.18)'); glow.addColorStop(1, 'rgba(255,120,20,0.05)'); c.fillStyle = glow; c.fillRect(0, 0, W, H);
+    }
+    function pwDrawTimeline() {
+      const cv = document.getElementById('pwTimeline'); if (!cv || !cv.clientWidth) return;
+      const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+      if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+      const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.fillStyle = '#0d0e10'; c.fillRect(0, 0, W, H);
+      const n = Math.max(pwBars.in.length, 16, ...[...pwFreezeSet].map(b => b + 1)), bw = W / n, y = (db) => H - 4 - (H - 8) * Math.max(0, Math.min(1, (db + 60) / 60));
+      pwFreezeSet.forEach(b => { c.fillStyle = 'rgba(56,189,248,0.28)'; c.fillRect(b * bw, 0, Math.max(1, bw), H); });
+      if (pwPaint) { const a = Math.min(pwPaint.a, pwPaint.b), b = Math.max(pwPaint.a, pwPaint.b); c.fillStyle = pwPaint.erase ? 'rgba(239,68,68,0.3)' : 'rgba(56,189,248,0.45)'; c.fillRect(a * bw, 0, (b - a + 1) * bw, H); }
+      pwBars.in.forEach((v, i) => { if (v <= -119) return; c.fillStyle = '#6b7280'; c.fillRect(i * bw + bw * 0.1, y(v), Math.max(1, bw * 0.38), H - 4 - y(v)); });
+      pwBars.out.forEach((v, i) => { if (v <= -119) return; c.fillStyle = '#FF7A1A'; c.fillRect(i * bw + bw * 0.52, y(v), Math.max(1, bw * 0.38), H - 4 - y(v)); });
+      const ty = y(state.pw_target ?? -18); c.strokeStyle = '#FFB347'; c.setLineDash([4, 3]); c.beginPath(); c.moveTo(0, ty); c.lineTo(W, ty); c.stroke(); c.setLineDash([]);
+      if (pwTele.bar >= 0) { c.fillStyle = '#f3f4f6'; c.fillRect((pwTele.bar + 0.5) * bw - 1, 0, 2, H); }
+      c.fillStyle = '#6b7280'; c.font = '8px ui-monospace, monospace'; c.textBaseline = 'top';
+      const step = Math.max(1, Math.ceil(28 / bw)); for (let i = 0; i < n; i += step) c.fillText(String(i + 1), i * bw + 2, 2);
+      if (!pwBars.in.length) { c.fillStyle = '#a3a7ae'; c.font = '10px system-ui, sans-serif'; c.textBaseline = 'middle'; c.fillText('Play your song: every bar\'s level shows up here', 8, H / 2); }
+    }
+    if (pwIsModule) {
+      document.documentElement.classList.add('pw-mod');
+      document.querySelectorAll('.own-grid .knob-wrap').forEach(w => { if (PW_X.includes(w.dataset.param)) w.closest('.knob-cell').classList.add('pw-x'); });
+      requestAnimationFrame(pwDrawVu);
+      const amber = document.getElementById('pwAmber');
+      const nudge = (d) => { const v = Math.round(Math.max(-30, Math.min(-6, (state.pw_target ?? -18) + d)) * 10) / 10; bind('pw_target', v, ' dB', 1); if (knobRegistry.pw_target) knobRegistry.pw_target.set(v); pwSync(); };
+      amber.addEventListener('wheel', (e) => { e.preventDefault(); nudge(e.deltaY < 0 ? 0.5 : -0.5); });
+      let ady = null; amber.addEventListener('mousedown', (e) => { ady = e.clientY; e.preventDefault(); });
+      window.addEventListener('mousemove', (e) => { if (ady === null) return; const d = (ady - e.clientY) / 8; if (Math.abs(d) >= 0.5) { nudge(Math.round(d * 2) / 2); ady = e.clientY; } });
+      window.addEventListener('mouseup', () => { ady = null; });
+      const tl = document.getElementById('pwTimeline');
+      const barAt = (e) => { const r = tl.getBoundingClientRect(), n = Math.max(pwBars.in.length, 16, ...[...pwFreezeSet].map(b => b + 1)); return Math.max(0, Math.min(511, Math.floor((e.clientX - r.left) / r.width * n))); };
+      tl.addEventListener('mousedown', (e) => { const b = barAt(e); pwPaint = { a: b, b, erase: pwFreezeSet.has(b) }; pwDrawTimeline(); e.preventDefault(); });
+      tl.addEventListener('mousemove', (e) => { const b = barAt(e), i = pwBars.in[b], o = pwBars.out[b];
+        document.getElementById('pwTlInfo').textContent = 'bar ' + (b + 1) + (i !== undefined && i > -119 ? ' · in ' + i.toFixed(1) + ' · out ' + o.toFixed(1) : '') + (pwFreezeSet.has(b) ? ' · frozen' : '');
+        if (pwPaint) { pwPaint.b = b; pwDrawTimeline(); } });
+      tl.addEventListener('mouseleave', () => { document.getElementById('pwTlInfo').textContent = ''; });
+      window.addEventListener('mouseup', () => { if (!pwPaint) return; const a = Math.min(pwPaint.a, pwPaint.b), b = Math.max(pwPaint.a, pwPaint.b);
+        for (let i = a; i <= b; i++) { if (pwPaint.erase) pwFreezeSet.delete(i); else pwFreezeSet.add(i); }
+        const txt = pwSpotsText(pwFreezeSet); pwPaint = null; pwBars.freeze = txt; emit('pitWall', { cmd: 'freeze', ranges: txt }); pwDrawTimeline();
+        flashHint(txt ? 'Freeze spots: bars ' + txt.replace(/,/g, ', ') : 'No freeze spots'); });
+      window.addEventListener('resize', () => requestAnimationFrame(pwDrawTimeline));
+      if (window.__JUCE__ && window.__JUCE__.backend) {
+        window.__JUCE__.backend.addEventListener('telemetry', (t) => { if (t.pit) pwOnTele(t.pit); });
+        window.__JUCE__.backend.addEventListener('pitWallState', (p) => pwOnTele(p));
+      }
+      pwSync(); pwSetExpert(false, true); pwDrawTimeline();
+    }
+    // The Scope: the Gain staging list (every Pit Wall with SCOPE FEED on)
+    if (/scope/i.test(params.get('module') || '')) {
+      document.getElementById('scopeGainCore').style.display = 'flex'; document.getElementById('dgGain').style.display = 'flex'; document.getElementById('dgGain').style.flexDirection = 'column';
+      if (window.__JUCE__ && window.__JUCE__.backend) window.__JUCE__.backend.addEventListener('telemetry', (t) => {
+        if (!t.pitScope) return; const n = t.pitScope.length;
+        const html = n ? '<table><colgroup><col style="width:40%"><col><col><col></colgroup><tr><th>TRACK</th><th>IN</th><th>OUT</th><th>GAIN</th></tr>' + t.pitScope.map(r => `<tr><td>${escapeHtml(r.name)}</td><td>${fmtDb(r.in)}</td><td>${fmtDb(r.out)}</td><td style="color:var(--gold)">${fmtDb(r.gain, true)}</td></tr>`).join('') + '</table>'
+          : 'No Pit Wall is sending yet: turn on SCOPE FEED in The Pit Wall (Expert, Alt+S).';
+        [['scopeGainList', 'scopeGainN'], ['dgGainList', 'dgGainN']].forEach(([l, c]) => { const el = document.getElementById(l); document.getElementById(c).textContent = n ? n + ' track' + (n === 1 ? '' : 's') : '';
+          if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; } });
+      });
+    }
+    // Pit Wall keys (only in The Pit Wall; each one can be moved in the Shortcut Manager)
+    function pwKey(e) {
+      if (!pwIsModule) return false;
+      const tag = (document.activeElement && document.activeElement.tagName) || '';
+      if (/INPUT|SELECT|TEXTAREA/.test(tag) || document.querySelector('.modal.open') || e.ctrlKey || e.metaKey) return false;
+      const combo = comboOf(e); if (!combo) return false;
+      const a = ACTIONS.find(x => x[0].startsWith('pw') && keyOf(x) === combo);
+      if (!a) return false;
+      e.preventDefault(); a[3](); return true;
     }
     if (/aether/i.test(params.get('module') || '')) { document.getElementById('aetherCore').style.display = 'flex'; startAetherPad(); }   // The Aether only
     function startAetherPad() {
