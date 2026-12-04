@@ -455,6 +455,10 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
     volumes, crossfader (Smooth or Cut curve), FX unit (echo / reverb / flanger in 1/4 to 2 beats; FX on a deck sends it there),
     VOCAL channel fader, ● REC (records the whole mix to *Documents/Billet Audio Works/Crate Mixes*).
   - **Sampler:** 8 pads - Shift+click loads the selected sound, click plays it (on the next beat with Quantise on).
+  - **Stems on each deck:** the STEMS row on a deck has **DRUMS, BASS, VOCAL, OTHER**. Click one to mute it, click again to
+    bring it back, **Alt+click** to solo it, **⟲** for all four. Keys **5 6 7 8** do the same on the active deck (**Alt** =
+    solo). The first time, the track is split (FAST or CLEAN, whichever the beat swapper is set to; it says *splitting…*) and
+    the split is saved, so it's instant next time. Levels glide, so a mute never clicks; scratching keeps the mutes too.
   - **Follow DAW:** while your DAW plays, the decks follow its tempo and bars; off = a free DJ clock.
   - **Automix:** near the end of a track the next best fit loads on the other deck, syncs, and blends in over 8 bars.
   - **Keys:** Q/W cue/play deck A · O/P cue/play deck B · hold Z/X or N/M to nudge · ←/→ crossfader · 1-4 hot cues (Shift sets)
@@ -535,7 +539,7 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
   model, no download) in a few seconds per beat; the chip shows the progress, and until it's done the beat plays as it is. With
   all four at 0 dB the beat is untouched. The vocal stem is whatever is sung or played in the centre of a stereo file, so a
   lead synth in the middle can land there too, and a mono file has no vocal stem. The Versions Pack renders with the same stem
-  levels. (The DJ decks always play the full track.)
+  levels. (Each DJ deck has its own stem buttons - see DJ view.)
 - **FAST / CLEAN (Shift+S, the button next to ◫ STEMS):** **FAST** is the split described above. **CLEAN** uses an AI model
   (Demucs, free and open source) for much cleaner vocals, drums and bass: about 10-30 seconds per beat with an NVIDIA graphics
   card, a few minutes without one. It runs on your computer; nothing is uploaded. CLEAN needs a **one-time setup** (free,
@@ -583,6 +587,53 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
   SONG** and returns to beat swapping.
 - **↶ LAST BEAT / Ctrl+Z** returns to the beat before; **■ STOP** turns the beat off; ★ stars beats; the filters show ★ only, beats that
   fit your key, or a BPM range. Moved files are found again by name and size.
+
+**The TOOLS row (Pro view, under MY SONG).** All of these are off until you use them.
+
+- **◎ HOOK CHECK (Shift+C):** jumps to your song's hook and loops it, so every beat you pick plays under your hook. The Crate
+  knows where your hook is once it has heard your song through once or you've loaded your vocal (MY SONG shows *your hook at
+  bar …*). The hook is 4 bars, or 8-16 when the next phrases are hook too. Each beat you switch to starts at the top of the
+  hook. Press it again to stop. The loop runs on **The Crate's own clock**, because a plug-in can't move your DAW's playhead:
+  **stop your DAW** to hear it (the chip says so if the DAW is playing). With a loaded vocal (🎤) you hear your hook over each
+  beat; with the vocal only in your DAW track, loop the same bars in your DAW instead.
+- **🔒 A/B LOCK (Shift+Q):** locks the 4 or 8 bars you're on (pick it next to the button). Every beat you switch to then plays
+  exactly those bars, from the top, so you compare beats on the same spot. The button shows the bars (🔒 LOCKED 9-12); press it
+  again to unlock. Like hook check, it runs on The Crate's own clock with your DAW stopped.
+- **🎙 PRACTICE (Shift+T):** for an artist rehearsing over the beat. Pick the bar it starts on (it suggests your hook), how many
+  bars, a **count-in** (none, 1 or 2 bars of clicks; the beat stays quiet until the section starts; tick *before every take* to
+  count in each time), and the **SPEED** (50-100%: slower without changing the key). **▶ START** loops it; the **TAKE** counter
+  goes up every pass. Changing the speed or count-in while it runs keeps the take count. Slowed down, your loaded guide vocal
+  rests (it would sound wrong slowed); the beat keeps its key. **■ STOP** (or Shift+T, or closing the card) ends it and tells you
+  how many takes you did.
+- **⇱ SEND TO DAW (Shift+D):** renders the beat exactly as you hear it - tempo, key match, nudge, stems, tag mute, the arrangement
+  to your song - from bar 1, at your session's sample rate, as a 24-bit WAV in *Documents/Billet Audio Works/Sent from The Crate*
+  (named with the tempo and key, e.g. *Night Drive - 92 BPM Fm.wav*). It's as long as the beat once through or the song you've
+  played, whichever is longer. Then **drag the ⇱ chip into your DAW** and drop it at bar 1 - it lines up. If your DAW doesn't
+  take a drag from a plug-in window, the file opens in its folder so you can drag it from there (📂 or double-click the chip does
+  the same).
+- **⟲ FLIP (Shift+U):** makes a new version of the beat that's playing, as a new WAV in your crate (folder *Documents/Billet Audio
+  Works/Crate Flips*, which joins your crate by itself). Pick the kind next to the button: **Chop** (in every 4 bars the bars play
+  1-3-2-4, and the last beat stutters), **Reverse** (the 4th bar of every 4 plays backwards, a reverse fill) or **Half-time**
+  (twice as long at half the tempo, same key). The flip gets the tag **#flip** and a note saying which beat it came from; the
+  original file is never touched. Splices are faded so there are no clicks.
+- **🏷 TAG MUTE (Alt+T):** takes a producer tag out of the beat while it plays. The Crate splits the beat (the vocal stem), finds
+  short vocal drops - near the start, or ones that come back sounding the same - and mutes the vocal stem there (with short fades;
+  the drums, bass and music keep playing). The spots show in red on the waveform, and the chip says how many it found. Found
+  spots are remembered for that beat. If it finds nothing (or the beat is a full song with vocals all the way through), mark the
+  tag by hand: play to the tag and press **MARK (Alt+Shift+T)** - it marks 2 s from just before the spot; pressing it on a marked
+  spot unmarks it. Needs a stereo file with FAST stems (or CLEAN for mono). The file isn't changed; Send to DAW and the phone
+  link use tag mute too.
+- **🎵 SWAP FROM SONG (Alt+V):** pick a finished song (WAV, MP3, AIFF, FLAC...). The Crate splits it with the stems engine,
+  keeps its **vocal**, fits it to your session tempo without changing its key (so it sits on your grid), and loads it as your
+  vocal - the song's first downbeat lands on bar 1. Then swap any beat under it as usual; key match is turned on (Move beat) so
+  each beat moves to the song's key. The vocal is saved in *Documents/Billet Audio Works/Crate Vocals From Songs*. FAST needs a
+  stereo song; CLEAN gives a much cleaner vocal. Use songs you have the rights to.
+- **📱 PHONE LINK (Shift+L):** lets the artist hear the beat on their phone. A card shows a **QR code** and the link; scan it with
+  a phone on the **same Wi-Fi**. The page plays the beat as it sounds right now (45 s from your hook, with your loaded vocal if it's
+  on) and shows its name, BPM and key; when you swap beats it tells the phone a new one is ready. No pairing code is needed - the
+  link itself is the key (a long random code), so anyone on your Wi-Fi with the link can listen. **✕ LINK OFF** (or Shift+L)
+  turns it off and the old link stops working; it's off by default and never goes online. A link anyone could open from
+  anywhere (outside your Wi-Fi) would need a shared host on the internet, which The Crate doesn't have.
 
 ### The Pit Wall: automatic gain staging
 
@@ -828,6 +879,15 @@ The Pit Wall has no photo faceplate yet: it uses its own racing-orange face.
 | P | Simple view · Pro view |
 | Q | A/B: flip to the last beat now |
 | T | Tags and notes for this beat |
+| Shift+C | Hook check: loop your song's hook under every beat (again = off) |
+| Shift+Q | A/B lock: lock the 4 / 8 bars you're on (again = off) |
+| Shift+T | Practice: count-in, slow-down, take counter |
+| Shift+D | Send to DAW (then drag the ⇱ chip into your DAW) |
+| Shift+U | Flip the playing beat (Chop / Reverse / Half-time) |
+| Shift+L | Phone link on / off |
+| Alt+T · Alt+Shift+T | Tag mute on / off · mark / unmark the tag here |
+| Alt+V | Beat swap from a full song |
+| 5-8 · Alt+5-8 | DJ: mute · solo drums / bass / vocal / other on the active deck |
 | Ctrl+Z · Ctrl+Shift+Z | Undo · redo anything |
 | Space | Play / stop the DAW |
 | Esc | Back (DJ view → beat swapping; otherwise close) |
@@ -874,5 +934,9 @@ new company name.
 | Live session list (recall, templates, to-do) | `%APPDATA%\Billet Audio Works\The Solution\Settings\Live` | `~/Library/Application Support/Billet Audio Works/The Solution/Settings/Live` |
 | Tour shown, Simple / Pro per plug-in | `%APPDATA%\Billet Audio Works\The Solution\Settings` (`suite.json`, `look_defaults.json`) | same folder on the Mac |
 | Presets, learning, MIDI maps | `%APPDATA%\Billet Audio Works\The Solution` | `~/Library/Application Support/Billet Audio Works/The Solution` |
+| The Crate: beats sent to your DAW | `Documents\Billet Audio Works\Sent from The Crate` | `~/Documents/Billet Audio Works/Sent from The Crate` |
+| The Crate: flips | `Documents\Billet Audio Works\Crate Flips` | `~/Documents/Billet Audio Works/Crate Flips` |
+| The Crate: vocals taken from full songs | `Documents\Billet Audio Works\Crate Vocals From Songs` | `~/Documents/Billet Audio Works/Crate Vocals From Songs` |
 
-Everything stays on your computer. Nothing is sent anywhere.
+Everything stays on your computer. Nothing is sent anywhere (The Crate's phone link and the phone remote only serve your own
+Wi-Fi, and only while you have them on).
