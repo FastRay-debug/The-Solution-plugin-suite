@@ -245,7 +245,7 @@ switch between all the looks at any time:
 - [x] Matrix VU meters: printed needles removed from the photo; the live needle uses the meter's own pivot and length
 - [ ] Matrix 3D: run matrix_front.png (single image) through Pixal3D / TRELLIS 2 in ComfyUI on Ryzen9Tower (Gemini 'angle' shots drifted into a different machine; not used)
 - [ ] Gemini packs + photoreal faces for the other modules, each per its PDF page
-- [ ] The Loft and Innerspace: real DSP of their own (today they run the shared engine with a different character)
+- [x] The Loft and Innerspace: real DSP of their own (done 1 Dec 2026, commit 5f5b917: LoftCore.h, InnerspaceCore.h, tested)
 - [x] Look remembered: per session, and your last look is the starting look of new copies of each plugin (view, face, skin, size, SPACE, Crate layout)
 - [x] Faceplate flip switches visibly flip in every plugin (the photo's own lever, mirrored), and follow the setting
 - [x] Crate: folder chips are on/off filters; 🎲 RANDOM is a toggle (never jumps to a new beat by itself)
