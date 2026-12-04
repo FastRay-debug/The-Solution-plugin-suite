@@ -103,6 +103,14 @@ async def main():
                             print(f"FAIL {mod} expert {w}x{h}:"); [print("   ", x) for x in bad3[:12]]
                         if (w, h) == SIZES[0]: await pg.screenshot(path=os.path.join(OUT, f"expert_{mod.replace(' ', '_')}.png"))
                     hw = await pg.evaluate("!!(typeof plateFor === 'function' && plateFor() && plateFor().hw)")
+                    iso = await pg.evaluate("!!(typeof plateFor === 'function' && plateFor() && plateFor().iso && typeof cinematic === 'function')")
+                    if iso and (w, h) == SIZES[1]:   # the face laid out while the power-up glide still scales it (slow load / late session state) must still settle clean
+                        await pg.evaluate("(() => { const pl = document.getElementById('plate'); cinematic(pl); setTimeout(layoutPlate, 100); })()")
+                        await pg.wait_for_timeout(3200); await settle(pg)
+                        bad5 = sorted(set(await pg.evaluate(PROBE)))
+                        if bad5:
+                            fails += 1; await pg.screenshot(path=os.path.join(OUT, f"{mod.replace(' ', '_')}_glide_{w}.png"))
+                            print(f"FAIL {mod} laid out mid-glide {w}x{h}:"); [print("   ", x) for x in bad5[:12]]
                     if (w, h) == SIZES[0]: await pg.screenshot(path=os.path.join(OUT, f"face_{mod.replace(' ', '_')}.png"))
                     if mod == "The Matrix" or hw:      # the explode has labels too
                         await pg.keyboard.press('e'); await pg.wait_for_timeout(1200)
@@ -115,7 +123,7 @@ async def main():
             await b.close()
     finally:
         srv.terminate()
-    print("text overlap:", "OK" if not fails else f"{fails} face/size combinations need fixing")
+    print("Text overlap:", "OK" if not fails else f"{fails} face/size combinations need fixing")
     sys.exit(1 if fails else 0)
 
 asyncio.run(main())

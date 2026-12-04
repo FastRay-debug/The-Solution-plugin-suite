@@ -3747,8 +3747,35 @@
         placed.push(l.getBoundingClientRect());
       });
     }
+    // The guard measures on screen, so it must not measure while the face is still moving: the power-up glide (scale 1.28 + tilt),
+    // the view swing or a drag swing scale every rect, and labels nudged "clear" in that picture land on a knob once it settles.
+    // Finite animations / transitions that move or size the plate (or anything round it) are waited for, then the guard runs again.
+    const TG_GEO = /transform|translate|scale|rotate|perspective|width|height|left|top|right|bottom|inset|margin|padding|font|letter/i;
+    function tgMoving(el) {
+      if (!document.getAnimations) return [];
+      return document.getAnimations().filter(a => {
+        const t = a.effect && a.effect.target; if (!t || !(t === el || el.contains(t) || t.contains(el))) return false;
+        if (a.playState !== 'running' && a.playState !== 'pending') return false;
+        const tm = a.effect.getComputedTiming ? a.effect.getComputedTiming() : null; if (!tm || !isFinite(tm.endTime)) return false;   // endless loops (LEDs, reels) never settle and don't move the face
+        if (a.transitionProperty) return TG_GEO.test(a.transitionProperty);
+        return (a.effect.getKeyframes ? a.effect.getKeyframes() : []).some(k => Object.keys(k).some(p => p !== 'offset' && p !== 'easing' && p !== 'composite' && TG_GEO.test(p)));
+      });
+    }
+    function tgAfterMove(el, rerun) {     // true = it is moving; rerun once everything that moves it has finished
+      const mv = tgMoving(el); if (!mv.length) return false;
+      if (!el._tgWait) { el._tgWait = true; Promise.all(mv.map(a => a.finished.catch(() => {}))).then(() => { el._tgWait = false; requestAnimationFrame(rerun); }); }
+      return true;
+    }
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => requestAnimationFrame(declutterPlateLabels));   // a late font changes every label's size
     function declutterPlateLabels() {
       const pl = document.getElementById('plate'); if (!pl || !plateOn) return;
+      if (tgAfterMove(pl, declutterPlateLabels)) return;   // the face is still gliding / swinging: place the labels when it stops
+      if (pl.style.transform && !/^(none)?$/.test(pl.style.transform)) {   // held mid-drag (swing by hand): measure the face as it will rest
+        const t = pl.style.transform; pl.style.setProperty('transform', 'none', 'important'); try { declutterPlateLabelsNow(pl); } finally { pl.style.transform = t; } return;
+      }
+      declutterPlateLabelsNow(pl);
+    }
+    function declutterPlateLabelsNow(pl) {
       const ls = [...pl.querySelectorAll('.knob-lbl, .ptog b')].filter(el => el.offsetParent);
       ls.forEach(el => { el.style.fontSize = ''; el.style.letterSpacing = ''; });
       const hit = (a, b) => { const r = a.getBoundingClientRect(), q = b.getBoundingClientRect();
@@ -7289,7 +7316,7 @@
       }
       // the printed frames on the panel: every label must sit fully inside one of them, clear of its lines
       const SECTIONS = [[138, 152, 312, 382], [322, 152, 498, 382], [138, 392, 312, 620], [322, 392, 498, 620], [510, 150, 905, 300], [510, 312, 905, 462], [510, 474, 905, 655], [915, 150, 1240, 655]];
-      const guardMtx = () => { const br = box.getBoundingClientRect(), sx = br.width / W, sy = br.height / H;
+      const guardMtx = () => { if (tgAfterMove(box, guardMtx)) return; const br = box.getBoundingClientRect(), sx = br.width / W, sy = br.height / H;
         const sections = SECTIONS.map(([a, b, c, d]) => ({ left: br.left + a * sx, top: br.top + b * sy, right: br.left + c * sx, bottom: br.top + d * sy }));
         textGuard({ labels: [...box.querySelectorAll('.ph-lbl, .ph-val')], obstacles: [...box.querySelectorAll('.ph-knob, .ph-jack, .ph-tog, .ph-hole, canvas.ph-scope, canvas.ph-vu')], sections, pad: 1 }); };
       new ResizeObserver(() => requestAnimationFrame(guardMtx)).observe(box); setTimeout(guardMtx, 300);
