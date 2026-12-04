@@ -20,6 +20,7 @@ Fourteen plugins that share one engine, one look and one set of shortcuts. Learn
 8. [Listening and checking](#8-listening-and-checking)
 9. [Presets, undo and history](#9-presets-undo-and-history)
 10. [Working across tracks (Rack Link)](#10-working-across-tracks-rack-link)
+   - [Time-savers](#time-savers)
 11. [Surround, Atmos beds and ambisonics](#11-surround-atmos-beds-and-ambisonics)
 12. [Control from anywhere](#12-control-from-anywhere)
 13. [The 15 modules](#13-the-15-modules)
@@ -57,12 +58,23 @@ tuning until you move something. The −0.5 dBTP safety ceiling is the only thin
 |---|---|---|
 | Faceplate | Everyday use, the full visual experience | Default |
 | Basic view | Fast, plain 2D knobs and sliders with no graphics | **Ctrl+Alt+0** or the ▤ BASIC button |
+| Simple / Pro | Simple: only the essentials of this module, the presets and A/B. Pro: everything | **F2** or the ☰ SIMPLE / PRO button |
 | Classic / Vanilla list | A plain list of every control | **O** cycles Custom → Classic → Vanilla |
 
 ---
 
 ## 2. Learning it without a manual
 
+- **Guided tour.** The very first time you open any Solution plug-in, a short tour walks you through the real controls of
+  that plug-in: the top bar, the knobs on the face, Simple / Pro, the views, presets, A/B, help, Basic view, the time-savers and
+  the shortcuts. **Next / Back / Skip** (or **→**, **←**, **Esc**). It shows once for the whole suite. Replay it any time with
+  **Ctrl+F1**, the Billet Audio Works hub (**🧭 Guided tour**) or ✨ FX.
+- **Simple / Pro (F2).** The **☰ SIMPLE / PRO** button in the top bar. **Simple** keeps only the module's main controls
+  (for example The Bunker: Sub Harmonics, Low Tamer, Low Width, Infra Lift), the presets and A/B; everything else on the
+  face is dimmed and can't be grabbed, and the top bar keeps only Vault, Tools, A/B, Undo, Redo and Search. **Pro** shows
+  everything, as before. Each plug-in remembers its own choice, and the session keeps it too. In The Pit Wall, Simple / Pro is
+  the same switch as its own Simple / Expert face; in The Crate it also flips the browser's Simple / Pro view. In Basic view,
+  Simple shows only the main knobs, the quick moves, the switches and the A/B snapshots.
 - **Point at anything.** The **info strip** above the footer says what it is and what it does. A tooltip appears after 600 ms
   (**T** turns tooltips off).
 - **Help mode (F1 or ?).** Labels every control on screen at once. Press **Esc** or **F1** again to leave.
@@ -296,6 +308,50 @@ Press **L** (or click **LK**) to see every Solution instance in the session.
   5. Emotional Resonance
   6. Metadata Embedding (writes ADM, iXML or JSON)
 - **Modulation matrix (Ctrl+Alt+X, in The Matrix):** LFOs, envelopes and macros can drive any control on any track.
+
+### Time-savers
+
+Open them with **⏱ TOOLS** in the top bar or **Ctrl+Shift+X**. Everything here is off until you use it, and every change it
+makes to your settings is **one undo step**.
+
+- **Copy / paste settings (Ctrl+Shift+C / Ctrl+Shift+V).** Copy takes every setting of this plug-in (not the listening tools
+  like A/B, Delta or the listening rooms, and not per-track roles such as "this track is dialogue"). Paste it into another copy
+  of the same module. Pasting into a different module is refused, and it tells you why.
+- **Send settings to other tracks (Ctrl+Shift+S).** Lists every other copy of this module open in the session. Tick the tracks
+  and press **Send settings**: they take this track's settings straight away.
+- **Linked groups, relative (Ctrl+Shift+G cycles Off / A / B / C / D).** Put several copies of the same module in one group.
+  Turning a control on one of them moves the same control on the others **by the same amount** - not to the same value - so
+  their balance stays. Turn input +3 dB on the kick and the snare's input goes +3 dB from wherever it was. A control that
+  reaches the end of its range stops there. Only moves you make count (not DAW automation). Saved with the session.
+- **Action recorder (Ctrl+Shift+A starts and stops).** Records the moves you make - knob turns, typed values, quick moves -
+  one step per knob turn. Name it and it is saved for every Solution plug-in on this computer. Replay it on another track as
+  **Values** (the controls go to the values you recorded), **Moves** (the same changes from where that track is) or
+  **▶ In time** (the moves play back at the speed you made them).
+- **Notes + session to-do (Ctrl+Shift+N).** Notes for this track, saved with the session. The to-do list is for the whole
+  session: add an item in one plug-in and every Solution plug-in in the session has it. Tick items off or remove them.
+- **Recall sheet (Ctrl+Shift+E).** Writes a printable page (HTML) and a plain text file listing every setting that is not at
+  its default, on every Solution plug-in open in the session (any module), grouped by track, with your notes and the to-do
+  list. Saved in *Documents\Billet Audio Works\Recall Sheets* and the folder opens for you.
+- **Session templates (Ctrl+Shift+T).** **Save template** keeps the settings of every Solution plug-in open in the session.
+  **Load** puts them back: each track gets the settings of the track with the same name and module, then any track of the same
+  module in order. Tracks in the template that aren't open are listed. Templates are kept for every session on this computer.
+- **Smart start (Ctrl+Shift+L).** Press play, then **Listen & suggest**. It listens for 3-8 seconds (only the parts where the
+  track plays count) and measures the level, the low / mid / high balance, the punch (peak to average) and the stereo width.
+  Then it suggests a starting point for this module - usually one of its factory presets, plus an input / output trim when the
+  track comes in far from -18 dBFS - and tells you why in plain words. Nothing changes until you press **Accept**; **Ignore**
+  leaves everything as it is.
+- **Song-section scenes (Ctrl+Shift+B).** A scene is a snapshot of this plug-in for a range of bars, like Verse (bars 1-8) and
+  Hook (9-16). Set the controls, give the bars, press **Add scene from these settings**. While your DAW plays, the plug-in glides
+  into each scene starting on its first downbeat, over the glide you choose (jump, 1, 2, 4 or 8 beats), using your DAW's bar
+  position. If the bar before a scene belongs to another scene, the glide starts from that scene's settings. A tweak you make
+  inside a section stays until the next section starts. **Update** stores the current settings in a scene. Adding the first
+  scene switches scenes on; the **Scenes on** box turns them off. Saved with the session. Scenes move the controls like
+  automation does, so don't also automate the same control in your DAW.
+
+How the session-wide parts work: every open Solution plug-in keeps a small file with its settings in the suite's settings
+folder (*Live*), refreshed every two seconds and removed when the plug-in closes. The recall sheet, templates and the shared
+to-do read those files, so they work across every module. Copy-to-track, send and linked groups go through Rack Link, so they
+work between copies of the same module.
 
 ---
 
@@ -641,6 +697,18 @@ The Pit Wall has no photo faceplate yet: it uses its own racing-orange face.
 | Ctrl+Shift+M | 20-slot macro bank |
 | Ctrl+Shift+O | Look slots |
 | Ctrl+Alt+S | Secret menu |
+| Ctrl+F1 | Guided tour (replay) |
+| F2 | Simple / Pro view (remembered per plug-in) |
+| Ctrl+Shift+X | Time-savers panel |
+| Ctrl+Shift+C · Ctrl+Shift+V | Copy settings · paste settings |
+| Ctrl+Shift+S | Send settings to other tracks |
+| Ctrl+Shift+G | Linked group (relative): Off / A / B / C / D |
+| Ctrl+Shift+A | Action recorder: record / stop |
+| Ctrl+Shift+N | Notes + session to-do |
+| Ctrl+Shift+E | Export the recall sheet |
+| Ctrl+Shift+T | Session templates |
+| Ctrl+Shift+L | Smart start: listen and suggest |
+| Ctrl+Shift+B | Song-section scenes |
 | Ctrl+Shift held while loading | Safe Load |
 
 ### Faceplate and looks
@@ -801,6 +869,10 @@ new company name.
 |---|---|---|
 | Skins | `%ProgramData%\Billet Audio Works\The Solution\Skins` (yours: `%APPDATA%\…`) | `/Library/Application Support/Billet Audio Works/The Solution/Skins` (yours: `~/Library/…`) |
 | Snapshots and clips | `Documents\Billet Audio Works\Snapshots` | `~/Documents/Billet Audio Works/Snapshots` |
+| Recall sheets | `Documents\Billet Audio Works\Recall Sheets` | `~/Documents/Billet Audio Works/Recall Sheets` |
+| Session templates, recorded actions | `%APPDATA%\Billet Audio Works\The Solution\Session Templates` and `…\Actions` | `~/Library/Application Support/Billet Audio Works/The Solution/…` |
+| Live session list (recall, templates, to-do) | `%APPDATA%\Billet Audio Works\The Solution\Settings\Live` | `~/Library/Application Support/Billet Audio Works/The Solution/Settings/Live` |
+| Tour shown, Simple / Pro per plug-in | `%APPDATA%\Billet Audio Works\The Solution\Settings` (`suite.json`, `look_defaults.json`) | same folder on the Mac |
 | Presets, learning, MIDI maps | `%APPDATA%\Billet Audio Works\The Solution` | `~/Library/Application Support/Billet Audio Works/The Solution` |
 
 Everything stays on your computer. Nothing is sent anywhere.

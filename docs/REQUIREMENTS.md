@@ -111,7 +111,7 @@ Nothing is removed from this list; items only move from ☐ to ✅. Build order 
 - [x] Info strip (describes what's under the mouse), fixed tooltip box (never clipped), words under top-bar icons, Help mode (F1 / ?), hold Ctrl for shortcuts, smart hints, plain-English search intents ("make it wider").
 - [x] Window size slider in % plus Ctrl+Alt+= / −, 540×320 up to 4320×2560, remembered; labels scale, tighten and shrink so no two ever overlap; tiny buttons hide their text until hovered.
 - [x] Graphics: Auto (drops when slow) / High / Low.
-- [ ] First-time guided tour and Simple / Pro view (Fast Ray: "don't let me leave it out").
+- [x] First-time guided tour and Simple / Pro view (Fast Ray: "don't let me leave it out") - done 4 Dec 2026, see "Guided tour, Simple / Pro and time-savers" below.
 
 ## Basic view (Ctrl+Alt+0)
 - [x] 2D, no graphics, does everything: hero knobs, tabs, Auto / Knobs / Sliders mix, Changed tab with reset, live activity, favourites, plain-English lines, quick moves (one undo step each), A/B snapshots + morph, AUTO / MOD badges, smart ordering, full keyboard control.
@@ -140,7 +140,7 @@ Nothing is removed from this list; items only move from ☐ to ✅. Build order 
 ## The Drive (15th module, remote mix check) - approved, after The Crate
 
 ## Time-savers (approved, next)
-- [ ] Copy / paste / send settings to other tracks · linked groups (relative) · action recorder · notes + session to-do · recall sheet export · session templates · smart start (listens, suggests a starting point) · song-section scenes (bar-range snapshots that glide at boundaries).
+- [x] Copy / paste / send settings to other tracks · linked groups (relative) · action recorder · notes + session to-do · recall sheet export · session templates · smart start (listens, suggests a starting point) · song-section scenes (bar-range snapshots that glide at boundaries) - done 4 Dec 2026, see below.
 
 ## Queued (approved)
 - [ ] One-click "Send to Atmos" export + extra speaker sets (Auro-3D overheads, cinema arrays)
@@ -375,3 +375,20 @@ Automatic gain staging, its own plug-in ("The Pit Wall", code Ptw1, CLAP com.fas
 - [x] Watch folder (new files levelled once they stop growing); results in "Gain staged" next to the originals, originals untouched
 - [x] Numbered logs in %LOCALAPPDATA%\Billet Audio Works\Logs; shortcuts; test (file at -18.00 dBFS RMS, original byte-identical)
 - [x] Installer component "pitwallapp" + Licences and credits (docs/legal -> {app}\Licenses); CI collects Pit Wall.exe
+
+## Guided tour, Simple / Pro and time-savers (4 Dec 2026)
+- [x] First-time guided tour: shows once for the whole suite (Settings/suite.json "tourDone", sent to the page on load), 11 steps that spotlight the real controls of the open module (top bar, its first main knob / The Pit Wall face, Simple / Pro, views, presets, A/B, info strip + help mode, Basic view, Tools, hub + shortcuts); Next / Back / Skip, → ← Esc; waits for an open panel to close (The Crate's browser is closed for the tour and reopened after); falls back to the centre (or ⋯ MORE) when a button doesn't fit; replay: Ctrl+F1, hub "Guided tour", ✨ FX, search
+- [x] Simple / Pro per module (F2, ☰ button in the top bar; remembered per module in look_defaults.json and in the session): Simple dims the non-essential knobs (labels hidden, can't be grabbed), keeps the module's main controls (SIMPLE_HEROES list, first four face knobs for modules without one), presets, A/B, undo / redo, search and Tools; Basic view shows only the main knobs, quick moves, switches and A/B; The Pit Wall's Simple / Expert is the same switch both ways; The Crate's browser view follows it. Pro = everything as before (default)
+- [x] Copy / paste settings (system clipboard, every setting except listening tools and per-track roles; other module refused with a reason; one undo step)
+- [x] Send settings to other tracks: other open copies of the same module through RackLinkBus (RackSlot.tsSettingsInbox), applied on their next timer tick as one undo step "Settings from <track>"
+- [x] Linked groups A-D with RELATIVE moves: person moves (setParam / quick moves) send the 0..1 delta to the same control on every same-module copy in the group (RackSlot.tsRelInbox); no echo; clamps at the range ends; group saved with the session
+- [x] Action recorder: one step per knob turn (merged within 600 ms), saved to The Solution/Actions for every plug-in; replay as values or moves (one undo step) or in time (30 Hz clock)
+- [x] Notes per track (session) + session to-do shared with every Solution plug-in in the session (roster inbox)
+- [x] Recall sheet: HTML + TXT of every non-default setting of every live Solution instance (any module, any plug-in binary) with notes and to-do, to Documents/Billet Audio Works/Recall Sheets (the vendor folder after the rename; the old "Billet Audio" name moves there)
+- [x] Session templates: save / load the settings of every live instance (match by module + track name, then module in order; missing tracks listed); other instances get theirs through their inbox file
+- [x] Smart start: listens to 3-8 s of the input (silent parts skipped, 30 s timeout), measures RMS / peak / crest, low / mid / high share, side-to-mid width, correlation and short-term loudness spread; per-module rules pick a factory preset + trims toward -18 dBFS and explain why; Accept = one undo step, Ignore = nothing changes
+- [x] Song-section scenes: bar ranges (overlaps split), snapshots of what differs from default, glide (jump / 1 / 2 / 4 / 8 beats, smoothstep) from the first downbeat using host PPQ + time signature, from the touching scene before (else from where the controls were); your tweaks inside a section stay; saved with the session
+- [x] Session roster: every live instance writes Settings/Live/<id>.json every 2 s (only when changed, else touched), removed on close; older than 8 s = gone; requests go to <id>.inbox
+- [x] Shortcuts (ACTIONS, shortcut sheet, manual, search; no clashes): Ctrl+F1 tour, F2 Simple / Pro, Ctrl+Shift+X panel, Ctrl+Shift+C / V copy / paste, Ctrl+Shift+S send, Ctrl+Shift+G group, Ctrl+Shift+A record, Ctrl+Shift+N notes, Ctrl+Shift+E recall sheet, Ctrl+Shift+T templates, Ctrl+Shift+L smart start, Ctrl+Shift+B scenes
+- [x] Tests (SuiteTests): relative group moves (same amount, group / module only, no echo, clamps, saved), send + copy / paste, action recorder (values / moves), scenes glide at the boundary (unit + plug-in, tweak kept, saved), template round trip across two modules, shared to-do, recall sheet contents (HTML + TXT, nothing at default), smart start on test signals (wide 50 Hz, quiet dull sine + trim, hits, dense noise) and through the plug-in with Accept; ui_text_overlap.py checks every face in Simple view too
+- [ ] Not built: relative groups and send-to-track across different plug-in binaries (they are same-module features by design; the session-wide parts use the roster files instead)
