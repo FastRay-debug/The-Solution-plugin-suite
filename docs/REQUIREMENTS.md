@@ -232,7 +232,7 @@ switch between all the looks at any time:
   - Flip and stems on the DJ decks: done 4 Dec 2026 (see "The Crate live tools")
 - [x] CLEAN (AI) stems + stem cache: FAST / CLEAN switch (Shift+S, param crate_stem_mode v37, FAST by default). CLEAN runs Demucs htdemucs (MIT, free, local) in an optional helper outside the plugin (%LOCALAPPDATA%/Billet Audio Works/AI Stems: private venv + billet_stems.py); the plugin writes a float temp WAV, starts the helper, reads its progress file, loads drums / bass / vocals back (music = the rest, so 0 dB stays bit-exact), kills it on cancel, falls back to FAST with the reason shown. Every split cached per file + size + date + mode (.bstm, 4 GB cap, oldest first); ▣ SAVED shows / clears it, Alt opens the log. Pack and Versions Pack use the same mode. Installer: optional "AI stems" part (off by default) with "Set up AI stems.bat" (log, free-space check, finds or installs Python 3.12, CUDA or CPU PyTorch, model download + test split) and "Remove AI stems.bat" (Recycle Bin, log). Tests: cache round trip / shape / trim, no-helper fallback, a helper process end to end, cancel, failure fallback; UI test; the real helper checked on CPU
 - [x] Slide the beat (drag its waveform) and the loaded vocal (drag the VOCAL strip), snapping to the chosen SNAP size (1/5/10/25 ms, ¼/½/1 beat, 1 bar; Shift+G; remembered); at least 4 px per step, Ctrl = 10x finer; Alt+drag keeps the old scrub; vocal start saved with the session; tests in tests/ui_crate_live.py
-- [ ] ARA (read the vocal clip straight from the session). Checked 1 Dec 2026: LUNA 2.0 and later host ARA VST3 plug-ins (on the track's WARP button -> ARA menu, like Melodyne); UA says most major ARA plug-ins work from 2.0.4. So an ARA version of The Crate can work in LUNA. It needs the free Celemony ARA SDK and a separate ARA build of The Crate (it would sit in the vocal track's WARP slot, read the whole vocal clip, and play the beats there). Not started - waiting on Fast Ray's go.
+- [x] ARA (read the vocal clip straight from the session) - done 4 Dec 2026, see "ARA, video tools, SIMD check (4 Dec 2026)". Checked 1 Dec 2026: LUNA 2.0 and later host ARA VST3 plug-ins (on the track's WARP button -> ARA menu, like Melodyne); UA says most major ARA plug-ins work from 2.0.4. So an ARA version of The Crate can work in LUNA. It needs the free Celemony ARA SDK and a separate ARA build of The Crate (it would sit in the vocal track's WARP slot, read the whole vocal clip, and play the beats there). Not started - waiting on Fast Ray's go.
 - [ ] Not yet verified in LUNA: everything above
 
 ## Own faces (29 Nov 2026, from the 13-module PDF)
@@ -326,13 +326,14 @@ switch between all the looks at any time:
 - [x] UI frame governor: full speed while there is input or sound (and while the face is set up), ~9 fps when idle; the browser stops drawing when hidden
 - [x] One shared engine: already the case - every plugin window uses the same WebView2 user data folder, so they share one browser process
 - [x] Tests: every module wakes on the first sound and is silent while asleep; generators never sleep; switch off = never sleeps; a 2 s echo isn't cut; all 14 modules on one core at 48 kHz / 128 must stay under 75% (measured ~37%, ~2.5% each)
-- [ ] Later if needed: SIMD for the heaviest DSP (each module already averages ~2.5% of one core)
+- [x] SIMD for the heaviest DSP: profiled 4 Dec 2026 - no clear win, skipped (numbers in "ARA, video tools, SIMD check (4 Dec 2026)")
 
 ## Video in The Crate (1 Dec 2026) - from the idea checklist
 - [x] 🎬 VIDEO panel (Y): load / drop a video; it follows the song (starts at a chosen bar, plays and parks in time with the playhead or Crate preview); video sound off by default
 - [x] ⇩ CLIP promo clips (Shift+Y): the C++ side renders the sound (renderClipAudio: the beat as The Crate plays it, optional loaded vocal at the same song time, producer tag at 2.5 s and 8 s before the end, fades, -1 dBFS); the page draws the picture (video cut to 9:16 / 16:9 / 1:1, or a beat-reactive visualizer; beat name, BPM, key, tag text) and records it with MediaRecorder (MP4, else WebM); saved to Documents/Billet Audio Works/Crate Clips; settings remembered (Crate/clip_settings.json)
 - [x] Tests: clip sound (length, vocal timing, tag placement, fades, ceiling) in SuiteTests; video sync and a full recorded clip in tests/ui_crate_live.py
 - [ ] Next from the checklist: drops on the cuts, mood match, auto-edit footage to the beat, beat battle clips, hit points, stems drive the visuals, auto captions, sync pitch pack, type beat factory, dance lock, auto vertical, reaction split-screen, fan swap link + site, and the rest
+  (4 Dec 2026: drops on the cuts, auto-edit to the beat, beat battle clips, hit points, stems drive the visuals, sync pitch pack, type beat factory and auto vertical are done; auto captions not built - no free local speech-to-text here; mood match, dance lock, reaction split-screen, fan swap link + site still to do)
 
 ## Crate upgrades + clickable parts (1 Dec 2026)
 - [x] Simple / Pro view (P, remembered via lookKeys "crateView"); Simple = list, now playing, next up, big BACK / KEEP / NEXT + 🎤
@@ -365,7 +366,7 @@ Automatic gain staging, its own plug-in ("The Pit Wall", code Ptw1, CLAP com.fas
 - [x] Shortcuts (Pit Wall only, all in the Shortcut Manager, none clash): W LEVEL IT, Shift+W LEVEL ALL, Alt+R SET / RIDE, Alt+1 / Alt+2 target -18 / -20, Alt+X Expert, Alt+F freeze, Alt+W write mode, Alt+G group, Alt+S Scope feed; B = A/B
 - [x] Installer (component "The Pit Wall", Start menu entry, old-folder cleanup), Install.bat (15 modules), cleanup tool name list
 - [x] Tests: SuiteTests (core link group; plug-in: pass-through until LEVEL IT, LEVEL IT locks the -18 gain, saved / restored locked and asleep, grouped tracks get the same move, out of the group they split, brain table + LEVEL ALL start and lock every Pit Wall, freeze spots by bar hold the fader, per-bar levels recorded and saved); tests/ui_text_overlap.py checks The Pit Wall face in Simple and Expert at three sizes
-- [ ] Not in the plug-in: writing the gain as DAW clip gain needs ARA (separate item)
+- [x] Per-clip gain through ARA (4 Dec 2026): CLIP GAIN plays every clip at its own gain inside the plug-in; ARA has no call to move the DAW's own clip-gain handle, so that part is not possible from a plug-in
 - [ ] Not in the plug-in: render a whole file at the right level to a new file - done by the separate right-click tool / standalone app (separate item; PitWallCore::gainForBuffer is ready for it)
 - [ ] Photo plates, 3D model and look-inside for The Pit Wall (3D model: done 4 Dec, see "Immersive export, Pit Wall 3D, business tools"; photo plates and look-inside: none yet)
 
@@ -436,3 +437,38 @@ Part 2 of The Crate's 4 Dec batch. Engine in Source/CrateSession.h (hum search, 
 - [x] Crash reports (OFF): running markers in Logs/Running touched every 2 s, removed on a clean close; leftovers (> 90 s) become "Crash report <date>.json" (version, module, host program, OS, uptime, stack in the standalone app via its own crash handler - a plug-in never replaces the host's), scrubbed of folders / file names / user name / e-mail; Show / Send (POST exactly that file to a configurable URL) / Delete / open Logs; tests (scrub, markers, POST body, plug-in leaves no files when off)
 - [x] Updates & crash reports panel (Ctrl+Shift+F, hub entry), matches docs/legal/PRIVACY_DRAFT.md (all off by default); shortcuts in ACTIONS + key handler + shortcut sheet + manual, no clashes (checked in tests/ui_atmos_business.py)
 - [ ] Not done: online licence activation and an installing auto-updater (need a chosen store / server); the real licence key pair (Fast Ray makes it, see Source/LicenceKey.h)
+
+## ARA, video tools, SIMD check (4 Dec 2026)
+- [x] Overlap test fix: tests/ui_text_overlap.py failed now and then (The Bunker / The Aether / The Anchor at 1080x640) because the
+      overlap was real - the text guard measured the face while the power-up glide (scale 1.28 + tilt) or a view swing was still
+      moving it, and labels nudged "clear" in that picture landed on knobs once the face settled. The guard now waits for every
+      finite animation / transition that moves or sizes the face, measures a hand-held swing as it will rest, and re-runs when a
+      font arrives. The test replays the glide with a layout 100 ms in on every iso face. Full test OK three runs in a row.
+- [x] ARA 2 build option (-DSOLUTION_ARA=ON; CMake fetches Celemony's ARA SDK releases/2.2.0, Apache 2.0, or uses ARA_SDK_PATH;
+      OFF = the plug-ins as before; CI's Windows build turns it on). The Pit Wall and The Crate (VST3 / AU) get the ARA extension;
+      in the host's ARA slot they play the track's clips themselves (Source/SolutionARA.*, engine in Source/AraClips.h)
+- [x] The Pit Wall: every clip measured with PitWallCore::gainForBuffer (target / ceiling / gate / trim) on a reading thread;
+      CLIP GAIN (Alt+C, off by default, saved) plays each clip at its own gain; gains glide; clips at another rate are reported
+- [ ] Not possible: moving the DAW's own clip-gain handle - ARA gives a plug-in no call for it; the gain lives in the plug-in
+- [x] The Crate: reads the vocal clip (selected in the DAW, else the longest) through ARA and learns the song from it at its
+      song position (Alt+Q; Follow the clip Alt+Shift+Q, off by default, saved); Clips from the session panel (Ctrl+Alt+Q)
+- [x] Tests: SuiteTests (clip engine); tests/AraHostCheck.cpp, a real ARA host that loads both ARA VST3s: The Pit Wall plays two
+      clips at -10.97 / -36.99 dBFS, CLIP GAIN puts both at -18.00, a moved clip follows; The Crate learns 16 bars from a clip
+      through the host's reader; tests/ui_ara_video.py
+- [ ] Not tested here: LUNA itself (Windows) - the ARA host check runs on Linux with JUCE's ARA hosting
+- [x] Video tools in the clip maker (all off until picked; Source/ClipTools.h + UI/stage3d/cliptools.js): cut footage to the beat
+      (several files, shots in turn), drops on the cuts, hit points, auto vertical (9:16 crop follows the motion), stems drive the
+      visuals, beat battle clip (second beat rendered from its file, no names on screen), type beat pack (clip + cover PNG +
+      title / description / tags; the "type beat for" name only if typed), sync pitch pack (beat, stems, 30 / 60 s edits, sync
+      sheet with drops / hit points, cue-point CSV); producer tag as before (only the tag sound you picked)
+- [x] Shortcuts: Alt+Shift+1-5, Alt+Y, Alt+Shift+Y, Alt+Shift+E, Alt+Q, Alt+Shift+Q, Alt+C (The Pit Wall), Ctrl+Alt+Q; in ACTIONS,
+      the shortcut sheet and the manual; no clashes
+- [x] Tests: SuiteTests (hit points / drops / cuts / envelope on a built song; through the plug-in: clip analysis, battle beat,
+      sync pack files), tests/cliptools_test.mjs, tests/ui_ara_video.py (a real MP4: footage alternates on the beat, the crop
+      keeps the action, type beat pack files, battle renders)
+- [ ] Auto captions: not built - no free local speech-to-text that can read a song is in the suite (the voice control is
+      Windows command recognition); needs e.g. an optional local Whisper helper like the AI stems one
+- [x] SIMD check: per-module time at 48 kHz / 128 on one core (SuiteTests "suite load"): Bunker 2.4%, Stage 2.1%, Land 2.2%,
+      Loft 2.5%, Orbit 2.1%, Bridge 2.9%, Void 2.1%, Anchor 3.0%, Aether 2.5%, Mosaic 2.8%, Innerspace 2.2%, Matrix 2.0%,
+      Scope 2.0%, Crate 2.4%, Pit Wall 2.2% (all 15: 36%). About 2% of each is the shared chain every module runs; no module's
+      own DSP costs more than ~1% on top, so hand SIMD would save well under 1% per track - skipped, not worth the risk

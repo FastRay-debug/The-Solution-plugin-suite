@@ -576,6 +576,33 @@ themselves). Each beat is analysed once for **tempo, downbeat, key, tuning and l
   real time instead (a 30 s clip takes about 30 s). It's saved as an MP4 in *Documents/Billet Audio Works/Crate Clips*
   (WebM if this computer can't make MP4);
   📂 SHOW IT opens the folder. Use footage you own or have the rights to.
+- **VIDEO TOOLS (in the clip window, all off until you pick them).** The plug-in works out the timing from the clip's own sound -
+  where the beats and bars fall, the strongest hits, and the drops (where the beat comes back in hard after a quieter bit) - and
+  the picture follows it:
+  - **Cut to the beat (Alt+Shift+1 cycles):** off, every beat, every 2 beats, every bar or every 2 bars. Your footage - the 🎬
+    video plus anything you add with **+ FOOTAGE…** (several files at once; ✕ removes one) - is cut on that grid. The shots
+    take turns, and each piece of footage carries on from where it left off, so nothing repeats until a file runs out.
+  - **Drops on the cuts (Alt+Shift+2):** there's always a cut at a drop, even off the grid, with a white flash.
+  - **Hit points (Alt+Shift+3):** the picture punches in on the beat's strongest hits.
+  - **Auto vertical (Alt+Shift+4):** for a 9:16 clip from wide footage, the crop follows where the movement is (or the
+    brightest part of a still shot) and glides there, instead of always cutting the middle out.
+  - **Stems drive the visuals (Alt+Shift+5):** the drums punch the picture, the bass glows warm from the bottom, the music
+    colours it and the vocal lights up the text. Split the beat's stems first (**S**); if they aren't split the clip says so.
+  - **⚔ BATTLE CLIP (Alt+Shift+Y):** the first two beats on your shortlist (else this one and the next up), half the length each,
+    shown as **BEAT A** and **BEAT B** with no names, ending on "A or B? Vote in the comments". The status line tells you which
+    beat was A and which was B. Your tag plays in each half (when the halves are 20 s or longer, at its two places).
+  - **🏷 TYPE BEAT PACK (Alt+Y):** makes the clip, plus a cover picture (1280x720, a frame at the first drop with the beat's name,
+    BPM and key) and a text file with a **title**, **description** and **tags** made from the beat's tempo, key, your tags and the
+    producer name in its notes. **Type beat for** is only what you type there - nothing is filled in for you. All three files go
+    in *Crate Clips*.
+  - Auto-edit and battle clips need the fast clip maker (the computer's H.264 encoder); without it, switch Cut to the beat off.
+  - **Not built: auto captions.** The suite has no free speech-to-text engine that can read a song yet (the voice control only
+    knows its own command words), so captions aren't faked.
+- **🎞 SYNC (Alt+Shift+E): sync pitch pack.** One folder in *Documents/Billet Audio Works/Sync Pitch Packs* to send to a music
+  supervisor: the beat file, its 4 stems, **30 s** and **60 s edits** (starting 4 bars before the first drop, with your tag and a
+  fade at the end), a **Sync sheet** (title, producer, licence, tempo, key, length, loudness, mood tags, every drop and hit point
+  as a timecode, and the things to fill in before sending: contact, splits, publisher, one-stop), and **Cue points.csv** with
+  the same drops and hits for an editor.
 - **Slide the beat or your vocal (SNAP):** drag the beat's waveform left or right to slide it against your song, like moving a
   clip; drag the blue **VOCAL** strip under it (shown when a vocal is loaded) to slide your vocal. Both snap to the **SNAP** size
   next to the nudge buttons: **1, 5, 10 or 25 ms, ¼ or ½ beat, 1 beat or 1 bar** (Shift+G steps through them; your choice is
@@ -747,6 +774,12 @@ A track's rating and cues are applied as soon as it's analysed, even if that tak
   (*@33 last line*). Before The Crate knows your song, each line gets 2 bars from bar 1.
 - **▶ TELEPROMPTER (Alt+Shift+P):** your lyrics big on the screen, scrolling with the bar the song is on: the line being sung is
   bright, sung lines fade, the section name and bar show at the top; **SIZE** sets the text size. Esc closes it.
+- **Read the vocal from the session (ARA).** In an ARA host (LUNA 2.0+: the vocal track's **WARP** button, then **ARA**) put
+  The Crate in the vocal track's ARA slot. It plays the track's clips itself and can read them any time, so it doesn't have to
+  wait for the song to play through: **Alt+Q** (or LEARN FROM THE CLIP in **Ctrl+Alt+Q**) reads the vocal clip - the one selected
+  in your DAW, else the longest - and learns the song from it at the place it sits. **Follow the clip (Alt+Shift+Q)**, off
+  until you switch it on, learns again whenever the clip is moved or changed. The clip's place is turned into bars with the
+  session tempo (like a vocal file's time stamp). This needs the ARA build of the plug-ins.
 
 ### The Pit Wall: automatic gain staging
 
@@ -810,7 +843,13 @@ never coloured, squashed or limited. The level it reads is VU-style RMS (300 ms)
   **Ctrl+Shift+W** pick the watch folder, **Delete** clear the list, **Esc** stop.
 - Every run writes a numbered log: `%LOCALAPPDATA%\Billet Audio Works\Logs\Pit Wall log N.txt` (never deleted).
 
-**What's not inside the plug-in (yet):** writing the gain into your DAW's clip gain needs ARA, which is a separate item.
+**Clips from the session (ARA).** In DAWs that host ARA plug-ins (LUNA 2.0 and later: the track's **WARP** button, then
+**ARA**) put The Pit Wall in the track's ARA slot instead of an insert. Then it plays the clips on that track itself and measures
+each one - the same way LEVEL IT does, against your target, ceiling, gate and trim. **Ctrl+Alt+Q** shows every clip with the gain
+it needs. **CLIP GAIN (Alt+C)**, off until you switch it on, plays every clip at its own gain, so a loud verse and a quiet hook
+both come out at -18. Plain truth: ARA gives a plug-in no way to move your DAW's own clip-gain handle, so the gain is applied
+inside The Pit Wall (saved with your session) and the DAW's clip gain stays where it was. Clips at another sample rate than the
+session stay silent and are listed. This needs the ARA build of the plug-ins; as a normal insert nothing changes.
 The Pit Wall has no photo faceplate yet: it uses its own racing-orange face. It does have a real 3D model (**Ctrl+Alt+4**):
 see "The unit in real 3D" in section 6.
 
@@ -895,6 +934,7 @@ on, and stays that way until a store is chosen.
 | Ctrl+Alt+W | Send to Atmos: arm every Solution track / stop and write |
 | Ctrl+Alt+Shift+W | Speaker set for a multichannel output: next one |
 | Ctrl+Shift+F | Updates, crash reports & licence (all off) |
+| Ctrl+Alt+Q | Clips from the session (ARA) - The Pit Wall and The Crate |
 | Ctrl+Shift+U | Check for a new version now (when switched on) |
 | Ctrl+Shift held while loading | Safe Load |
 
@@ -1028,6 +1068,10 @@ on, and stays that way until a store is chosen.
 | Alt+Shift+B | Blind beat battle |
 | Alt+Shift+C | Artist cue mix |
 | Alt+Shift+L · Alt+Shift+P | Lyrics pad · teleprompter |
+| Alt+Shift+1 - 5 | Clip maker: cut to the beat · drops on the cuts · hit points · auto vertical · stems drive the visuals |
+| Alt+Y · Alt+Shift+Y | Type beat pack · beat battle clip |
+| Alt+Shift+E | Sync pitch pack |
+| Alt+Q · Alt+Shift+Q | ARA: learn the song from the vocal clip · follow the clip |
 | Alt+Shift+I | Import playlists / crates |
 | Alt+Shift+A | DJ: automix on / off |
 | Alt+Shift+M | DJ: controller (layouts, MIDI learn) |
@@ -1049,6 +1093,7 @@ on, and stays that way until a store is chosen.
 | Alt+W | Fader moves: Live / Write automation / Read automation |
 | Alt+G | Link group Off / A / B / C / D |
 | Alt+S | Send readings to The Scope |
+| Alt+C | ARA: CLIP GAIN on / off |
 | B | A/B (loudness-matched original) |
 
 ### Basic view
@@ -1083,6 +1128,7 @@ new company name.
 | The Crate: vocals taken from full songs | `Documents\Billet Audio Works\Crate Vocals From Songs` | `~/Documents/Billet Audio Works/Crate Vocals From Songs` |
 | The Crate: rescued takes | `Documents\Billet Audio Works\Crate Rescued Takes` | `~/Documents/Billet Audio Works/Crate Rescued Takes` |
 | The Crate: beat battle results | `Documents\Billet Audio Works\Crate Battles` | `~/Documents/Billet Audio Works/Crate Battles` |
+| The Crate: sync pitch packs | `Documents\Billet Audio Works\Sync Pitch Packs` | `~/Documents/Billet Audio Works/Sync Pitch Packs` |
 | Send to Atmos | `Documents\Billet Audio Works\Sent to Atmos\Session <date>` | `~/Documents/Billet Audio Works/Sent to Atmos/Session <date>` |
 | Crash reports (only if switched on) | `%LOCALAPPDATA%\Billet Audio Works\Logs` (`Crash report <date>.json`, sent ones in `Sent`) | `~/Library/Application Support/Billet Audio Works/Logs` |
 | Update / crash report settings | `%APPDATA%\Billet Audio Works\The Solution\Settings\business.json` | same folder on the Mac |
