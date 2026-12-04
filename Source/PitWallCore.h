@@ -50,6 +50,12 @@ namespace SolutionDSP
             float trimDb = 0.0f;         // your own offset on top (-12 .. +12)
             bool freeze = false;         // hold the fader where it is
             bool learn = false;          // SET mode: listening (LEVEL IT pressed)
+            // Link group: the other tracks in this group (their long-window mean squares summed, their loudest
+            // remembered peak). When set, every track in the group levels to the group's combined level, so they all
+            // get the same fader move and the kit keeps its internal balance.
+            bool grouped = false;
+            double groupOtherMs = 0.0;   // sum of the other members' mean squares (linear)
+            float groupOtherPeak = 0.0f; // max of the other members' peaks (linear)
         };
 
         static float rmsToDb (double meanSquare) { return meanSquare > 1e-12 ? (float) (10.0 * std::log10 (meanSquare)) : -120.0f; }
@@ -72,9 +78,12 @@ namespace SolutionDSP
         float getPeakDb() const        { return lastPeak; }
         bool isLocked() const          { return locked; }
         bool isAsleep() const          { return asleep; }
+        double getLongMs() const       { return longMs; }        // long-window mean square of the input (link groups)
+        float getGuardPeak() const     { return guardPeak; }     // remembered input peak, linear (link groups)
         // Restore a learned SET gain (from the saved session): it's locked and the unit goes to sleep.
         void setLockedGain (float db)  { gainDb = learnedDb = db; curGain = juce::Decibels::decibelsToGain (db); locked = true; }
         void unlock()                  { locked = false; asleep = false; learnSum = 0.0; learnN = 0.0; learnPeak = 0.0f; }
+        void release()                 { unlock(); gainDb = learnedDb = 0.0f; curGain = 1.0f; }   // back to a flat fader (nothing learned)
 
         // The gain that puts this RMS at the target, capped by the ceiling for this peak and by the range.
         static float neededGainDb (float rmsDb, float peakDb, const Params& p)
@@ -117,11 +126,16 @@ namespace SolutionDSP
                 const float pk = std::max (std::abs (l), std::abs (r));
                 peakHeld = std::max (pk, peakHeld * relA); guardPeak = std::max (pk, guardPeak * guardA);
 
-                const float rmsDb = rmsToDb (longMs);
+                const double levelMs = p.grouped ? longMs + p.groupOtherMs : longMs;       // a link group levels as one
+                const float rmsDb = rmsToDb (levelMs);
                 const bool loud = rmsDb > p.gateDb;
                 if (p.mode == Mode::Set)
                 {
-                    if (p.learn && loud) { learnSum += ms; learnN += 1.0; learnPeak = std::max (learnPeak, pk); }
+                    if (p.learn && loud)
+                    {
+                        learnSum += p.grouped ? ms + p.groupOtherMs : ms; learnN += 1.0;
+                        learnPeak = std::max (learnPeak, p.grouped ? std::max (pk, p.groupOtherPeak) : pk);
+                    }
                     // While learning, the fader already heads to where it'll land, so you hear it as it learns.
                     if (p.learn && learnN > fs * 0.5)
                     {
@@ -132,7 +146,8 @@ namespace SolutionDSP
                 }
                 else if (loud && ! p.freeze)
                 {
-                    const float want = neededGainDb (rmsDb, juce::Decibels::gainToDecibels (guardPeak, -120.0f), p) + p.trimDb;
+                    const float gp = p.grouped ? std::max (guardPeak, p.groupOtherPeak) : guardPeak;
+                    const float want = neededGainDb (rmsDb, juce::Decibels::gainToDecibels (gp, -120.0f), p) + p.trimDb;
                     const float d = want - gainDb; gainDb += juce::jlimit (-maxStep, maxStep, d);
                 }
                 const float g = juce::Decibels::decibelsToGain (gainDb);

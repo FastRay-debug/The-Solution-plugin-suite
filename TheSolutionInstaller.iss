@@ -72,6 +72,7 @@ Name: "modules\innerspace"; Description: "Innerspace"; Types: full custom
 Name: "modules\matrix"; Description: "The Matrix"; Types: full custom
 Name: "modules\scope"; Description: "The Scope"; Types: full custom
 Name: "modules\crate"; Description: "The Crate (beat swapper)"; Types: full custom
+Name: "modules\pitwall"; Description: "The Pit Wall (automatic gain staging)"; Types: full custom
 
 [Tasks]
 Name: "cleanold"; Description: "Clean up leftovers from earlier or failed installs first (old or stray plugin copies, temp files - recommended)"
@@ -112,6 +113,8 @@ Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Scope.vst3"
 Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\The Scope.clap"
 Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Crate.vst3"
 Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\The Crate.clap"
+Type: filesandordirs; Name: "{commoncf64}\VST3\Fast Ray Media\The Pit Wall.vst3"
+Type: files; Name: "{commoncf64}\CLAP\Fast Ray Media\The Pit Wall.clap"
 Type: dirifempty; Name: "{commoncf64}\VST3\Fast Ray Media"
 Type: dirifempty; Name: "{commoncf64}\CLAP\Fast Ray Media"
 
@@ -218,6 +221,13 @@ Source: "{#Src}\CLAP\The Crate.clap"; DestDir: "{commoncf64}\CLAP\The Solution";
 Source: "{#Src}\AAX\The Crate.aaxplugin\*"; DestDir: "{commoncf64}\Avid\Audio\Plug-Ins\The Solution\The Crate.aaxplugin"; Components: formats\aax and modules\crate; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 #endif
 Source: "{#Src}\Standalone\The Crate.exe"; DestDir: "{app}\Standalone"; Components: formats\standalone and modules\crate; Flags: ignoreversion skipifsourcedoesntexist
+; The Pit Wall
+Source: "{#Src}\VST3\The Pit Wall.vst3\*"; DestDir: "{commoncf64}\VST3\The Solution\The Pit Wall.vst3"; Components: formats\vst3 and modules\pitwall; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+Source: "{#Src}\CLAP\The Pit Wall.clap"; DestDir: "{commoncf64}\CLAP\The Solution"; Components: formats\clap and modules\pitwall; Flags: ignoreversion skipifsourcedoesntexist
+#if HasAAX
+Source: "{#Src}\AAX\The Pit Wall.aaxplugin\*"; DestDir: "{commoncf64}\Avid\Audio\Plug-Ins\The Solution\The Pit Wall.aaxplugin"; Components: formats\aax and modules\pitwall; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+#endif
+Source: "{#Src}\Standalone\The Pit Wall.exe"; DestDir: "{app}\Standalone"; Components: formats\standalone and modules\pitwall; Flags: ignoreversion skipifsourcedoesntexist
 ; Shared skins
 Source: "{#Src}\Skins\lincoln69.jpg"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Skins"; Components: skins; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#Src}\FaceTracking\*"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\FaceTracking"; Components: facetrack; Flags: ignoreversion skipifsourcedoesntexist
@@ -243,6 +253,7 @@ Name: "{group}\Innerspace"; Filename: "{app}\Standalone\Innerspace.exe"; Compone
 Name: "{group}\The Matrix"; Filename: "{app}\Standalone\The Matrix.exe"; Components: formats\standalone and modules\matrix; Check: StandaloneExists('The Matrix')
 Name: "{group}\The Scope"; Filename: "{app}\Standalone\The Scope.exe"; Components: formats\standalone and modules\scope; Check: StandaloneExists('The Scope')
 Name: "{group}\The Crate"; Filename: "{app}\Standalone\The Crate.exe"; Components: formats\standalone and modules\crate; Check: StandaloneExists('The Crate')
+Name: "{group}\The Pit Wall"; Filename: "{app}\Standalone\The Pit Wall.exe"; Components: formats\standalone and modules\pitwall; Check: StandaloneExists('The Pit Wall')
 Name: "{group}\Uninstall The Solution Suite"; Filename: "{uninstallexe}"
 Name: "{group}\Clean up leftovers"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Cleanup\SolutionCleanup.ps1"""; Comment: "Finds and removes old or stray plugin copies, temp files and broken entries from earlier installs (shows the list first; logs are kept)"
 Name: "{group}\Set up AI stems (The Crate CLEAN)"; Filename: "{commonappdata}\Billet Audio Works\The Solution\AI Stems\Set up AI stems.bat"; Components: aistems

@@ -1,6 +1,6 @@
 # The Solution — Complete Modular Audio Suite
 
-14 plugins by Billet Audio Works that share one engine, one look and one set of shortcuts.
+15 plugins by Billet Audio Works that share one engine, one look and one set of shortcuts.
 **Full instructions: [docs/USER_MANUAL.md](docs/USER_MANUAL.md)**. Inside any plugin: **F1** labels every control, **Shift+F1**
 shows every shortcut, **Ctrl+P** searches everything.
 
@@ -58,11 +58,11 @@ The macOS installer (`.pkg`, AU/VST3/CLAP/Standalone, universal) is built on dem
 
 `Install.bat` handles everything from a single interactive menu:
 - **Pre-flight dependency check & auto-install** (CMake, Git, Visual Studio C++ Build Tools, Microsoft WebView2 SDK)
-- **Build & Install** all 14 modules (`[0]`), specific module numbers (`1,2,4`), or missing-only (`[M]`)
+- **Build & Install** all 15 modules (`[0]`), specific module numbers (`1,2,4`), or missing-only (`[M]`)
 - **Skins toggle (`[T]`)** — `OFF` (default) installs the skin images once to `%ProgramData%\Billet Audio Works\The Solution\Skins`, shared by every plugin; `ON` embeds a copy in each plugin
 - **Gather & Install** already-built VST3/CLAP/Standalone plugins (`[I]`)
 - **Clean** the build folder (`[C]`, preserving `deps_cache/` and `webview2/`) or collected plugins (`[X]`)
 
 ## macOS Build & Install
 
-Run `build_mac.command` to compile all 13 modules (**The Bunker**, **The Stage**, **The Land**, **The Loft**, **The Orbit**, **The Bridge**, **The Void**, **The Anchor**, **The Aether**, **The Mosaic**, **Innerspace**, **The Matrix**, **The Scope** and **The Crate**) as **VST3**, **AU**, **CLAP**, and **Standalone** targets with the universal `-0.5 dBFS` ceiling guard and `600 ms` delayed tooltips, then run `install_all_plugins.command`.
+Run `build_mac.command` to compile all 15 modules (**The Bunker**, **The Stage**, **The Land**, **The Loft**, **The Orbit**, **The Bridge**, **The Void**, **The Anchor**, **The Aether**, **The Mosaic**, **Innerspace**, **The Matrix**, **The Scope**, **The Crate** and **The Pit Wall**) as **VST3**, **AU**, **CLAP**, and **Standalone** targets with the universal `-0.5 dBFS` ceiling guard and `600 ms` delayed tooltips, then run `install_all_plugins.command`.

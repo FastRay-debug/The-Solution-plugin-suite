@@ -28,10 +28,12 @@ SolutionAudioProcessor::SolutionAudioProcessor (const juce::String& moduleOverri
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
             apvts.addParameterListener (ranged->getParameterID(), this);
 
+    for (int i = 0; i < pwMaxBars; ++i) { pwBarIn[(size_t) i] = -120.0f; pwBarOut[(size_t) i] = -120.0f; pwFreezeBar[(size_t) i] = false; }
     buildModIndex();
     if (! isMeasurementCopy)
     {
         startTimerHz (5);     // picks up alignment requests from other instances
+        if (moduleId == SolutionDSP::ModuleId::PitWall) { pitClock.tick = [this] { pitTick(); }; pitClock.startTimerHz (20); }   // LEVEL ALL + automation write
         cueClock.tick = [this] { runCues(); };
         cueClock.startTimerHz (30);
     }
@@ -45,7 +47,8 @@ SolutionAudioProcessor::SolutionAudioProcessor (const juce::String& moduleOverri
     // MIDI Learn works on every control: append everything else after the classic set.
     for (auto* p : getParameters())
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
-            if (std::find (learnableParamIds.begin(), learnableParamIds.end(), ranged->getParameterID()) == learnableParamIds.end())
+            if (std::find (learnableParamIds.begin(), learnableParamIds.end(), ranged->getParameterID()) == learnableParamIds.end()
+                && ranged->getParameterID() != "pw_fader")                 // The Pit Wall writes this one itself (automation)
                 learnableParamIds.push_back (ranged->getParameterID());
 }
 
@@ -62,6 +65,7 @@ SolutionAudioProcessor::~SolutionAudioProcessor()
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
             apvts.removeParameterListener (ranged->getParameterID(), this);
     cueClock.stopTimer();
+    pitClock.stopTimer();
     if (toneJob != nullptr && toneJob->worker.joinable()) toneJob->worker.join();
     if (moduleId == SolutionDSP::ModuleId::Matrix && rackSlot >= 0 && rackLinkBus->mod.owner.load() == rackSlot) rackLinkBus->mod.routeCount = 0;   // the Matrix left: its routes go with it
     if (curveJob != nullptr && curveJob->worker.joinable()) curveJob->worker.join();
@@ -960,6 +964,26 @@ juce::AudioProcessorValueTreeState::ParameterLayout SolutionAudioProcessor::crea
     params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "safe_bounce", 12 }, "Safe Bounce (auto-bypass monitoring tools)", true));
     // v36: sleep when silent. Neutral by design: it only skips the DSP once input and output have both been silent for 1 s.
     params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "idle_sleep", 36 }, "Sleep When Silent", true));
+    // --- v38: The Pit Wall - automatic gain staging (only runs in The Pit Wall; SET does nothing until LEVEL IT, so it passes through)
+    {
+        juce::StringArray speeds; for (const auto& sp : SolutionDSP::PitWallCore::speeds()) speeds.add (sp.name);
+        params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "pw_on", 38 },     "Pit Wall On", true));
+        params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "pw_mode", 38 },   "Pit Wall Mode", juce::StringArray { "SET", "RIDE" }, 0));
+        params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "pw_target", 38 }, "Target Level (dBFS RMS)", juce::NormalisableRange<float> (-30.0f, -6.0f, 0.1f), -18.0f));
+        params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "pw_ceiling", 38 }, "Peak Ceiling (dBFS)", juce::NormalisableRange<float> (-20.0f, 0.0f, 0.1f), -6.0f));
+        params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "pw_gate", 38 },   "Gate (dBFS)", juce::NormalisableRange<float> (-80.0f, -20.0f, 0.1f), -50.0f));
+        params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "pw_speed", 38 },  "Speed Preset", speeds, 0));
+        params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "pw_custom_speed", 38 }, "Custom Speed (dB/s)", juce::NormalisableRange<float> (0.2f, 24.0f, 0.01f, 0.5f), 3.0f));
+        params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "pw_look", 38 },   "Custom Look (s)", juce::NormalisableRange<float> (0.3f, 5.0f, 0.01f, 0.6f), 1.5f));
+        params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "pw_range", 38 },  "Range (dB)", juce::NormalisableRange<float> (3.0f, 36.0f, 0.1f), 24.0f));
+        params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "pw_trim", 38 },   "Pit Wall Trim (dB)", juce::NormalisableRange<float> (-12.0f, 12.0f, 0.1f), 0.0f));
+        params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "pw_freeze", 38 }, "Freeze Fader", false));
+        params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "pw_learn", 38 },  "LEVEL IT (listening)", false));
+        params.push_back (std::make_unique<juce::AudioParameterFloat>  (juce::ParameterID { "pw_fader", 38 },  "Pit Wall Fader (dB)", juce::NormalisableRange<float> (-36.0f, 36.0f, 0.01f), 0.0f));
+        params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "pw_write", 38 },  "Fader Moves", juce::StringArray { "Live", "Write automation" }, 0));
+        params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "pw_group", 38 },  "Pit Wall Link Group", juce::StringArray { "Off", "A", "B", "C", "D" }, 0));
+        params.push_back (std::make_unique<juce::AudioParameterBool>   (juce::ParameterID { "pw_scope", 38 },  "Send Readings To The Scope", false));
+    }
     // --- v11: Auto-Align (time + polarity between mics on the same source)
     params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "align_role", 11 }, "Auto-Align Role",
                           juce::StringArray { "Off", "Reference", "Align to reference" }, 0));
@@ -1080,6 +1104,7 @@ void SolutionAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlo
     bridgeLatencyNow = bridgeLatency();
     if (moduleId == SolutionDSP::ModuleId::Land) landCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock));
     if (moduleId == SolutionDSP::ModuleId::Loft) loftCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock));
+    if (moduleId == SolutionDSP::ModuleId::PitWall) { pitWallCore.prepare (sampleRate); pwApplyLock.store (true); pwPrevLearn = false; pwLastBar = -1; pwVuIn = pwVuOut = 0.0; }   // the locked SET gain comes back
     if (moduleId == SolutionDSP::ModuleId::Innerspace) innerspaceCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock));
     if (moduleId == SolutionDSP::ModuleId::Orbit) orbitCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock));
     if (moduleId == SolutionDSP::ModuleId::Void) { voidCore.prepare (sampleRate, juce::jmax (16, samplesPerBlock)); voidHash = -1; updateVoidRoom(); }
@@ -1793,6 +1818,7 @@ void SolutionAudioProcessor::processStereoCoreAwake (juce::AudioBuffer<float>& b
             stageAct[1].store (a.sub, std::memory_order_relaxed); stageAct[2].store (-a.shelfDb, std::memory_order_relaxed); stageAct[3].store (a.side, std::memory_order_relaxed);
         }
         if (safeOn && autoSafeLastPad < 0.999f) buffer.applyGain (1.0f / autoSafeLastPad);          // Auto Safe make-up
+        if (moduleId == SolutionDSP::ModuleId::PitWall) runPitWall (buffer, numSamples);           // The Pit Wall: one plain fader
         if (! p.tapeCalTone)      // neural Character (only does anything once a model is chosen)
         {
             character.process (buffer.getWritePointer (0), buffer.getWritePointer (1), numSamples,
@@ -2524,6 +2550,17 @@ void SolutionAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("cues", cueList.toString(), nullptr);
     state.setProperty ("traj", trajectory.toString(), nullptr);
     if (moduleId == SolutionDSP::ModuleId::Bridge) { if (auto x = bridge.toXml()) state.setProperty ("bridge", x->toString (juce::XmlElement::TextFormat().singleLine()), nullptr); }
+    if (moduleId == SolutionDSP::ModuleId::PitWall)
+    {   // the locked SET gain, the painted freeze spots and the per-bar levels travel with the session
+        state.setProperty ("pwLocked", pwLockedA.load(), nullptr);
+        state.setProperty ("pwGain", (double) pwLockedDbA.load(), nullptr);
+        state.setProperty ("pwFreeze", pwFreezeText, nullptr);
+        juce::StringArray bars;
+        for (int i = 0; i < juce::jmin (pwMaxBars, pwBarsUsed.load()); ++i)
+            if (pwBarIn[(size_t) i].load() > -119.0f)
+                bars.add (juce::String (i) + ":" + juce::String (pwBarIn[(size_t) i].load(), 1) + ":" + juce::String (pwBarOut[(size_t) i].load(), 1));
+        state.setProperty ("pwBars", bars.joinIntoString (","), nullptr);
+    }
     state.setProperty ("preset", presets.getCurrentPresetName(), nullptr);
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
     copyXmlToBinary (*xml, destData);
@@ -2579,6 +2616,20 @@ void SolutionAudioProcessor::setStateInformation (const void* data, int sizeInBy
             { if (! alive.lock()) return; crateLoadVocalFile (vf, "ppq:" + juce::String (vp, 6), von ? 1 : 0); crateTakeOn.store (von); crateTakePpq.store (vp); crateTakeSave(); });
     }
     if (isCrate()) { const auto bp = apvts.state.getProperty ("crateBeat").toString(); if (bp.isNotEmpty()) juce::MessageManager::callAsync ([this, bp, alive = std::weak_ptr<bool> (crateAlive)] { if (alive.lock()) cratePlay (bp, true); }); }
+    if (moduleId == SolutionDSP::ModuleId::PitWall)
+    {   // wakes up locked and asleep, exactly where it was
+        pitSetLockedGain ((bool) apvts.state.getProperty ("pwLocked", false), (float) (double) apvts.state.getProperty ("pwGain", 0.0));
+        pitSetFreezeSpots (apvts.state.getProperty ("pwFreeze").toString());
+        pitClearBars();
+        int used = 0;
+        for (auto& t : juce::StringArray::fromTokens (apvts.state.getProperty ("pwBars").toString(), ",", ""))
+        {
+            auto f = juce::StringArray::fromTokens (t, ":", ""); if (f.size() != 3) continue;
+            const int i = f[0].getIntValue(); if (! juce::isPositiveAndBelow (i, pwMaxBars)) continue;
+            pwBarIn[(size_t) i] = f[1].getFloatValue(); pwBarOut[(size_t) i] = f[2].getFloatValue(); used = juce::jmax (used, i + 1);
+        }
+        pwBarsUsed = used;
+    }
     publishMatrixRoutes();
     if (moduleId == SolutionDSP::ModuleId::Bridge)
     {
@@ -3565,4 +3616,229 @@ juce::var SolutionAudioProcessor::crateDjStatus() const
     o->setProperty ("rec", crateDjWriter != nullptr); o->setProperty ("recSec", preparedSampleRate > 0 ? (double) crateDjRecSamples.load() / preparedSampleRate : 0.0);
     o->setProperty ("out", crateDj.outLevel.load());
     return juce::var (o);
+}
+
+// ===================== The Pit Wall: automatic gain staging =====================
+void SolutionAudioProcessor::runPitWall (juce::AudioBuffer<float>& buffer, int numSamples)
+{
+    using PW = SolutionDSP::PitWallCore;
+    if (pwApplyLock.exchange (false, std::memory_order_acquire))          // restored session / prepare: wake up locked
+    {
+        if (pwLockedA.load()) pitWallCore.setLockedGain (pwLockedDbA.load()); else pitWallCore.release();
+    }
+    if (pwClearReq.exchange (false)) { pwLastBar = -1; pwBarInSum.fill (0.0); pwBarOutSum.fill (0.0); pwBarCount.fill (0.0); }
+
+    PW::Params p;
+    p.on = pv ("pw_on") > 0.5f;
+    p.mode = pv ("pw_mode") > 0.5f ? PW::Mode::Ride : PW::Mode::Set;
+    p.targetDb = pv ("pw_target"); p.ceilingDb = pv ("pw_ceiling"); p.gateDb = pv ("pw_gate");
+    const auto& sp = PW::speeds();
+    const int si = juce::jlimit (0, (int) sp.size() - 1, (int) pv ("pw_speed"));
+    if (si == (int) sp.size() - 1) { p.dbPerSec = pv ("pw_custom_speed"); p.lookSec = pv ("pw_look"); }    // Custom
+    else { p.dbPerSec = sp[(size_t) si].dbPerSec; p.lookSec = sp[(size_t) si].lookSec; }
+    p.rangeDb = pv ("pw_range"); p.trimDb = pv ("pw_trim");
+    p.learn = pv ("pw_learn") > 0.5f;
+    if ((int) p.mode != pwPrevMode)
+    {   // back to SET: the locked gain (or a flat fader if nothing was learned yet), never a leftover RIDE position
+        if (p.mode == PW::Mode::Set && pwPrevMode >= 0) { if (pwLockedA.load()) pitWallCore.setLockedGain (pwLockedDbA.load()); else pitWallCore.release(); }
+        pwPrevMode = (int) p.mode;
+    }
+
+    // Where we are in the song (bars from the host's PPQ and time signature): per-section levels + freeze spots.
+    int bar = -1;
+    if (auto* ph = getPlayHead())
+        if (auto pos = ph->getPosition())
+            if (pos->getIsPlaying())
+                if (auto q = pos->getPpqPosition())
+                {
+                    double beatsPerBar = 4.0;
+                    if (auto ts = pos->getTimeSignature()) beatsPerBar = ts->numerator * 4.0 / std::max (1, ts->denominator);
+                    if (*q >= 0.0) bar = (int) std::floor (*q / std::max (0.25, beatsPerBar) + 1e-9);
+                }
+    const bool inSpot = juce::isPositiveAndBelow (bar, pwMaxBars) && pwFreezeBar[(size_t) bar].load (std::memory_order_relaxed);
+    p.freeze = pv ("pw_freeze") > 0.5f || inSpot;
+    pwFrozenNow.store (p.freeze, std::memory_order_relaxed); pwBarNow.store (bar, std::memory_order_relaxed);
+
+    // Link group: level from the whole group (sum of mean squares, loudest peak), so the kit keeps its balance.
+    const int group = (int) pv ("pw_group");
+    if (rackSlot >= 0 && group > 0)
+    {
+        double ms = 0.0; float pk = 0.0f;
+        if (rackLinkBus->pitGroupLevel (group, rackSlot, ms, pk) > 0) { p.grouped = true; p.groupOtherMs = ms; p.groupOtherPeak = pk; }
+    }
+
+    float* L = buffer.getWritePointer (0);
+    float* R = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : nullptr;      // mono: one channel
+    auto blockMs = [&]
+    {
+        double s = 0.0;
+        for (int i = 0; i < numSamples; ++i) { s += (double) L[i] * L[i]; if (R != nullptr) s += (double) R[i] * R[i]; }
+        return s / ((double) numSamples * (R != nullptr ? 2.0 : 1.0));
+    };
+    const double inMs = blockMs();
+    pitWallCore.process (L, R, numSamples, p);
+    const double outMs = blockMs();
+
+    // LEVEL IT released: lock what it learned (a too-short listen keeps the previous lock).
+    if (pwPrevLearn && ! p.learn)
+    {
+        if (pitWallCore.finishLearning()) { pwLockedDbA.store (pitWallCore.getLearnedDb()); pwLockedA.store (true); pwLearnShort.store (false); }
+        else { pwLearnShort.store (true); if (pwLockedA.load()) pitWallCore.setLockedGain (pwLockedDbA.load()); else if (p.mode == PW::Mode::Set) pitWallCore.release(); }
+    }
+    if (p.learn && ! pwPrevLearn) pwLearnShort.store (false);
+    pwPrevLearn = p.learn;
+
+    // VU-style meters (300 ms) that keep running while the unit sleeps.
+    const double a = std::exp (-(double) numSamples / (0.3 * std::max (1.0, preparedSampleRate)));
+    pwVuIn = a * pwVuIn + (1.0 - a) * inMs; pwVuOut = a * pwVuOut + (1.0 - a) * outMs;
+    pwInNow.store (PW::rmsToDb (pwVuIn), std::memory_order_relaxed); pwOutNow.store (PW::rmsToDb (pwVuOut), std::memory_order_relaxed);
+    pwGainNow.store (p.on ? pitWallCore.getGainDb() : 0.0f, std::memory_order_relaxed);
+    pwPeakNow.store (pitWallCore.getPeakDb(), std::memory_order_relaxed);
+    pwAsleepNow.store (pitWallCore.isAsleep(), std::memory_order_relaxed);
+
+    // Per-section view: in / out RMS of every bar (playing a bar again records it again).
+    if (juce::isPositiveAndBelow (bar, pwMaxBars))
+    {
+        const auto b = (size_t) bar;
+        if (bar != pwLastBar) { pwBarInSum[b] = pwBarOutSum[b] = pwBarCount[b] = 0.0; pwLastBar = bar; }
+        pwBarInSum[b] += inMs * numSamples; pwBarOutSum[b] += outMs * numSamples; pwBarCount[b] += numSamples;
+        pwBarIn[b].store (PW::rmsToDb (pwBarInSum[b] / pwBarCount[b]), std::memory_order_relaxed);
+        pwBarOut[b].store (PW::rmsToDb (pwBarOutSum[b] / pwBarCount[b]), std::memory_order_relaxed);
+        if (bar + 1 > pwBarsUsed.load (std::memory_order_relaxed)) pwBarsUsed.store (bar + 1, std::memory_order_relaxed);
+    }
+    else pwLastBar = -1;
+
+    if (rackSlot >= 0)
+    {
+        auto& me = rackLinkBus->slots[(size_t) rackSlot];
+        me.pwOn.store (p.on, std::memory_order_relaxed); me.pwGroup.store (group, std::memory_order_relaxed);
+        me.pwMs.store (pitWallCore.getLongMs(), std::memory_order_relaxed); me.pwPeak.store (pitWallCore.getGuardPeak(), std::memory_order_relaxed);
+        me.pwGainDb.store (pwGainNow.load (std::memory_order_relaxed), std::memory_order_relaxed);
+        me.pwRmsDb.store (pwInNow.load (std::memory_order_relaxed), std::memory_order_relaxed);
+        me.pwOutRmsDb.store (pwOutNow.load (std::memory_order_relaxed), std::memory_order_relaxed);
+        me.pwLocked.store (pitWallCore.isLocked(), std::memory_order_relaxed);
+        me.pwLearning.store (p.on && p.learn && p.mode == PW::Mode::Set, std::memory_order_relaxed);
+        me.pwRide.store (p.mode == PW::Mode::Ride, std::memory_order_relaxed);
+        me.pwScope.store (pv ("pw_scope") > 0.5f, std::memory_order_relaxed);
+    }
+}
+
+void SolutionAudioProcessor::pitTick()
+{
+    if (rackSlot >= 0)
+    {   // LEVEL ALL from the brain (the first Pit Wall in the session)
+        const int r = rackLinkBus->slots[(size_t) rackSlot].pwLevelRequest.exchange (0);
+        if (r == 1) setParamReal ("pw_learn", 1.0f);
+        else if (r == 2) setParamReal ("pw_learn", 0.0f);
+    }
+    // Write automation: while the host plays, the fader moves go into "Pit Wall Fader (dB)" with a touch gesture
+    // held open, so the DAW records them as automation. Stopping (or Live) lets go of the gesture.
+    auto* fader = apvts.getParameter ("pw_fader");
+    if (fader == nullptr) return;
+    const bool write = (int) apvts.getRawParameterValue ("pw_write")->load() == 1 && hostPlaying.load (std::memory_order_relaxed);
+    if (write)
+    {
+        const float norm = fader->convertTo0to1 (juce::jlimit (-36.0f, 36.0f, pwGainNow.load()));
+        if (! pwWriting) { fader->beginChangeGesture(); pwWriting = true; }
+        if (std::abs (norm - fader->getValue()) > 1.0e-5f) fader->setValueNotifyingHost (norm);
+    }
+    else if (pwWriting) { fader->endChangeGesture(); pwWriting = false; }
+}
+
+void SolutionAudioProcessor::pitLevelAll()
+{
+    auto& bus = *rackLinkBus;
+    bool anyListening = false;
+    for (auto& s : bus.slots)
+        if (s.active.load() && s.moduleId.load() == (int) SolutionDSP::ModuleId::PitWall && s.pwLearning.load()) anyListening = true;
+    const int req = anyListening ? 2 : 1;                       // first press: everyone listens; second press: everyone locks
+    for (auto& s : bus.slots)
+        if (s.active.load() && s.moduleId.load() == (int) SolutionDSP::ModuleId::PitWall) s.pwLevelRequest.store (req);
+    pitTick();                                                  // this instance answers straight away
+}
+
+void SolutionAudioProcessor::pitSetFreezeSpots (const juce::String& ranges)
+{
+    std::array<bool, pwMaxBars> on {};
+    juce::StringArray clean;
+    for (auto& t : juce::StringArray::fromTokens (ranges, ",", ""))
+    {
+        const int a = t.upToFirstOccurrenceOf ("-", false, false).trim().getIntValue();
+        const int b = t.containsChar ('-') ? t.fromFirstOccurrenceOf ("-", false, false).trim().getIntValue() : a;
+        const int lo = juce::jlimit (1, pwMaxBars, juce::jmin (a, b)), hi = juce::jlimit (1, pwMaxBars, juce::jmax (a, b));
+        if (a <= 0 && b <= 0) continue;
+        for (int i = lo; i <= hi; ++i) on[(size_t) (i - 1)] = true;
+    }
+    for (int i = 0; i < pwMaxBars; ++i)                          // store as tidy merged ranges
+    {
+        pwFreezeBar[(size_t) i].store (on[(size_t) i]);
+        if (on[(size_t) i] && (i == 0 || ! on[(size_t) (i - 1)]))
+        {
+            int j = i; while (j + 1 < pwMaxBars && on[(size_t) (j + 1)]) ++j;
+            clean.add (juce::String (i + 1) + "-" + juce::String (j + 1));
+        }
+    }
+    pwFreezeText = clean.joinIntoString (",");
+}
+
+void SolutionAudioProcessor::pitClearBars()
+{
+    for (int i = 0; i < pwMaxBars; ++i) { pwBarIn[(size_t) i] = -120.0f; pwBarOut[(size_t) i] = -120.0f; }
+    pwBarsUsed = 0; pwClearReq = true;
+}
+
+juce::var SolutionAudioProcessor::pitWallJson (bool withBars) const
+{
+    auto r1 = [] (float v) { return std::round (v * 10.0f) / 10.0f; };
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("gain", r1 (pwGainNow.load())); o->setProperty ("in", r1 (pwInNow.load())); o->setProperty ("out", r1 (pwOutNow.load()));
+    o->setProperty ("peak", r1 (pwPeakNow.load()));
+    o->setProperty ("locked", pwLockedA.load()); o->setProperty ("lockedDb", r1 (pwLockedDbA.load()));
+    o->setProperty ("asleep", pwAsleepNow.load()); o->setProperty ("frozen", pwFrozenNow.load()); o->setProperty ("short", pwLearnShort.load());
+    o->setProperty ("bar", pwBarNow.load()); o->setProperty ("writing", pwWriting);
+    o->setProperty ("slot", rackSlot);
+    const int brain = rackLinkBus->firstPitWallSlot();
+    o->setProperty ("brain", brain >= 0 && brain == rackSlot);
+    if (brain >= 0 && brain == rackSlot)
+    {   // the session table: every Pit Wall track
+        juce::Array<juce::var> rows; bool anyListening = false;
+        for (int i = 0; i < SolutionDSP::RackLinkBus::maxSlots; ++i)
+        {
+            const auto& s = rackLinkBus->slots[(size_t) i];
+            if (! s.active.load() || s.moduleId.load() != (int) SolutionDSP::ModuleId::PitWall) continue;
+            auto* r = new juce::DynamicObject();
+            r->setProperty ("slot", i); r->setProperty ("name", s.trackName.isNotEmpty() ? s.trackName : juce::String ("Pit Wall ") + juce::String (i + 1));
+            r->setProperty ("in", r1 (s.pwRmsDb.load())); r->setProperty ("out", r1 (s.pwOutRmsDb.load())); r->setProperty ("gain", r1 (s.pwGainDb.load()));
+            r->setProperty ("on", s.pwOn.load()); r->setProperty ("locked", s.pwLocked.load()); r->setProperty ("learning", s.pwLearning.load());
+            r->setProperty ("ride", s.pwRide.load()); r->setProperty ("group", s.pwGroup.load()); r->setProperty ("me", i == rackSlot);
+            anyListening = anyListening || s.pwLearning.load();
+            rows.add (juce::var (r));
+        }
+        o->setProperty ("table", rows); o->setProperty ("allListening", anyListening);
+    }
+    if (withBars)
+    {
+        juce::Array<juce::var> bi, bo;
+        const int used = juce::jmin (pwMaxBars, pwBarsUsed.load());
+        for (int i = 0; i < used; ++i) { bi.add (r1 (pwBarIn[(size_t) i].load())); bo.add (r1 (pwBarOut[(size_t) i].load())); }
+        o->setProperty ("barsIn", bi); o->setProperty ("barsOut", bo); o->setProperty ("freeze", pwFreezeText);
+    }
+    return juce::var (o);
+}
+
+juce::var SolutionAudioProcessor::pitScopeJson() const
+{
+    juce::Array<juce::var> rows;
+    auto r1 = [] (float v) { return std::round (v * 10.0f) / 10.0f; };
+    for (int i = 0; i < SolutionDSP::RackLinkBus::maxSlots; ++i)
+    {
+        const auto& s = rackLinkBus->slots[(size_t) i];
+        if (! s.active.load() || s.moduleId.load() != (int) SolutionDSP::ModuleId::PitWall || ! s.pwScope.load()) continue;
+        auto* r = new juce::DynamicObject();
+        r->setProperty ("name", s.trackName.isNotEmpty() ? s.trackName : juce::String ("Pit Wall ") + juce::String (i + 1));
+        r->setProperty ("in", r1 (s.pwRmsDb.load())); r->setProperty ("out", r1 (s.pwOutRmsDb.load())); r->setProperty ("gain", r1 (s.pwGainDb.load()));
+        r->setProperty ("locked", s.pwLocked.load()); r->setProperty ("ride", s.pwRide.load());
+        rows.add (juce::var (r));
+    }
+    return rows;
 }

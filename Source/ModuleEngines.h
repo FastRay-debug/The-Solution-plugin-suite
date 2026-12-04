@@ -15,7 +15,7 @@
 namespace SolutionDSP
 {
     // Crown and Chimera are original-design modules not (yet) built as plugins; their tuning is kept.
-    enum class ModuleId { Bunker, Stage, Land, Loft, Orbit, Bridge, Void, Anchor, Aether, Mosaic, Innerspace, Matrix, Scope, Crown, Chimera, Crate, Unknown };
+    enum class ModuleId { Bunker, Stage, Land, Loft, Orbit, Bridge, Void, Anchor, Aether, Mosaic, Innerspace, Matrix, Scope, Crown, Chimera, Crate, PitWall, Unknown };
 
     inline ModuleId moduleIdFromName (const char* name)
     {
@@ -25,7 +25,8 @@ namespace SolutionDSP
             { "TheVoid", ModuleId::Void },     { "TheAnchor", ModuleId::Anchor }, { "TheAether", ModuleId::Aether },
             { "TheMosaic", ModuleId::Mosaic }, { "Innerspace", ModuleId::Innerspace },
             { "TheMatrix", ModuleId::Matrix }, { "TheScope", ModuleId::Scope },
-            { "TheCrown", ModuleId::Crown },   { "Chimera", ModuleId::Chimera }, { "TheCrate", ModuleId::Crate } };
+            { "TheCrown", ModuleId::Crown },   { "Chimera", ModuleId::Chimera }, { "TheCrate", ModuleId::Crate },
+            { "ThePitWall", ModuleId::PitWall } };
         for (const auto& [n, id] : table)
             if (std::strcmp (n, name) == 0)
                 return id;
@@ -36,7 +37,7 @@ namespace SolutionDSP
     {
         static constexpr const char* names[] = { "The Bunker", "The Stage", "The Land", "The Loft", "The Orbit", "The Bridge",
                                                  "The Void", "The Anchor", "The Aether", "The Mosaic", "Innerspace", "The Matrix", "The Scope",
-                                                 "The Crown", "Chimera", "The Crate", "Unknown" };
+                                                 "The Crown", "Chimera", "The Crate", "The Pit Wall", "Unknown" };
         return names[std::clamp (static_cast<int> (id), 0, static_cast<int> (ModuleId::Unknown))];
     }
 
@@ -105,6 +106,15 @@ namespace SolutionDSP
             }
             return false;
         }
+        // The Pit Wall (gain staging): readings for link groups, the session table ("the brain") and The Scope.
+        std::atomic<bool>  pwOn { false };               // a Pit Wall with its unit on
+        std::atomic<int>   pwGroup { 0 };                // 0 = not linked, 1-4 = link groups A-D
+        std::atomic<double> pwMs { 0.0 };                // long-window mean square of its input (linear)
+        std::atomic<float> pwPeak { 0.0f };              // remembered input peak (linear)
+        std::atomic<float> pwGainDb { 0.0f }, pwRmsDb { -120.0f }, pwOutRmsDb { -120.0f };
+        std::atomic<bool>  pwLocked { false }, pwLearning { false }, pwRide { false };
+        std::atomic<int>   pwLevelRequest { 0 };         // from the brain's LEVEL ALL: 1 = start listening, 2 = lock it
+        std::atomic<bool>  pwScope { false };            // send its readings to The Scope's "Gain staging" list
         juce::String trackName;                       // message thread only
         juce::String historyText;                     // this instance's recent edits (EditHistory::toString), message thread only
         juce::String trajectoryText;                  // recorded 3D path for metadata export (Trajectory::toString), message thread only
@@ -141,6 +151,8 @@ namespace SolutionDSP
                     s.alignRole = 0; s.alignRingEnd = -1; s.alignRequest = false;
                     s.monitorMask = 0; s.monitorOffRequest = false;
                     s.posAz = 0.0f; s.posEl = 0.0f; s.posDist = 2.0f; s.posWidth = 1.0f; s.toneHz = 1000.0f; s.creature = 0; s.dialogueSource = false; s.voice = 0.0f; s.panicRequest = false; s.overloads = 0; s.errors = 0; s.latency = 0; s.dqsLevel = 0;
+                    s.pwOn = false; s.pwGroup = 0; s.pwMs = 0.0; s.pwPeak = 0.0f; s.pwGainDb = 0.0f; s.pwRmsDb = -120.0f; s.pwOutRmsDb = -120.0f;
+                    s.pwLocked = false; s.pwLearning = false; s.pwRide = false; s.pwLevelRequest = 0; s.pwScope = false;
                     for (auto& q : s.reqParam) q = -1;
                     return i;
                 }
@@ -170,6 +182,28 @@ namespace SolutionDSP
                     && s.group.load (std::memory_order_relaxed) == group)
                     for (size_t b = 0; b < out.size(); ++b) out[b] = std::max (out[b], s.bandDb[b].load (std::memory_order_relaxed));
             }
+        }
+
+        // The Pit Wall link group: the other members' summed mean square and loudest peak. Returns how many there are.
+        int pitGroupLevel (int group, int excludeSlot, double& msSum, float& peakMax) const
+        {
+            msSum = 0.0; peakMax = 0.0f; int n = 0;
+            if (group <= 0) return 0;
+            for (int i = 0; i < maxSlots; ++i)
+            {
+                const auto& s = slots[(size_t) i];
+                if (i == excludeSlot || ! s.active.load (std::memory_order_relaxed) || s.moduleId.load (std::memory_order_relaxed) != (int) ModuleId::PitWall
+                    || ! s.pwOn.load (std::memory_order_relaxed) || s.pwGroup.load (std::memory_order_relaxed) != group) continue;
+                msSum += s.pwMs.load (std::memory_order_relaxed); peakMax = std::max (peakMax, s.pwPeak.load (std::memory_order_relaxed)); ++n;
+            }
+            return n;
+        }
+        // The brain: the first Pit Wall in the session (lowest slot) shows the session table and LEVEL ALL.
+        int firstPitWallSlot() const
+        {
+            for (int i = 0; i < maxSlots; ++i)
+                if (slots[(size_t) i].active.load (std::memory_order_relaxed) && slots[(size_t) i].moduleId.load (std::memory_order_relaxed) == (int) ModuleId::PitWall) return i;
+            return -1;
         }
 
         // Loudest duck key among the *other* sources in a group (0..1).

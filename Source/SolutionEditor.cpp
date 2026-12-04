@@ -400,6 +400,14 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
                emitToViews ("voidState", audioProcessor.voidJson());
            })
            .withEventListener ("bridge", [this] (const juce::var& d) { handleBridge (d); })
+           .withEventListener ("pitWall", [this] (const juce::var& d)
+           {   // The Pit Wall: LEVEL ALL (the brain), painted freeze spots, clear the per-section view
+               const auto cmd = d.getProperty ("cmd", {}).toString();
+               if (cmd == "levelAll") audioProcessor.pitLevelAll();
+               else if (cmd == "freeze") audioProcessor.pitSetFreezeSpots (d.getProperty ("ranges", {}).toString());
+               else if (cmd == "clearBars") audioProcessor.pitClearBars();
+               emitToViews ("pitWallState", audioProcessor.pitWallJson (true));
+           })
            .withEventListener ("foley", [this] (const juce::var& d)
            {
                SolutionDSP::FoleySynth::Control c;
@@ -1640,6 +1648,8 @@ void SolutionAudioProcessorEditor::timerCallback()
     payload->setProperty ("dialogueSources", audioProcessor.dialogueSources.load());
     payload->setProperty ("anchorDist", std::round (audioProcessor.anchorDistPct.load() * 10.0f) / 10.0f);
     payload->setProperty ("loftSmooth", std::round (audioProcessor.loftSmoothRed.load() * 100.0f) / 100.0f);
+    if (audioProcessor.isPitWall()) payload->setProperty ("pit", audioProcessor.pitWallJson (frameCounter % 15 == 0));   // bars 4x a second
+    if (audioProcessor.getModuleId() == SolutionDSP::ModuleId::Scope && frameCounter % 6 == 0) payload->setProperty ("pitScope", audioProcessor.pitScopeJson());
     payload->setProperty ("innerOn", audioProcessor.innerspaceCore.active());
     payload->setProperty ("anchorCrest", std::round (audioProcessor.anchorCrestLost.load() * 10.0f) / 10.0f);
     payload->setProperty ("anchorVerdict", audioProcessor.anchorVerdict.load());

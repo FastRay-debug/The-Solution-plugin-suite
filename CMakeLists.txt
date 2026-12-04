@@ -493,7 +493,7 @@ function(add_solution_module TARGET_NAME PLUGIN_CODE PRODUCT_NAME CLAP_ID)
     )
 endfunction()
 
-# 3. Register all 13 consolidated modules (12 core + The Scope master meter)
+# 3. Register all 15 modules (12 core + The Scope master meter + The Crate + The Pit Wall gain staging)
 add_solution_module(TheBunker  Bnk1 "The Bunker"  "com.fastraymedia.thesolution.thebunker")
 add_solution_module(TheStage   Stg1 "The Stage"   "com.fastraymedia.thesolution.thestage")
 add_solution_module(TheLand    Lnd1 "The Land"    "com.fastraymedia.thesolution.theland")
@@ -508,6 +508,7 @@ add_solution_module(Innerspace Inn1 "Innerspace"  "com.fastraymedia.thesolution.
 add_solution_module(TheMatrix  Mtx1 "The Matrix"  "com.fastraymedia.thesolution.thematrix")
 add_solution_module(TheScope   Scp1 "The Scope"   "com.fastraymedia.thesolution.thescope")
 add_solution_module(TheCrate   Crt1 "The Crate"   "com.fastraymedia.thesolution.thecrate")
+add_solution_module(ThePitWall Ptw1 "The Pit Wall" "com.fastraymedia.thesolution.thepitwall")
 
 # 3b. The Solution Utility - standalone Diagnostic Utility (system + every Solution plugin in every DAW)
 juce_add_gui_app(SolutionUtility

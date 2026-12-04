@@ -23,7 +23,7 @@ set "CLEAN_BEFORE=OFF"
 set "AUTO_INSTALL=ON"
 set "BUILD_EXE=ON"
 set "PICK=0"
-set "PICK_LABEL=ALL 14 MODULES"
+set "PICK_LABEL=ALL 15 MODULES"
 
 set "M1=TheBunker"  & set "N1=The Bunker"
 set "M2=TheStage"   & set "N2=The Stage"
@@ -39,6 +39,7 @@ set "M11=Innerspace"& set "N11=Innerspace"
 set "M12=TheMatrix" & set "N12=The Matrix"
 set "M13=TheScope"  & set "N13=The Scope"
 set "M14=TheCrate"  & set "N14=The Crate"
+set "M15=ThePitWall" & set "N15=The Pit Wall"
 
 :: Silent Pre-Flight Dependency Scan
 set "NEED_CMAKE=0"
@@ -93,7 +94,7 @@ if /i "%BUILD_EXE%"=="ON" set "CHK_E=[x] ON "
 
 cls
 echo ============================================================
-echo   The Solution Suite - Configure ^& Run ^(14 Modules^)
+echo   The Solution Suite - Configure ^& Run ^(15 Modules^)
 echo ============================================================
 echo   PRE-FLIGHT DEPS : %DEP_STATUS%
 echo.
@@ -107,13 +108,13 @@ echo     [E]  %CHK_E%  Build Standalone The_Solution_Suite_Setup.exe ^(Inno Setu
 echo.
 echo   BUILD TARGETS ^(Selected: ^>^> %PICK_LABEL% ^<^<^):
 echo   ------------------------------------------------------------
-for /L %%I in (1,1,14) do (
+for /L %%I in (1,1,15) do (
     set "ST=NOT INSTALLED"
     if exist "%VST3_SYS%\!N%%I!.vst3" set "ST=INSTALLED"
     echo     %%I. !N%%I!  - !ST!
 )
 echo   ------------------------------------------------------------
-echo   Change Targets: [0] All 14  [M] Missing Only  [1-14 / 1,2,14]
+echo   Change Targets: [0] All 15  [M] Missing Only  [1-15 / 1,2,15]
 echo                   [I] Gather/Install Only ^(No Compile^)
 echo   Other:          [X] Clean "The Solution\"   [Q] Quit
 echo   ============================================================
@@ -122,7 +123,7 @@ echo   Step 2: Press [R] or [ENTER] to RUN everything with no prompts!
 echo ============================================================
 echo.
 set "CMD="
-set /p CMD="Toggle (D/T/C/A/E), Target (0/M/1-14/I), or [ENTER]/R to RUN: "
+set /p CMD="Toggle (D/T/C/A/E), Target (0/M/1-15/I), or [ENTER]/R to RUN: "
 
 if "%CMD%"=="" goto :run_all
 if /i "%CMD%"=="R" goto :run_all
@@ -140,7 +141,7 @@ if /i "%CMD%"=="I" (
 )
 if /i "%CMD%"=="0" (
     set "PICK=0"
-    set "PICK_LABEL=ALL 14 MODULES"
+    set "PICK_LABEL=ALL 15 MODULES"
     goto :config_menu
 )
 if /i "%CMD%"=="M" (
@@ -239,7 +240,7 @@ if "%PICK%"=="0" (
     set "BUILD_ALL=1"
     set "FIRST_EXE=The Stage.exe"
 ) else if /i "%PICK%"=="M" (
-    for /L %%I in (1,1,14) do (
+    for /L %%I in (1,1,15) do (
         if not exist "%VST3_SYS%\!N%%I!.vst3" (
             set "TARGETS=!TARGETS! !M%%I!_VST3 !M%%I!_CLAP !M%%I!_Standalone"
             if "%HAS_AAX%"=="1" set "TARGETS=!TARGETS! !M%%I!_AAX"
@@ -293,9 +294,9 @@ copy /Y "UI\skins\*.jpg" "%LOCAL_DIR%\Skins\" >nul
 
 set /a COUNT=0
 if "%INST_ARG%"=="0" (
-    for /L %%I in (1,1,14) do call :copy_one "!N%%I!"
+    for /L %%I in (1,1,15) do call :copy_one "!N%%I!"
 ) else if /i "%INST_ARG%"=="M" (
-    for /L %%I in (1,1,14) do (
+    for /L %%I in (1,1,15) do (
         if not exist "%VST3_SYS%\!N%%I!.vst3" call :copy_one "!N%%I!"
     )
 ) else (

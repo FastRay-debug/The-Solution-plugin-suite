@@ -401,6 +401,25 @@ public:
     std::atomic<double> hostBpm { 120.0 };
     std::atomic<float> anchorDistPct { 0.0f }, anchorCrestLost { 0.0f };
     std::atomic<float> loftSmoothRed { 0.0f };          // The Loft: how hard Smooth is holding the air back (0..1)
+    // ---- The Pit Wall: automatic gain staging (a plain fader the plug-in rides for you)
+    bool isPitWall() const { return moduleId == SolutionDSP::ModuleId::PitWall; }
+    static constexpr int pwMaxBars = 512;                         // per-section view: up to 512 bars
+    void runPitWall (juce::AudioBuffer<float>& buffer, int numSamples);                 // audio thread
+    void pitTick();                                               // message thread, 20 Hz: LEVEL ALL requests + automation write
+    juce::var pitWallJson (bool withBars) const;                  // message thread: readings, session table, bars, freeze spots
+    juce::var pitScopeJson() const;                               // message thread: every Pit Wall feeding The Scope
+    void pitLevelAll();                                           // the brain: every Pit Wall starts listening; pressed again, they all lock
+    void pitSetFreezeSpots (const juce::String& ranges);          // "3-6,12-12" (1-based bars, inclusive)
+    juce::String pitFreezeSpots() const { return pwFreezeText; }
+    void pitClearBars();
+    void pitSetLockedGain (bool locked, float db) { pwLockedA.store (locked && std::isfinite (db)); pwLockedDbA.store (db); pwApplyLock.store (true, std::memory_order_release); }
+    bool pitLocked() const { return pwLockedA.load(); }
+    float pitLockedDb() const { return pwLockedDbA.load(); }
+    std::atomic<float> pwGainNow { 0.0f }, pwInNow { -120.0f }, pwOutNow { -120.0f }, pwPeakNow { -120.0f };
+    std::atomic<bool> pwAsleepNow { false }, pwFrozenNow { false }, pwLearnShort { false };
+    std::atomic<int> pwBarNow { -1 }, pwBarsUsed { 0 };
+    std::array<std::atomic<float>, pwMaxBars> pwBarIn, pwBarOut;   // dBFS RMS per bar (-120 = nothing recorded)
+    std::array<std::atomic<bool>, pwMaxBars> pwFreezeBar;          // painted freeze spots
     std::atomic<int> anchorVerdict { -1 };
     std::atomic<float> bunkerShelfDb { 0.0f };                 // the dynamic low tamer's current dip
     std::atomic<float> autoSafeHolding { 0.0f };               // how much drive Auto Safe Mode is holding back (0..1)
@@ -432,7 +451,7 @@ public:
 
     // Saved-state format version. Bump it and extend migrateState() whenever a
     // parameter is renamed, removed or changes range, so old sessions still load.
-    static constexpr int stateVersion = 37;  // v37: Crate CLEAN (AI) stems + stem cache  // v36: sleep when silent (idle_sleep)  // v35: Crate stems (drums / bass / vocal / music levels)  // v34: The Loft and Innerspace engines  // v33: The Crate beat swapper  // v32: surround / Atmos / ambisonic output  // v31: Foley from picture  // v30: sidechain over Rack Link  // v29: The Bridge plugin hosting  // v28: The Land outdoor acoustics  // v27: The Matrix modulation  // v26: The Orbit tube + Regen Throttle loop  // v25: The Void acoustic modeller  // v24: The Mosaic spectral morph  // v23: The Aether particle cloud + delay  // v22: The Anchor clipper suite  // v21: The Bunker core (sub synth, dynamic lows, split-core M/S)  // v20: Auto Safe Mode  // v19: AI Analyze (cues, emotional resonance)  // v18: dialogue ducking + transient shaper, v17: lookahead limiter, v16: Infrasonic Lift, v15: stage creature, v14: DQS  // v12: Safe Bounce, v13: 3D stage (distance, motion)  // v7 115 Hz notch, v8 Pro Tricks, v9 listening rooms, v10 Unmask, v11 Auto-Align
+    static constexpr int stateVersion = 38;  // v38: The Pit Wall (gain staging)  // v37: Crate CLEAN (AI) stems + stem cache  // v36: sleep when silent (idle_sleep)  // v35: Crate stems (drums / bass / vocal / music levels)  // v34: The Loft and Innerspace engines  // v33: The Crate beat swapper  // v32: surround / Atmos / ambisonic output  // v31: Foley from picture  // v30: sidechain over Rack Link  // v29: The Bridge plugin hosting  // v28: The Land outdoor acoustics  // v27: The Matrix modulation  // v26: The Orbit tube + Regen Throttle loop  // v25: The Void acoustic modeller  // v24: The Mosaic spectral morph  // v23: The Aether particle cloud + delay  // v22: The Anchor clipper suite  // v21: The Bunker core (sub synth, dynamic lows, split-core M/S)  // v20: Auto Safe Mode  // v19: AI Analyze (cues, emotional resonance)  // v18: dialogue ducking + transient shaper, v17: lookahead limiter, v16: Infrasonic Lift, v15: stage creature, v14: DQS  // v12: Safe Bounce, v13: 3D stage (distance, motion)  // v7 115 Hz notch, v8 Pro Tricks, v9 listening rooms, v10 Unmask, v11 Auto-Align
 
     // UI-only settings (e.g. chosen skin) saved with the session. Message thread only.
     juce::String getUiProperty (const juce::String& key) const { return apvts.state.getProperty ("ui_" + key).toString(); }
@@ -571,6 +590,17 @@ private:
     std::atomic<int> autoStageState { 0 };
     std::atomic<float> autoStageResultDb { -100.0f };
     double autoStageSum = 0.0; long long autoStageCount = 0;
+    // ---- The Pit Wall (audio thread unless noted)
+    std::atomic<bool> pwLockedA { false }, pwApplyLock { false }, pwClearReq { false };
+    std::atomic<float> pwLockedDbA { 0.0f };
+    bool pwPrevLearn = false;
+    int pwPrevMode = -1;
+    int pwLastBar = -1;
+    double pwVuIn = 0.0, pwVuOut = 0.0;
+    std::array<double, pwMaxBars> pwBarInSum {}, pwBarOutSum {}, pwBarCount {};
+    juce::String pwFreezeText;                                    // message thread
+    bool pwWriting = false;                                       // message thread: an automation-write gesture is open
+    struct PitClock : juce::Timer { std::function<void()> tick; void timerCallback() override { tick(); } } pitClock;
     // ---- The Crate
     SolutionDSP::Crate::CrateCore crateCore;
     std::unique_ptr<SolutionDSP::Crate::Library> crateLib, crateVocLib;

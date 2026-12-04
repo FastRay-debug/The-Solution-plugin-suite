@@ -54,7 +54,8 @@ static const std::pair<const char*, ModuleId> modules[] = {
     { "TheVoid", ModuleId::Void }, { "TheAnchor", ModuleId::Anchor }, { "TheAether", ModuleId::Aether },
     { "TheMosaic", ModuleId::Mosaic }, { "Innerspace", ModuleId::Innerspace },
     { "TheMatrix", ModuleId::Matrix }, { "TheScope", ModuleId::Scope },
-    { "TheCrown", ModuleId::Crown }, { "Chimera", ModuleId::Chimera }, { "TheCrate", ModuleId::Crate } };
+    { "TheCrown", ModuleId::Crown }, { "Chimera", ModuleId::Chimera }, { "TheCrate", ModuleId::Crate },
+    { "ThePitWall", ModuleId::PitWall } };
 
 static ProcessParams randomParams (std::mt19937& rng)
 {
@@ -2913,7 +2914,7 @@ static void testSleepAndLoad()
     std::printf ("Sleep when silent + suite load...\n");
     const double fs = 48000.0; const int bs = 256;
     const char* keys[] = { "TheBunker", "TheStage", "TheLand", "TheLoft", "TheOrbit", "TheBridge", "TheVoid", "TheAnchor", "TheAether",
-                           "TheMosaic", "Innerspace", "TheMatrix", "TheScope", "TheCrate" };
+                           "TheMosaic", "Innerspace", "TheMatrix", "TheScope", "TheCrate", "ThePitWall" };
     std::mt19937 rng (5); std::uniform_real_distribution<float> u (-0.3f, 0.3f);
     auto noise = [&] (juce::AudioBuffer<float>& b) { for (int c = 0; c < 2; ++c) for (int i = 0; i < b.getNumSamples(); ++i) b.setSample (c, i, u (rng)); };
     juce::MidiBuffer midi; int slept = 0; juce::StringArray who;
@@ -3303,6 +3304,97 @@ static void testPitWallCore()
       PitWallCore::Params p; const float g = PitWallCore::gainForBuffer (b, fs, p); const float expect = -18.0f - 20.0f * std::log10 (0.1f / std::sqrt (2.0f));
       std::printf ("  file: %+.2f dB (expected %+.2f)\n", g, expect); EXPECT (std::abs (g - expect) < 0.1f, "offline gain puts a file at -18 dBFS RMS");
       p.targetDb = -20.0f; EXPECT (std::abs (PitWallCore::gainForBuffer (b, fs, p) - (expect - 2.0f)) < 0.1f, "the -20 target is 2 dB lower"); }
+    // 7. link group (core): a loud and a quiet track level as one - both get the same fader move, so their balance stays
+    { std::vector<float> La, Ra, Lb, Rb; tone ((int) (6 * fs), 0.3f, La, Ra); tone ((int) (6 * fs), 0.05f, Lb, Rb);
+      PitWallCore a, b; a.prepare (fs); b.prepare (fs); PitWallCore::Params p; p.on = true; p.mode = PitWallCore::Mode::Ride; p.dbPerSec = 24.0f; p.ceilingDb = 0.0f;
+      for (int o = 0; o < (int) La.size(); o += 512)
+      {
+          const int n = std::min (512, (int) La.size() - o);
+          auto pa = p; pa.grouped = true; pa.groupOtherMs = b.getLongMs(); pa.groupOtherPeak = b.getGuardPeak();
+          auto pb = p; pb.grouped = true; pb.groupOtherMs = a.getLongMs(); pb.groupOtherPeak = a.getGuardPeak();
+          a.process (La.data() + o, Ra.data() + o, n, pa); b.process (Lb.data() + o, Rb.data() + o, n, pb);
+      }
+      const double sumMs = 0.3 * 0.3 / 2 + 0.05 * 0.05 / 2, want = -18.0 - 10.0 * std::log10 (sumMs);
+      std::printf ("  link group: loud track %+.2f dB, quiet track %+.2f dB (group needs %+.2f)\n", a.getGainDb(), b.getGainDb(), want);
+      EXPECT (std::abs (a.getGainDb() - b.getGainDb()) < 0.1f, "a link group moves every fader the same (%.2f vs %.2f)", a.getGainDb(), b.getGainDb());
+      EXPECT (std::abs (a.getGainDb() - want) < 0.5, "the group levels from its combined level (%.2f, want %.2f)", a.getGainDb(), want); }
+}
+
+// The Pit Wall plug-in: the locked SET gain survives the session, link groups, LEVEL ALL, freeze spots by bar, per-bar levels.
+static void testPitWallPlugin()
+{
+    std::printf ("The Pit Wall plug-in: session keeps the locked gain, link groups, LEVEL ALL, freeze spots by bar\n");
+    const double fs = 48000.0; const int bs = 512;
+    juce::MidiBuffer midi;
+    auto fill = [&] (juce::AudioBuffer<float>& b, float amp, long long& ph) {
+        for (int i = 0; i < b.getNumSamples(); ++i) { const float v = amp * (float) std::sin (2 * juce::MathConstants<double>::pi * 330.0 * (double) (ph + i) / fs); b.setSample (0, i, v); b.setSample (1, i, v); }
+        ph += b.getNumSamples(); };
+    {   // pass-through until LEVEL IT, then SET learns, locks and the session brings it back asleep
+        SolutionAudioProcessor a ("ThePitWall"); a.prepareToPlay (fs, bs); juce::AudioBuffer<float> b (2, bs); long long ph = 0;
+        for (int k = 0; k < 40; ++k) { fill (b, 0.05f, ph); a.processBlock (b, midi); }
+        EXPECT (std::abs (a.pwGainNow.load()) < 0.01f, "SET does nothing until LEVEL IT is pressed (%.2f dB)", a.pwGainNow.load());
+        setParam (a, "pw_learn", 1.0f);
+        for (int k = 0; k < (int) (2.5 * fs / bs); ++k) { fill (b, 0.05f, ph); a.processBlock (b, midi); }
+        setParam (a, "pw_learn", 0.0f); fill (b, 0.05f, ph); a.processBlock (b, midi);
+        const float expect = -18.0f - 20.0f * std::log10 (0.05f / std::sqrt (2.0f));
+        std::printf ("  LEVEL IT: locked %+.2f dB (expected %+.2f)\n", a.pitLockedDb(), expect);
+        EXPECT (a.pitLocked() && std::abs (a.pitLockedDb() - expect) < 0.4f, "LEVEL IT locks the gain that hits -18 (%.2f)", a.pitLockedDb());
+        juce::MemoryBlock st; a.getStateInformation (st);
+        SolutionAudioProcessor r ("ThePitWall"); r.setStateInformation (st.getData(), (int) st.getSize()); r.prepareToPlay (fs, bs);
+        EXPECT (r.pitLocked() && std::abs (r.pitLockedDb() - a.pitLockedDb()) < 0.01f, "the locked gain is saved with the session");
+        for (int k = 0; k < 20; ++k) { fill (b, 0.2f, ph); r.processBlock (b, midi); }
+        EXPECT (r.pwAsleepNow.load(), "a restored SET wakes up locked and asleep");
+        EXPECT (std::abs (r.pwGainNow.load() - a.pitLockedDb()) < 0.05f, "restored SET applies the saved gain whatever comes in (%.2f)", r.pwGainNow.load());
+    }
+    {   // link group A: a loud and a quiet track ride together; LEVEL ALL reaches every Pit Wall in the session
+        SolutionAudioProcessor a ("ThePitWall"), b ("ThePitWall"); a.prepareToPlay (fs, bs); b.prepareToPlay (fs, bs);
+        for (auto* p : { &a, &b }) { setParam (*p, "pw_mode", 1.0f); setParam (*p, "pw_group", 1.0f); setParam (*p, "pw_speed", 7.0f); setParam (*p, "pw_custom_speed", 24.0f); setParam (*p, "pw_ceiling", 0.0f); }
+        juce::AudioBuffer<float> ba (2, bs), bb (2, bs); long long pa = 0, pb = 0;
+        for (int k = 0; k < (int) (6 * fs / bs); ++k) { fill (ba, 0.3f, pa); fill (bb, 0.05f, pb); a.processBlock (ba, midi); b.processBlock (bb, midi); }
+        std::printf ("  link group A: loud %+.2f dB, quiet %+.2f dB\n", a.pwGainNow.load(), b.pwGainNow.load());
+        EXPECT (std::abs (a.pwGainNow.load() - b.pwGainNow.load()) < 0.2f, "grouped Pit Walls keep the kit's balance (%.2f vs %.2f)", a.pwGainNow.load(), b.pwGainNow.load());
+        setParam (b, "pw_group", 0.0f);
+        for (int k = 0; k < (int) (6 * fs / bs); ++k) { fill (ba, 0.3f, pa); fill (bb, 0.05f, pb); a.processBlock (ba, midi); b.processBlock (bb, midi); }
+        EXPECT (b.pwGainNow.load() - a.pwGainNow.load() > 10.0f, "out of the group, each track levels on its own (%.2f vs %.2f)", a.pwGainNow.load(), b.pwGainNow.load());
+        // LEVEL ALL from the brain
+        for (auto* p : { &a, &b }) setParam (*p, "pw_mode", 0.0f);
+        SolutionAudioProcessor* brain = a.pitWallJson (false).getProperty ("brain", false) ? &a : &b;
+        EXPECT ((bool) brain->pitWallJson (false).getProperty ("brain", false), "the first Pit Wall in the session is the brain");
+        const auto table = brain->pitWallJson (false).getProperty ("table", {});
+        EXPECT (table.size() >= 2, "the brain's session table lists every Pit Wall (%d)", table.size());
+        brain->pitLevelAll(); a.pitTick(); b.pitTick();
+        EXPECT (a.apvts.getRawParameterValue ("pw_learn")->load() > 0.5f && b.apvts.getRawParameterValue ("pw_learn")->load() > 0.5f, "LEVEL ALL starts every Pit Wall listening");
+        for (int k = 0; k < (int) (2 * fs / bs); ++k) { fill (ba, 0.3f, pa); fill (bb, 0.05f, pb); a.processBlock (ba, midi); b.processBlock (bb, midi); }
+        brain->pitLevelAll(); a.pitTick(); b.pitTick();
+        fill (ba, 0.3f, pa); fill (bb, 0.05f, pb); a.processBlock (ba, midi); b.processBlock (bb, midi);
+        EXPECT (a.pitLocked() && b.pitLocked(), "LEVEL ALL pressed again locks every Pit Wall");
+    }
+    {   // freeze spots by bar + the per-section view (480 BPM 4/4: a bar is half a second)
+        struct PPQ : juce::AudioPlayHead { double q = 0.0; juce::Optional<PositionInfo> getPosition() const override
+            { PositionInfo p; p.setIsPlaying (true); p.setPpqPosition (q); p.setBpm (480.0); p.setTimeSignature (juce::AudioPlayHead::TimeSignature { 4, 4 }); return p; } } ph;
+        SolutionAudioProcessor a ("ThePitWall"); a.prepareToPlay (fs, bs); a.setPlayHead (&ph);
+        setParam (a, "pw_mode", 1.0f); setParam (a, "pw_speed", 7.0f); setParam (a, "pw_custom_speed", 24.0f);
+        a.pitSetFreezeSpots ("5-6");
+        EXPECT (a.pitFreezeSpots() == "5-6", "freeze spots are kept as bar ranges (%s)", a.pitFreezeSpots().toRawUTF8());
+        juce::AudioBuffer<float> b (2, bs); long long t = 0; float gainAtFreeze = 0.0f, drift = 0.0f;
+        for (int k = 0; k < (int) (4.0 * fs / bs); ++k)
+        {
+            ph.q = (double) t / fs * 8.0;                          // 480 BPM = 8 beats a second
+            const int bar = (int) (ph.q / 4.0);
+            fill (b, bar < 4 ? 0.05f : 0.2f, t); a.processBlock (b, midi);
+            if (bar == 4 && gainAtFreeze == 0.0f) gainAtFreeze = a.pwGainNow.load();
+            if (bar == 4 || bar == 5) drift = std::max (drift, std::abs (a.pwGainNow.load() - gainAtFreeze));
+        }
+        std::printf ("  freeze spot bars 5-6: fader held within %.3f dB; bar 1 in %.1f dBFS, bar 8 in %.1f dBFS\n", drift, a.pwBarIn[0].load(), a.pwBarIn[7].load());
+        EXPECT (drift < 0.05f, "a painted freeze spot holds the fader while the playhead is inside it (%.3f dB)", drift);
+        EXPECT (std::abs (a.pwBarIn[0].load() - (20.0f * std::log10 (0.05f / std::sqrt (2.0f)))) < 0.3f, "each bar's input level is recorded (%.1f)", a.pwBarIn[0].load());
+        EXPECT (a.pwBarOut[7].load() > a.pwBarIn[7].load() - 30.0f && a.pwBarsUsed.load() == 8, "every bar played shows up in the per-section view (%d)", a.pwBarsUsed.load());
+        juce::MemoryBlock st; a.getStateInformation (st);
+        SolutionAudioProcessor r ("ThePitWall"); r.setStateInformation (st.getData(), (int) st.getSize());
+        EXPECT (r.pitFreezeSpots() == "5-6" && r.pwFreezeBar[4].load() && ! r.pwFreezeBar[3].load(), "freeze spots are saved with the session");
+        EXPECT (r.pwBarsUsed.load() == 8 && std::abs (r.pwBarIn[0].load() - a.pwBarIn[0].load()) < 0.1f, "the per-section levels are saved with the session");
+        a.setPlayHead (nullptr);
+    }
 }
 
 static void testLoftCore()
@@ -3649,6 +3741,7 @@ int main()
     testCrateDj();
     testCrateAlign();
     testPitWallCore();
+    testPitWallPlugin();
     testLoftCore();
     testInnerspaceCore();
     std::printf ("\n%d checks, %d failed\n", checks, failures);

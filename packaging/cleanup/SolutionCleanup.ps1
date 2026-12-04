@@ -38,7 +38,7 @@ $Temp = Get-RealOrTestPath $env:TEMP
 $StartMenus = @((Get-RealOrTestPath "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"), (Get-RealOrTestPath "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"))
 
 $Names = @('The Bunker', 'The Stage', 'The Land', 'The Loft', 'The Orbit', 'The Bridge', 'The Void', 'The Anchor', 'The Aether',
-           'The Mosaic', 'Innerspace', 'The Matrix', 'The Scope', 'The Crate')
+           'The Mosaic', 'Innerspace', 'The Matrix', 'The Scope', 'The Crate', 'The Pit Wall')
 $Ours = @('Billet Audio', 'Fast Ray Media')          # "Billet Audio" also matches "Billet Audio Works"
 $Current = @('The Solution')                          # today's install folders: never touched
 
