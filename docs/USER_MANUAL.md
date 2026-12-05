@@ -416,7 +416,7 @@ Things to know (honestly):
   Studio.
 - **VR:** ENTER VR shows the 3D stage in a headset, using the system's OpenXR runtime. **Display / VR cycle:** **Ctrl+Alt+V**.
 - **Headset over Wi-Fi (Ctrl+Alt+Shift+V):** a standalone headset (for example a Quest headset) shows your tracks around you
-  in its own browser - no cable, no app. See below.
+  in its own browser - no cable, no app; it can also play / stop your DAW if you switch that on. See below.
 - **LAN DSP:** offload processing to another computer running Solution Utility.
 
 ### Headset over Wi-Fi (VR in the headset's own browser)
@@ -462,9 +462,36 @@ metres (0.5 to 40 m); the ring on the floor is 2 m.
 floor; **Shift**-drag (or a second finger) to raise or lower it; drag empty space to look around; wheel or pinch to zoom; click a
 track (or pick it in the list) for its controls; **Tab** = next track.
 
-**What it never does:** no sound goes to the headset, and it never touches play / stop or anything else in your DAW - it can only
-move tracks and turn each track's main controls (the same ones as in Simple view). You hear the mix in the studio as always.
-If you want sound on a device, The Crate's phone monitor (artist cue mix) plays in a browser too, about 0.3 s late.
+**Play / stop from the headset (off by default).** In the plug-in's Headset panel switch on **HEADSET PLAY / STOP**
+(**Ctrl+Alt+Shift+P**). It is off every time you open a session, and only a headset that opened *this* link (the token in the
+address, or the code) can use it. Then the page - in VR on the floating panel, and in the normal 3D view - has big buttons:
+**⏮** back to the start, **◀ BAR** / **BAR ▶** one bar back / on, and **▶ PLAY / ■ STOP**. In VR: **A** (or **X**) on a
+controller = play / stop, **B** (or **Y**) = back to the start, or point at a button and pull the trigger / pinch. On a keyboard:
+**Space** = play / stop, **Home** = back to the start. The button shows what the plug-in actually reads back from your DAW's play
+head (PLAYING / STOPPED, bar and beat) - not a guess. If no audio is running through the plug-ins it says *not running*.
+
+How the plug-in starts your DAW - a plug-in can't press the DAW's play button by itself, so it uses the first of these that works:
+
+1. **ARA** (the proper way): The Pit Wall or The Crate in a track's **ARA slot** (LUNA: the track's **WARP** button → **ARA**).
+   ARA lets a plug-in ask the DAW to play, stop and move its play head. Bars are turned into seconds at the current tempo
+   (if your song changes tempo, a bar jump can land a little off - play / stop and back to the start are always exact).
+   Whether the DAW answers is up to the DAW: it is part of ARA 2, but it hasn't been checked in LUNA yet.
+2. **The Crate's own clock:** when The Crate plays on its own clock while the DAW is stopped (hook check, A/B lock, practice,
+   auditioning, the DJ decks), the headset starts / stops The Crate itself and can send it back to the start of the loop.
+   (DJ decks go back with each deck's CUE, not from the headset.)
+3. **Space in the DAW - only if you tick it** (Headset panel: *Headset play / stop: press Space in the DAW*, off by default,
+   Windows only): the plug-in posts one Space key press to your DAW's main window. This only works if your DAW uses Space for
+   play / stop and takes keys sent to its window, and it needs a Solution plug-in's window to have been **opened once** in this
+   session (that's how the plug-in finds the DAW's window). It never presses Space to "play" when the DAW is already playing, or
+   to "stop" when it can't see the play head; it can't go back to the start or move by bars.
+
+If none of these is there, the page and the panel say so and why. A held button or a stuck controller can't hammer the DAW:
+the plug-in takes at most 5 presses a second.
+
+**What it never does:** no sound goes to the headset - you hear the mix in the studio as always. Besides play / stop (only when you
+switch it on) it can only move tracks and turn each track's main controls (the same ones as in Simple view) - never record,
+presets or anything else. If you want sound on a device, The Crate's phone monitor (artist cue mix) plays in a browser too,
+about 0.3 s late.
 
 **Good to know:** same Wi-Fi only, and the link isn't encrypted - use it on your own network. Windows may ask once to let your
 DAW through the firewall: allow **private networks**. Moves arrive at the other tracks a few times a second, so a track you
@@ -992,6 +1019,7 @@ on, and stays that way until a store is chosen.
 | Ctrl+Alt+Shift+V | Headset over Wi-Fi (VR): open the panel (address, code, QR, one-time step) |
 | Ctrl+Alt+Shift+L | Headset over Wi-Fi: link on / off (off by default) |
 | Ctrl+Alt+Shift+N | Headset over Wi-Fi: new link and code (the old ones stop working) |
+| Ctrl+Alt+Shift+P | Headset over Wi-Fi: headset play / stop on / off (off by default) |
 | Ctrl+Shift+F | Updates, crash reports & licence (all off) |
 | Ctrl+Alt+Q | Clips from the session (ARA) - The Pit Wall and The Crate |
 | Ctrl+Shift+U | Check for a new version now (when switched on) |

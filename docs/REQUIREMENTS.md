@@ -147,7 +147,7 @@ Nothing is removed from this list; items only move from ☐ to ✅. Build order 
 - [ ] Licensing, update checker, crash reporting (built switched off until a store is chosen)
 - [ ] Third-party credits file, EULA and privacy drafts, factory presets per module
 - [ ] Skin photo prompts for the remaining slots
-- [x] Standalone Meta Quest over Wi-Fi - done 4 Dec 2026 ("Headset over Wi-Fi", see below; not yet tried on a real headset)
+- [x] Standalone Meta Quest over Wi-Fi - done 4 Dec 2026 ("Headset over Wi-Fi", see below; not yet tried on a real headset); play / stop from the headset added 5 Dec 2026 (off by default)
 
 ## NEW STANDARD (Fast Ray, after The Crate's photoreal rig): hardware looks for every plugin
 Everything we have stays. On top of it, every plugin (all 14, and every future one) gets the Crate treatment, and the user can
@@ -491,7 +491,7 @@ UI/xr.html + UI/stage3d/xr.js (three.js, bundled to UI/xr.bundle.js; npm run bui
       pulls; the page sends metres, the plug-in turns them into stage_azimuth / stage_elevation / stage_distance on that track through
       the rack's request path (the serving track directly); a full request queue keeps the newest move and retries
 - [x] Floating panel: the focused track's main controls (the Simple-view list per module, published by every copy into its rack slot
-      while any copy serves), trigger on a bar sets it; the plug-in refuses anything else (403) - no transport, presets, monitoring
+      while any copy serves), trigger on a bar sets it; the plug-in refuses anything else (403) - no presets, monitoring; transport only through its own switched route (5 Dec 2026, below)
 - [x] No audio over this link, said plainly in the panel, the page and the manual (The Crate's phone monitor is the way to hear sound
       on a device, ~0.3 s late)
 - [x] Fallback without WebXR (computer, phone, or the headset before the one-time step): normal 3D view - mouse / touch drag across
@@ -503,7 +503,7 @@ UI/xr.html + UI/stage3d/xr.js (three.js, bundled to UI/xr.bundle.js; npm run bui
 - [x] Shortcuts (ACTIONS, shortcut sheet, manual; no clashes): Ctrl+Alt+Shift+V panel, Ctrl+Alt+Shift+L link on / off,
       Ctrl+Alt+Shift+N new code; hub entry and a button in the phone remote panel
 - [x] Tests: SuiteTests testXrLink (position mapping + round trip + clamps, allowed controls, every listed control is a real
-      parameter, short code, routes / 404s / redirect / no transport route, scene with names, positions and live levels, moves and
+      parameter, short code, routes / 404s / redirect / transport refused while off, scene with names, positions and live levels, moves and
       control changes from the page into another track through the remote path, queued move retried, 403 / 400s, code lockout, new
       code, link off stops the server, shared server with the phone link); tests/ui_xr_page.py (the real engine serving three live
       tracks via SUITE_XR_SERVE, headless browser: fallback note, drag / Shift-drag / slider change the plug-in, focus, Tab, orbit,
@@ -511,3 +511,38 @@ UI/xr.html + UI/stage3d/xr.js (three.js, bundled to UI/xr.bundle.js; npm run bui
       desktop and phone sizes); tests/ui_xr_panel.py (the plug-in panel: keys, hub, address / code / QR / one-time step, no overlaps)
 - [ ] Not tested here: a real headset (none available) - the immersive session itself (controllers, hand pinch, passthrough) has only
       been exercised through the stand-in controller; a WebXR emulator package could not be installed in this environment
+
+## Headset play / stop (5 Dec 2026)
+Fast Ray: "the Quest version needs to be able to stop and start audio". The headset link said "never play / stop"; now it can,
+only when switched on. Still no sound to the headset (no audio streaming added).
+- [x] HEADSET PLAY / STOP in the Headset panel, off by default and never saved as on (Ctrl+Alt+Shift+P; ACTIONS, shortcut sheet,
+      manual; no clash); only a headset with the link's token (POST /x/<token>/transport), 403 while off, 400 for anything but
+      play / stop / toggle / start / barBack / barForward, 429 past 5 a second or closer than 150 ms; still LAN only
+- [x] The order (Source/XrLink.h plan / run): 1. ARA 2 playback controller - a Pit Wall / Crate bound through the host's ARA slot
+      whose host provides ARA's PlaybackController: requestStartPlayback / requestStopPlayback / requestSetPlaybackPosition (bar ->
+      seconds at the host tempo; the tempo map isn't read); 2. The Crate's own clock (hook check / A/B lock / practice / audition /
+      DJ decks, DAW stopped): held / run / located directly; 3. only if ticked ("Headset play / stop: press Space in the DAW", off
+      by default, Windows): one Space posted (WM_KEYDOWN / WM_KEYUP) to the focused control of the DAW's main window, found from a
+      Solution plug-in window opened once (GA_ROOTOWNER of the editor's peer); no window brought to the front, nothing typed
+      elsewhere; never presses play while it plays or stop when the play head can't be seen; no locate
+- [x] Across plug-in files: each .vst3 / .component has its own statics, so the rack bus only links copies of the same file. A
+      process-wide board (Source/XrBoard.h: 20 KB from the OS, never freed, found through a pid-tagged environment variable; layout
+      checked; lock-free mailbox + 2 s heartbeat per copy) lets the copy serving the headset ask any other (e.g. ARA in The Crate
+      while The Stage serves); the owner carries requests out on its own 30 Hz timer
+- [x] The truth on the button: every block of every module reads the host's play head (playing, ppq, tempo, time signature);
+      older than 1.5 s = "not running" (never guessed); The Crate's own clock when that's the route; bar.beat, BPM, which way it
+      plays or why it can't, the last result
+- [x] Page: big ⏮ / ◀ BAR / PLAY-STOP / BAR ▶ in the normal 3D view (58 px) and on the VR panel (84 px, trigger / pinch);
+      A / X = play / stop, B / Y = back to the start (xr-standard gamepad buttons 4 / 5, on the press); Space / Home on a keyboard;
+      disabled with the reason while off or when nothing can play
+- [x] Texts: page footer, VR panel, plug-in panel, manual - "never play / stop" replaced with what it does now and its limits
+- [x] Tests: SuiteTests testXrTransport (commands, bars, rate limit, the order and Space's safety with fake targets; through the
+      server: off / wrong token / 400 / 429, The Crate held / run / back to the start through the board, ARA in another plug-in
+      file's mailbox (bar 5 -> 6 = 10 s), Space with a fake key press, stale play head); tests/AraHostCheck.cpp - a real ARA host
+      with a playback controller: PLAY, A-button toggle, BAR+1, TO START over HTTP into The Pit Wall reach requestStartPlayback /
+      requestStopPlayback / requestSetPlaybackPosition, the page's state follows the play head (self-test switch
+      SOLUTION_XR_SELFTEST_FILE: loopback link, test only); tests/ui_xr_page.py (headless browser, real engine: off by default,
+      then STOP / Space / Home / stand-in A button / VR panel PLAY really hold, run and rewind The Crate's clock); ui_xr_panel.py
+- [ ] Not tested here: a real Quest headset (none here; controller buttons and pinch only through a stand-in object), Windows
+      (the Space fallback compiles only on Windows and couldn't be run - which DAWs take a posted Space is unknown), and LUNA's
+      ARA playback controller support (unknown until tried in LUNA; the ARA path is proven against JUCE's ARA host only)

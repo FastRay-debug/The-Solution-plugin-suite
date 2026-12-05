@@ -147,7 +147,7 @@ public:
     // ---- Headset over Wi-Fi (4 Dec 2026). Off by default, never saved as on. The headset's browser opens a page from the
     // remote server (LAN only, 128-bit token in the link, or /vr + an 8-character code): the session's Solution tracks in
     // 3D at their real positions with live levels; grab one to move it (its stage_azimuth / elevation / distance), and the
-    // focused track's main controls. No audio and no transport over this link.
+    // focused track's main controls. No audio over this link; play / stop only when HEADSET PLAY / STOP is on (below).
     static constexpr int xrPort = 47790;                        // tried first, so the headset's one-time browser setting keeps working
     juce::String xrLink (bool on, const juce::String& bindAddress = {});
     juce::String xrNewCode();
