@@ -399,6 +399,18 @@
     /* Full-Bleed Photorealistic 3D Hardware Faceplate */
     #unit3dHost { position: absolute; inset: 0; z-index: 40; background: radial-gradient(ellipse at 50% 60%, rgba(255,255,255,0.05), rgba(0,0,0,0) 65%), var(--bg, #0b0d10); }
     #unit3dHost.u3d-full { position: fixed; z-index: 9000; }
+    /* The Pit Wall: look inside - the engine under the faceplate (UI/stage3d/pitengine.js) */
+    #pwInsideHost { position: absolute; inset: 0; z-index: 30; overflow: hidden; border-radius: 4px;
+      background: radial-gradient(ellipse 75% 60% at 50% 58%, rgba(255,122,26,0.16), transparent 70%), linear-gradient(180deg, #16171b, #0a0b0d 75%, #120d08); }
+    #pwInsideHost .pe-bar { position: absolute; left: 6px; right: 6px; top: 5px; z-index: 3; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+    #pwInsideHost .pe-bar b { font: 800 11px/1.2 system-ui, sans-serif; letter-spacing: .12em; color: #FF7A1A; white-space: nowrap; }
+    #pwInsideHost .pe-bar button { font: 700 10px/1.2 system-ui, sans-serif; letter-spacing: .05em; padding: 3px 7px; white-space: nowrap; background: rgba(20,22,26,0.85); }
+    #pwInsideHost .pe-bar button.on { background: #FF7A1A; color: #111; }
+    #pwInsideHost .pe-bar .pe-x { margin-left: auto; }
+    #pwInsideHost .pe-hint { position: absolute; left: 8px; bottom: 6px; z-index: 3; font: 600 9px/1.2 system-ui, sans-serif; color: #8b9099; white-space: nowrap; pointer-events: none; }
+    #pwInsideHost .pe-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; transition: opacity .25s; }
+    #pwInsideHost .pe-labels span { position: absolute; left: 0; top: 0; font: 700 9px/1.2 system-ui, sans-serif; letter-spacing: .06em; color: #f3f4f6; white-space: nowrap;
+      background: rgba(10,11,13,0.82); border: 1px solid #FF7A1A; border-radius: 3px; padding: 2px 5px; }
     #unit3dHost .u3d-bar { position: absolute; left: 8px; right: 8px; top: 6px; z-index: 2; display: flex; gap: 8px; align-items: center; font-size: 9px; color: var(--mute); pointer-events: none; }
     #unit3dHost .u3d-bar b { color: var(--accent); letter-spacing: .08em; white-space: nowrap; }
     #unit3dHost .u3d-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3264,7 +3276,8 @@
         <div><h4>THE PIT WALL <i>(in The Pit Wall)</i></h4>
           <p><kbd>W</kbd> LEVEL IT (press, play the loudest part, press again to lock) · <kbd>Shift</kbd>+<kbd>W</kbd> LEVEL ALL (every Pit Wall in the session)</p>
           <p><kbd>Alt</kbd>+<kbd>R</kbd> SET / RIDE · <kbd>Alt</kbd>+<kbd>1</kbd> target -18 · <kbd>Alt</kbd>+<kbd>2</kbd> target -20 · <kbd>Alt</kbd>+<kbd>X</kbd> Simple / Expert · <kbd>B</kbd> A/B</p>
-          <p><kbd>Alt</kbd>+<kbd>F</kbd> freeze · <kbd>Alt</kbd>+<kbd>W</kbd> Live / Write automation · <kbd>Alt</kbd>+<kbd>G</kbd> link group · <kbd>Alt</kbd>+<kbd>S</kbd> Scope feed</p></div>
+          <p><kbd>Alt</kbd>+<kbd>F</kbd> freeze · <kbd>Alt</kbd>+<kbd>W</kbd> Live / Write automation · <kbd>Alt</kbd>+<kbd>G</kbd> link group · <kbd>Alt</kbd>+<kbd>S</kbd> Scope feed</p>
+          <p><kbd>Alt</kbd>+<kbd>L</kbd> photo of the real unit / painted face · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>→</kbd> turn the unit (left, front, right) · <kbd>E</kbd> look inside: the engine under the faceplate blows apart (again = back together) · <kbd>Alt</kbd>+<kbd>E</kbd> next engine (twin-turbo V8, rotary, electric, supercharged drag) · <kbd>Esc</kbd> back</p></div>
         <div><h4>THE CRATE</h4>
           <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> open · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>]</kbd> / <kbd>[</kbd> next / previous beat</p>
           <p>In the Crate: <kbd>↑</kbd><kbd>↓</kbd> pick · <kbd>Enter</kbd> play from the next bar · <kbd>Shift</kbd>+<kbd>Enter</kbd> now · <kbd>K</kbd> keep · <kbd>X</kbd> skip · <kbd>M</kbd> more like this · <kbd>1</kbd>-<kbd>4</kbd> cues (<kbd>Shift</kbd> sets) · <kbd>Shift</kbd>+<kbd>K</kbd> key mode · <kbd>Tab</kbd> layout · <kbd>/</kbd> search · <kbd>Ctrl</kbd>+<kbd>Z</kbd> previous beat · <kbd>[</kbd> <kbd>]</kbd> beat 1 earlier / later (<kbd>Shift</kbd> = 4, <kbd>Alt</kbd> = 8) · <kbd>,</kbd> <kbd>.</kbd> previous / next candidate for next up · <kbd>Shift</kbd>+<kbd>,</kbd> <kbd>.</kbd> nudge 1 ms · hold −5 ms / +5 ms to keep nudging · <kbd>V</kbd> load your vocal · <kbd>A</kbd> auto-align · <kbd>Shift</kbd>+<kbd>A</kbd> align now · drag your vocal file in to teach it your song · <kbd>Esc</kbd> back</p>
@@ -4300,6 +4313,7 @@
     // Each angle is its own render. The other side is the same render mirrored (there's no text on it), so every knob still lines up.
     let isoView = 'left';
     let pwFace = 'photo', pwView = 'front';    // The Pit Wall: photo plates or the painted face, and which side of the unit (saved per copy)
+    let pwEngine = 'v8', pwInsideOn = false;    // The Pit Wall: the engine under the faceplate (saved per copy), and the look-inside view open or not
     const ISO_VIEWS = ['left', 'front', 'right'];          // 'front' joins when its render exists (see docs/GEMINI_BUNKER_PACK.md, part 2)
     function isoKeyFor(view) { const base = ISO_FACE[xKey]; if (!base) return null; return view === 'right' ? base + '_r' : view === 'front' && PLATES[base + '_f'] ? base + '_f' : base; }
     function mirrorPlate(base) {
@@ -4909,6 +4923,7 @@
       if (e.code === 'Escape' && helpOn) { toggleHelpMode(false); return; }
       if ((e.key === 'F1' && !e.shiftKey) || (e.key === '?' && !typing)) { e.preventDefault(); toggleHelpMode(); return; }
       if (e.code === 'Escape') {
+        if (pwInsideOn) { pwInside(false); return; }
         if (xExploded) { xExplode(false); return; }
         if (window.mtxExploded) { window.mtxExplode(false); return; }
         if (window.hwExploded) { hwExplode(false); return; }
@@ -4945,7 +4960,7 @@
       if (mod && !e.altKey && !e.shiftKey && k === 'p') { e.preventDefault(); openPalette(); return; }
       if (!mod && !e.altKey && e.key === '/' && !e.target.closest('input,select,textarea')) { e.preventDefault(); openPalette(); return; }
       if (mod && e.altKey && k === 'z') { e.preventDefault(); openHistory(); return; }
-      if (!mod && !e.altKey && !e.shiftKey && k === 'e' && !typing) { e.preventDefault(); if (typeof crRigExplodeKey === 'function' && crRigExplodeKey()) return; if (typeof window.mtxExplodeKey === 'function' && window.mtxExplodeKey()) return; if (!xMap() && hwExplode()) return; xExplode(); return; }
+      if (!mod && !e.altKey && !e.shiftKey && k === 'e' && !typing) { e.preventDefault(); if (typeof crRigExplodeKey === 'function' && crRigExplodeKey()) return; if (typeof window.mtxExplodeKey === 'function' && window.mtxExplodeKey()) return; if (xKey === 'pitwall' && pwInsideKey()) return; if (!xMap() && hwExplode()) return; xExplode(); return; }
       if (mod && e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && xKey === 'pitwall' && pwFace === 'photo') { e.preventDefault(); const i = PW_VIEWS.indexOf(pwView), n = PW_VIEWS[i + (e.key === 'ArrowLeft' ? 1 : -1)]; if (n) pwSetView(n); return; }
       if (mod && e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && hasHardware() && isoFace) { e.preventDefault(); const i = ISO_VIEWS.indexOf(isoView), n = ISO_VIEWS[i + (e.key === 'ArrowLeft' ? 1 : -1)]; if (n) setIsoView(n); return; }
       if (mod && e.altKey && (e.code === 'Equal' || e.code === 'Minus' || e.code === 'NumpadAdd' || e.code === 'NumpadSubtract')) { e.preventDefault(); setUiSize(uiSizePct + ((e.code === 'Minus' || e.code === 'NumpadSubtract') ? -10 : 10)); return; }
@@ -5583,7 +5598,7 @@
         if (m.ui && m.ui.faceSpace !== undefined && (m.ui.faceSpace === '1') !== document.documentElement.classList.contains('face-space') && typeof faceSpace === 'function'
             && (document.documentElement.classList.contains('has-own') || document.documentElement.classList.contains('face-matrix'))) faceSpace(m.ui.faceSpace === '1', true);
         if (m.ui && m.ui.pwExpert !== undefined && typeof pwSetExpert === 'function' && pwIsModule) pwSetExpert(m.ui.pwExpert === '1', true);
-        if (m.ui && xKey === 'pitwall') { if (m.ui.pwFace && m.ui.pwFace !== pwFace) pwSetFace(m.ui.pwFace, true); if (m.ui.pwView && m.ui.pwView !== pwView) pwSetView(m.ui.pwView, true); }
+        if (m.ui && xKey === 'pitwall') { if (m.ui.pwFace && m.ui.pwFace !== pwFace) pwSetFace(m.ui.pwFace, true); if (m.ui.pwView && m.ui.pwView !== pwView) pwSetView(m.ui.pwView, true); if (m.ui.pwEngine && m.ui.pwEngine !== pwEngine) pwSetEngine(m.ui.pwEngine, true); }
         if (m.ui && typeof m.ui.viewLevel === 'string' && typeof setViewLevel === 'function' && m.ui.viewLevel !== viewLevel) setViewLevel(m.ui.viewLevel, true);
         if (m.ui && m.ui.engrave !== undefined) setEngrave(m.ui.engrave, true);
         if (m.ui && m.ui.vizFx) { try { const f = JSON.parse(m.ui.vizFx); Object.keys(vizFx).forEach(k => { if (typeof f[k] === 'boolean') setViz(k, f[k], true); }); } catch (e) {} }
@@ -6648,7 +6663,7 @@
       ['tsTemplates', 'Ctrl+Shift+T', 'Session templates', () => openTimeSavers('templates')],
       ['tsSmart', 'Ctrl+Shift+L', 'Smart start: listen and suggest a starting point', () => { openTimeSavers('smart'); tsSmart(); }],
       ['tsScenes', 'Ctrl+Shift+B', 'Song-section scenes', () => openTimeSavers('scenes')],
-      ['explode', 'E', 'Exploded view: look inside the hardware (The Bunker: click a card = solo, double-click = bypass)', () => xExplode()],
+      ['explode', 'E', 'Exploded view: look inside the hardware (The Bunker: click a card = solo, double-click = bypass; The Pit Wall: the engine under the faceplate blows apart)', () => { if (xKey === 'pitwall' && pwInsideKey()) return; xExplode(); }],
       ['basic', 'Ctrl+Alt+0', 'Basic view (2D knobs & sliders, no graphics)', () => setLookMode(lookMode === 'vanilla' ? 'custom' : 'vanilla')],
       ['night', 'Ctrl+Alt+N', 'Night / day faceplate', () => { setFx('night', !plateFx.night); }],
       ['snapshot', 'Ctrl+Alt+J', 'Snapshot card (save a picture of the plugin)', () => snapshotCard()],
@@ -6717,6 +6732,7 @@
       ['pwTarget18', 'Alt+1', 'The Pit Wall: target -18 dBFS', () => pwSetTarget(-18)],
       ['pwTarget20', 'Alt+2', 'The Pit Wall: target -20 dBFS', () => pwSetTarget(-20)],
       ['pwExpert', 'Alt+X', 'The Pit Wall: Simple / Expert', () => { if (pwOnly()) pwSetExpert(); }],
+      ['pwEngine', 'Alt+E', 'The Pit Wall: look inside with the next engine (twin-turbo V8, rotary, electric, supercharged drag)', () => pwNextEngine()],
       ['pwFace', 'Alt+L', 'The Pit Wall: the real unit (photo plates, three sides) / the painted face', () => { if (pwOnly()) pwSetFace(); }],
       ['pwFreeze', 'Alt+F', 'The Pit Wall: freeze the fader on / off', () => pwFlip('pw_freeze', 'Freeze')],
       ['pwWrite', 'Alt+W', 'The Pit Wall: fader moves Live / Write automation', () => pwCycleWrite()],
@@ -10420,6 +10436,38 @@
       const tip = 'Gain lights: the fader gain The Pit Wall is applying right now (' + (g >= 0 ? '+' : '') + g.toFixed(1) + ' dB) · centre = 0 dB, each light 2.4 dB';
       if (cv.getAttribute('data-tip') !== tip) cv.setAttribute('data-tip', tip);
     }
+    // ----- look inside: the racing engine under the faceplate (Fast Ray's idea) - four to pick from, and the parts blow apart (E)
+    const PW_ENGINES = [['v8', 'TWIN-TURBO V8'], ['rotary', 'ROTARY'], ['electric', 'ELECTRIC'], ['drag', 'SUPERCHARGED DRAG']];
+    function pwSyncEngine() {
+      const h = document.getElementById('pwInsideHost'); if (!h) return;
+      h.querySelectorAll('.pe-eng').forEach(b => b.classList.toggle('on', b.dataset.k === pwEngine));
+      const st = window.pitEngine ? window.pitEngine.state() : {}, xb = h.querySelector('.pe-xp'); if (xb) { xb.classList.toggle('on', !!st.exploded); xb.textContent = st.exploded ? '⇱ PUT IT BACK (E)' : '⇲ EXPLODE (E)'; }
+    }
+    async function pwInside(on) {
+      if (!pwOnly()) return;
+      const want = on === undefined ? !pwInsideOn : !!on, btn = document.getElementById('pwInsideBtn');
+      if (!want) { if (!pwInsideOn) return; pwInsideOn = false; if (window.pitEngine) window.pitEngine.close(); const h = document.getElementById('pwInsideHost'); if (h) h.remove(); if (btn) btn.classList.remove('on'); return; }
+      if (pwInsideOn) return;
+      if (!window.pitEngine || window.SAFE_MODE) { flashHint('Look inside needs the 3D view (it is off in Safe Load)'); return; }
+      pwInsideOn = true; if (btn) btn.classList.add('on');
+      const h = document.createElement('div'); h.id = 'pwInsideHost';
+      h.innerHTML = '<div class="pe-bar"><b>⚙ INSIDE THE PIT WALL</b>' + PW_ENGINES.map(([k, n]) => `<button class="pe-eng" data-k="${k}" onclick="pwSetEngine('${k}')" data-tip="Put the ${n.toLowerCase()} engine under the faceplate (Alt+E: the next one)">${n}</button>`).join('')
+        + '<button class="pe-xp" onclick="window.pitEngine.explode(); pwSyncEngine()" data-tip="Blow the engine apart / put it back together (E)">⇲ EXPLODE (E)</button><button class="pe-x" onclick="pwInside(false)" data-tip="Back to the faceplate (Esc)">✕</button></div>'
+        + '<div class="pe-hint">drag to turn · wheel to zoom · double-click to reset · Alt+E next engine · Esc back to the faceplate</div>';
+      document.getElementById('pitFace').appendChild(h);
+      const r = await window.pitEngine.open(h, { engine: pwEngine, accent: '#FF7A1A', lowQuality: typeof gfxLowNow === 'function' && gfxLowNow() });
+      if (!pwInsideOn) return;
+      if (!r.ok) { pwInside(false); flashHint('This computer\'s graphics can\'t show 3D here (' + r.err + ')'); return; }
+      pwSyncEngine(); setTimeout(() => { if (pwInsideOn) { window.pitEngine.explode(true); pwSyncEngine(); } }, 450);   // the faceplate lifts off, the engine blows apart
+      flashHint('Inside The Pit Wall: ' + PW_ENGINES.find(e => e[0] === pwEngine)[1] + ' (E puts it back together, Alt+E next engine, Esc back)');
+    }
+    function pwSetEngine(k, silent) {
+      if (!pwIsModule) return; if (!PW_ENGINES.some(e => e[0] === k)) k = 'v8';
+      pwEngine = k; if (pwInsideOn && window.pitEngine) window.pitEngine.setEngine(k); pwSyncEngine();
+      if (!silent) { emit('setUiProp', { key: 'pwEngine', value: k }); flashHint('Engine under the faceplate: ' + PW_ENGINES.find(e => e[0] === k)[1]); }
+    }
+    function pwNextEngine() { if (!pwOnly()) return; const i = PW_ENGINES.findIndex(e => e[0] === pwEngine); pwSetEngine(PW_ENGINES[(i + 1) % PW_ENGINES.length][0]); if (!pwInsideOn) pwInside(true); }
+    function pwInsideKey() { if (!pwIsModule) return false; if (!pwInsideOn) pwInside(true); else { window.pitEngine.explode(); pwSyncEngine(); } return true; }
     if (pwIsModule) {
       document.documentElement.classList.add('pw-mod');
       document.querySelectorAll('.own-grid .knob-wrap').forEach(w => { if (PW_X.includes(w.dataset.param)) w.closest('.knob-cell').classList.add('pw-x'); });

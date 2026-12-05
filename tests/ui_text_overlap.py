@@ -89,6 +89,22 @@ PW_PLATES_PROBE = r"""async () => {   // The Pit Wall: each plate loads, each so
   await pwSetView('front', true); return out;
 }"""
 
+PW_INSIDE_PROBE = r"""() => {   // The Pit Wall's look inside: the part labels sit clear of each other, the bar and the hint
+  const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).display !== 'none'; };
+  const h = document.getElementById('pwInsideHost'); if (!h) return ['the look-inside view did not open'];
+  const st = window.pitEngine && window.pitEngine.state(); if (!st || !st.open) return ['the engine view did not open'];
+  const ls = [...h.querySelectorAll('.pe-labels span')].filter(vis), bar = [...h.querySelectorAll('.pe-bar > *, .pe-hint')].filter(vis);
+  const R = (e) => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5, hr = R(h);
+  const bad = [];
+  if (st.exploded && ls.length < Math.min(6, st.labels.length)) bad.push(`${st.engine}: only ${ls.length} of ${st.labels.length} part names shown`);
+  ls.forEach((l, i) => { const r = R(l);
+    if (r.left < hr.left || r.right > hr.right || r.top < hr.top || r.bottom > hr.bottom) bad.push(`"${l.textContent}" is outside the view`);
+    ls.slice(i + 1).forEach(m => { if (hit(r, R(m))) bad.push(`"${l.textContent}" overlaps "${m.textContent}"`); });
+    bar.forEach(b => { if (hit(r, R(b))) bad.push(`"${l.textContent}" overlaps the bar (${b.textContent.trim().slice(0, 20)})`); }); });
+  for (let i = 0; i < bar.length; i++) for (let j = i + 1; j < bar.length; j++) if (hit(R(bar[i]), R(bar[j]))) bad.push(`bar: "${bar[i].textContent.trim().slice(0, 20)}" overlaps "${bar[j].textContent.trim().slice(0, 20)}"`);
+  return bad;
+}"""
+
 SNAP = r"""() => [...document.querySelectorAll('.main .knob-lbl, .main .knob-val, .main .knob-wrap, #plate .ptog, #plate .pslot, #pwStage .pws')]
   .map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width); }).join(';')"""
 
@@ -149,6 +165,18 @@ async def main():
                         if bad7:
                             fails += 1; print(f"FAIL {mod} photo plates {w}x{h}:"); [print("   ", x) for x in bad7[:12]]
                         await pg.evaluate("setViewLevel('pro', true)"); await pg.wait_for_timeout(300)
+                        # look inside (E): each of the four engines blown apart, every part name clear
+                        await pg.keyboard.press('e'); await pg.wait_for_timeout(2600)
+                        for eng in ['v8', 'rotary', 'electric', 'drag']:
+                            await pg.evaluate(f"pwSetEngine('{eng}', true)"); await pg.wait_for_timeout(1800)
+                            bad8 = sorted(set(await pg.evaluate(PW_INSIDE_PROBE)))
+                            if bad8:
+                                fails += 1; await pg.screenshot(path=os.path.join(OUT, f"Pit_Wall_inside_{eng}_{w}.png"))
+                                print(f"FAIL {mod} look inside {eng} {w}x{h}:"); [print("   ", x) for x in bad8[:12]]
+                            if (w, h) == SIZES[0]: await pg.screenshot(path=os.path.join(OUT, f"inside_{eng}_Pit_Wall.png"))
+                        await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+                        if await pg.evaluate("!!document.getElementById('pwInsideHost')"):
+                            fails += 1; print(f"FAIL {mod} {w}x{h}: Esc did not close the look-inside view")
                     hw = await pg.evaluate("!!(typeof plateFor === 'function' && plateFor() && plateFor().hw)")
                     iso = await pg.evaluate("!!(typeof plateFor === 'function' && plateFor() && plateFor().iso && typeof cinematic === 'function')")
                     if iso and (w, h) == SIZES[1]:   # the face laid out while the power-up glide still scales it (slow load / late session state) must still settle clean
