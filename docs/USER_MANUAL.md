@@ -933,8 +933,30 @@ it needs. **CLIP GAIN (Alt+C)**, off until you switch it on, plays every clip at
 both come out at -18. Plain truth: ARA gives a plug-in no way to move your DAW's own clip-gain handle, so the gain is applied
 inside The Pit Wall (saved with your session) and the DAW's clip gain stays where it was. Clips at another sample rate than the
 session stay silent and are listed. This needs the ARA build of the plug-ins; as a normal insert nothing changes.
-The Pit Wall has no photo faceplate yet: it uses its own racing-orange face. It does have a real 3D model (**Ctrl+Alt+4**):
-see "The unit in real 3D" in section 6.
+**The real unit, from three sides.** The Pit Wall opens on its photo: the racing-orange unit, rendered from its own 3D model, so the
+left, front and right views are the same unit. Turn it with **◀ LEFT / FRONT / RIGHT ▶** under it or **Ctrl+Alt+← / →**. Its controls
+are live and sit on the faceplate where they belong:
+- the **VU meter** (the needle is what comes out, 0 = your target),
+- the **gain lights** above the fader: the gain The Pit Wall is applying right now; the middle is 0 dB, each light 2.4 dB, up to the
+  right, down to the left,
+- the **fader**: its cap is your **TRIM** (drag left / right, **Shift** = fine, mouse wheel, double-click = 0 dB),
+- the amber strip above the lights: what it is doing (SET / RIDE, LOCKED, LISTENING, group, bar),
+- the amber **-18.0** display: the **TARGET** (scroll or drag on it),
+- the small **FADER** readout next to the nameplate: the gain right now,
+- **LEVEL IT** (the round button; it pulses while it listens and glows when locked),
+- the **SIMPLE / EXPERT** switch (up = Simple, down = Expert).
+
+ON, SET / RIDE, -18 / -20 / CUSTOM, the speed preset, A/B, IN / OUT, **⚙ LOOK INSIDE**, **◐ PAINTED** and EXPERT sit on the strip
+under the unit. **◐ PAINTED** (or **Alt+L**) gives you the painted racing-orange face instead (everything works the same there); **◑ PHOTO**
+brings the unit back. Each copy remembers its face and its side.
+
+**Look inside (E).** Under the faceplate there is a racing engine. **E** (or **⚙ LOOK INSIDE**) takes the faceplate off - it swings up
+behind the unit - and blows the engine apart, every part named. Pick the engine at the top: **TWIN-TURBO V8**, **ROTARY**, **ELECTRIC**
+or **SUPERCHARGED DRAG**, or press **Alt+E** for the next one. **E** again puts it back together, drag to turn it, wheel to zoom,
+double-click to reset, **Esc** goes back to the faceplate. Each copy remembers its engine. It is a look, not a sound: the engine
+doesn't change what The Pit Wall does to your track.
+
+It also has a real 3D model (**Ctrl+Alt+4**): see "The unit in real 3D" in section 6.
 
 ## 14. Safety, recovery and performance
 
@@ -1182,6 +1204,11 @@ on, and stays that way until a store is chosen.
 | Alt+S | Send readings to The Scope |
 | Alt+C | ARA: CLIP GAIN on / off |
 | B | A/B (loudness-matched original) |
+| Alt+L | Photo of the real unit / painted face |
+| Ctrl+Alt+← · Ctrl+Alt+→ | Turn the unit: from the left, straight on, from the right |
+| E | Look inside: the engine under the faceplate blows apart · again: back together |
+| Alt+E | Look inside with the next engine (twin-turbo V8, rotary, electric, supercharged drag) |
+| Esc | Back to the faceplate |
 
 ### Basic view
 
