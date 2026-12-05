@@ -13,5 +13,5 @@
 6. **No warranty.** The Software is provided "as is". Back up your sessions.
 7. **Limit of liability.** To the extent the law allows, our total liability is limited to what you paid for the Software.
 8. **Ending.** This licence ends if you break it; then uninstall the Software.
-9. **Law.** This agreement is governed by the laws of [State of Georgia, USA].
+9. **Law.** This agreement is governed by the laws of the State of Georgia, USA.
 10. **Contact.** [support email]
