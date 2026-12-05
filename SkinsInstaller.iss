@@ -5,7 +5,7 @@
 ; plugin reads; the Skin Editor goes where the plugins' "Skin Editor" button looks for it.
 
 #ifndef AppVersion
-  #define AppVersion "0.2.0"
+  #define AppVersion "0.3.0"
 #endif
 #define Src "The Solution"
 

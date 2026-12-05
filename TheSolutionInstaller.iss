@@ -8,7 +8,7 @@
 ; Build:  ISCC.exe TheSolutionInstaller.iss            (optional: /DAppVersion=1.2.3)
 
 #ifndef AppVersion
-  #define AppVersion "0.2.0"
+  #define AppVersion "0.3.0"
 #endif
 #define Src "The Solution"
 #define HasAAX DirExists(AddBackslash(SourcePath) + Src + "\AAX")
@@ -125,6 +125,7 @@ Source: "packaging\cleanup\SolutionCleanup.ps1"; DestDir: "{app}\Cleanup"; Flags
 Source: "packaging\cleanup\SolutionCleanup.ps1"; Flags: dontcopy
 Source: "{#Src}\PitWall\Pit Wall.exe"; DestDir: "{app}\PitWall"; Components: pitwallapp; Flags: ignoreversion skipifsourcedoesntexist
 Source: "docs\legal\*"; DestDir: "{app}\Licenses"; Flags: ignoreversion recursesubdirs
+Source: "docs\WHATS_NEW.md"; DestDir: "{app}"; DestName: "What's new.md"; Flags: ignoreversion
 Source: "{#Src}\Utility\Solution Utility.exe"; DestDir: "{app}\Utility"; Components: utility; Flags: ignoreversion skipifsourcedoesntexist
 ; The Bunker
 Source: "{#Src}\VST3\The Bunker.vst3\*"; DestDir: "{commoncf64}\VST3\The Solution\The Bunker.vst3"; Components: formats\vst3 and modules\bunker; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
@@ -319,6 +320,7 @@ Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.wma\shell\BilletPit
 [Icons]
 Name: "{group}\The Pit Wall (level files)"; Filename: "{app}\PitWall\Pit Wall.exe"; Components: pitwallapp
 Name: "{group}\Licences and credits"; Filename: "{app}\Licenses"
+Name: "{group}\What's new"; Filename: "{app}\What's new.md"
 Name: "{group}\Solution Utility"; Filename: "{app}\Utility\Solution Utility.exe"; Components: utility
 Name: "{group}\The Bunker"; Filename: "{app}\Standalone\The Bunker.exe"; Components: formats\standalone and modules\bunker; Check: StandaloneExists('The Bunker')
 Name: "{group}\The Stage"; Filename: "{app}\Standalone\The Stage.exe"; Components: formats\standalone and modules\stage; Check: StandaloneExists('The Stage')

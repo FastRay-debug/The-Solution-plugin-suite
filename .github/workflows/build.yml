@@ -76,14 +76,29 @@ jobs:
         with:
           arch: x64
 
-      - name: Configure
-        run: >
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUNDLE_SKINS=OFF -DSOLUTION_ARA=ON
-          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-          -DCMAKE_POLICY_DEFAULT_CMP0141=NEW -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded
-
-      - name: Build
-        run: cmake --build build --config Release --parallel
+      # ARA (The Pit Wall's CLIP GAIN, The Crate reading the vocal clip, headset play / stop through the DAW) needs Celemony's
+      # ARA SDK, fetched at configure time. If that fetch or the ARA build fails, the installer is still built - without ARA -
+      # and the run shows a warning, so an ARA problem can never block the installer.
+      - name: Configure and build (ARA on; falls back to ARA off)
+        shell: pwsh
+        run: |
+          $common = @('-G','Ninja','-DCMAKE_BUILD_TYPE=Release','-DBUNDLE_SKINS=OFF',
+                      '-DCMAKE_C_COMPILER_LAUNCHER=ccache','-DCMAKE_CXX_COMPILER_LAUNCHER=ccache',
+                      '-DCMAKE_POLICY_DEFAULT_CMP0141=NEW','-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded')
+          $ara = 'on'
+          cmake -B build @common -DSOLUTION_ARA=ON
+          if ($LASTEXITCODE -eq 0) { cmake --build build --config Release --parallel }
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::warning title=ARA::The ARA build failed - building the installer without ARA (the plug-ins work as before; CLIP GAIN, reading clips and DAW play / stop through ARA are off in this build)."
+            $ara = 'off'
+            Remove-Item build -Recurse -Force -ErrorAction SilentlyContinue
+            cmake -B build @common -DSOLUTION_ARA=OFF
+            if ($LASTEXITCODE -ne 0) { throw "Configure failed (without ARA too)" }
+            cmake --build build --config Release --parallel
+            if ($LASTEXITCODE -ne 0) { throw "Build failed (without ARA too)" }
+          }
+          "ARA in this build: $ara" | Out-File -Encoding utf8 ara_status.txt
+          Write-Host "ARA in this build: $ara"
 
       - name: Cache stats
         run: ccache --show-stats
@@ -94,6 +109,8 @@ jobs:
           $out = "The Solution"
           New-Item -ItemType Directory -Force -Path "$out/VST3","$out/CLAP","$out/Standalone","$out/Skins" | Out-Null
           Copy-Item "UI/skins/*.jpg" "$out/Skins"
+          if (Test-Path ara_status.txt) { Copy-Item ara_status.txt "$out" -Force }
+          if (Test-Path "docs/WHATS_NEW.md") { Copy-Item "docs/WHATS_NEW.md" "$out/What's new.md" -Force }
           Get-ChildItem build -Directory -Filter *_artefacts | ForEach-Object {
             $rel = Join-Path $_.FullName "Release"
             Get-ChildItem "$rel/VST3" -Directory -Filter *.vst3 -ErrorAction SilentlyContinue | Copy-Item -Destination "$out/VST3" -Recurse -Force

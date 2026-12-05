@@ -35,7 +35,7 @@ too (`FastRay-debug/the-solution-plugin-suite`, branch `live-features`) so the n
   in-plugin shortcut sheet and the manual.
 - **It's a VISUAL plugin:** memorable, stunning, creative, outside the norm.
 - **Text must never overlap.** Fonts scale and declutter, and Fast Ray hates cut-off or ugly labels.
-- **Never put "Kroger" in anything.** No real logos or trademarks in shipped images (no Technics, Pioneer and so on).
+- **Never put the store name Fast Ray banned (see his saved rules) in anything.** No real logos or trademarks in shipped images (no Technics, Pioneer and so on).
 - No secrets in commits. No PRs unless asked.
 - Commits end with:
   ```
