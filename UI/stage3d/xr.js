@@ -3,7 +3,8 @@
 // levels, grab one with a controller or a pinch to move it (sent back to that track as its position controls), and the
 // focused track's main controls on a floating panel. Without VR (a computer, a phone, or a headset browser that hides VR
 // on a non-secure page) the same scene is a normal 3D view: drag with the mouse or a finger.
-// No audio and no transport go over this page. three.js (MIT licence).
+// No audio goes over this page. Play / stop only when HEADSET PLAY / STOP is switched on in the plug-in: the button shows the
+// play head the plug-in reads back (never a guess); in VR, A / X = play / stop, B / Y = back to the start. three.js (MIT licence).
 import * as THREE from 'three';
 
 const BASE = location.pathname.endsWith('/') ? location.pathname : location.pathname + '/';
@@ -11,13 +12,14 @@ const EYE = 1.6;                                    // the listener's ears above
 const MIN_D = 0.5, MAX_D = 40;
 const $ = (id) => document.getElementById(id);
 const page = window.xrPage = { tracks: new Map(), focus: -1, mode: 'fallback', xr: { secure: window.isSecureContext, vr: false, ar: false, reason: '' },
-                               polls: 0, errors: 0, sent: [], linkOff: false, webgl: false };
+                               polls: 0, errors: 0, sent: [], linkOff: false, webgl: false, transport: null };
 
 // ---------- talking to the plug-in
 async function post(what, body) {
   try {
     const r = await fetch(BASE + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     page.sent.push([what, body, r.status]); if (page.sent.length > 300) page.sent.shift();
+    if (what === 'transport' && !r.ok) { let m = ''; try { m = (await r.json()).error || ''; } catch (e) {} transportNote(m || ('The plug-in said ' + r.status)); }
     return r.ok;
   } catch (e) { return false; }
 }
@@ -131,7 +133,48 @@ function applyState(st) {
   const n = page.tracks.size;
   setStatus(n ? `${n} Solution track${n > 1 ? 's' : ''} in the session · live` : 'No Solution tracks in the session yet');
   refreshTrackList();
+  renderTransport(st.transport || null);
 }
+
+// ---------- play / stop (only when switched on in the plug-in). The button shows what the plug-in reads back.
+let tpNoteUntil = 0;
+function transportNote(text) { $('tpLast').textContent = text; tpNoteUntil = performance.now() + 4000; xrPanelDirty = true; }
+function transportCmd(cmd) {
+  const t = page.transport;
+  if (!t || !t.on) { transportNote('Play / stop is off - switch on HEADSET PLAY / STOP in the plug-in (Ctrl+Alt+Shift+P)'); return false; }
+  if (t.route === 'none') { transportNote(t.why || 'Nothing can start the DAW from here yet'); return false; }
+  if (cmd === 'toggle') cmd = t.playing ? 'stop' : 'play';
+  if (cmd !== 'play' && cmd !== 'stop' && !t.locate) { transportNote(t.route === 'space' ? 'Space can only play / stop - going back needs ARA or The Crate\'s own clock' : 'This one can only play / stop'); return false; }
+  const now = performance.now();
+  if (now - (page.tpLastSend || 0) < 220) return false;          // the plug-in allows one press at a time
+  page.tpLastSend = now; post('transport', { cmd, focus: page.focus });
+  return true;
+}
+page.transportCmd = transportCmd;
+function renderTransport(t) {
+  page.transport = t;
+  const on = !!(t && t.on), can = on && t.route !== 'none', play = $('tpPlay');
+  play.disabled = !can; $('tpStart').disabled = $('tpBack').disabled = $('tpFwd').disabled = !(can && t.locate);
+  const playing = !!(t && t.known && t.playing);
+  play.textContent = playing ? '■ STOP' : '▶ PLAY'; play.classList.toggle('playing', playing);
+  const info = $('tpInfo');
+  let html;
+  if (!t) html = 'Play / stop: waiting for the plug-in…';
+  else if (!on) html = '<b>Play / stop is off</b> - switch on HEADSET PLAY / STOP in the plug-in\'s Headset panel (Ctrl+Alt+Shift+P).';
+  else if (t.route === 'none') html = '<b>Can\'t start the DAW from here:</b> ' + esc(t.why);
+  else {
+    const where = t.known ? (playing ? 'PLAYING' : 'STOPPED') + (t.bar ? ` · bar ${t.bar}.${t.beat}` : '') + (t.bpm ? ` · ${t.bpm} BPM` : '') : 'NOT RUNNING (no audio through the plug-in right now)';
+    html = `<b>${where}</b><br>Plays through ${esc(t.via)}${t.source === 'crate' ? '' : ' · the button follows the DAW\'s play head'}`;
+  }
+  if (info.dataset.h !== html) { info.dataset.h = html; info.innerHTML = html; }
+  info.classList.toggle('bad', on && t.route === 'none');
+  if (t && t.last && performance.now() > tpNoteUntil) $('tpLast').textContent = t.last;
+  else if (performance.now() > tpNoteUntil) $('tpLast').textContent = '';
+  const key = JSON.stringify([on, t && t.route, playing, t && t.bar, t && t.beat, $('tpLast').textContent]);
+  if (key !== page.tpKey) { page.tpKey = key; xrPanelDirty = true; }
+}
+for (const [id, cmd] of [['tpPlay', 'toggle'], ['tpStart', 'start'], ['tpBack', 'barBack'], ['tpFwd', 'barForward']])
+  $(id).onclick = (e) => { e.currentTarget.blur(); transportCmd(cmd); };
 async function poll() {
   try {
     const r = await fetch(BASE + 'state', { cache: 'no-store' });
@@ -270,7 +313,10 @@ canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.radius = Math.min(60, Math.max(1.5, view.radius * Math.exp(e.deltaY * 0.001))); }, { passive: false });
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Tab' && !(document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName))) {
+  const typing = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+  if (!typing && e.code === 'Space' && !e.repeat) { e.preventDefault(); transportCmd('toggle'); return; }
+  if (!typing && e.code === 'Home') { e.preventDefault(); transportCmd('start'); return; }
+  if (e.key === 'Tab' && !typing) {
     e.preventDefault();
     const slots = [...page.tracks.keys()].sort((a, b) => a - b); if (!slots.length) return;
     const i = slots.indexOf(page.focus); setFocus(slots[(i + (e.shiftKey ? slots.length - 1 : 1)) % slots.length]);
@@ -307,12 +353,12 @@ function placeLabels() {
 
 // ---------- VR / passthrough
 const ctrls = [];
-const panel = { cv: document.createElement('canvas'), rows: [], mesh: null };
+const panel = { cv: document.createElement('canvas'), rows: [], buttons: [], mesh: null, w: 0.64, h: 0.74 };
 let xrPanelDirty = true, xrPanelDrawn = 0;
-panel.cv.width = 640; panel.cv.height = 560;
+panel.cv.width = 640; panel.cv.height = 740;
 {
   const tex = new THREE.CanvasTexture(panel.cv); tex.colorSpace = THREE.SRGBColorSpace;
-  panel.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.56), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }));
+  panel.mesh = new THREE.Mesh(new THREE.PlaneGeometry(panel.w, panel.h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }));
   panel.mesh.visible = false; panel.tex = tex; scene.add(panel.mesh);
 }
 function drawXrPanel() {
@@ -321,6 +367,7 @@ function drawXrPanel() {
   x.fillStyle = 'rgba(17,22,29,0.94)'; x.strokeStyle = '#f59e0b'; x.lineWidth = 3; x.beginPath(); x.roundRect(3, 3, W - 6, H - 6, 22); x.fill(); x.stroke();
   x.textBaseline = 'top'; panel.rows = [];
   const fit = (s, w) => { let n = s; while (x.measureText(n).width > w && n.length > 3) n = n.slice(0, -2) + '…'; return n; };
+  drawXrTransport(x, W, H, fit);
   if (!o) { x.fillStyle = '#9ca3af'; x.font = '28px system-ui'; x.fillText('Point at a track and pull the trigger', 28, 30); panel.tex.needsUpdate = true; return; }
   const t = o.data;
   x.fillStyle = '#f59e0b'; x.font = '600 22px system-ui'; x.fillText(fit(t.module.toUpperCase(), W - 56), 28, 22);
@@ -338,10 +385,41 @@ function drawXrPanel() {
     x.fillStyle = '#f59e0b'; x.fillRect(bar.x0, bar.y0, (bar.x1 - bar.x0) * Math.max(0, Math.min(1, f)), 24);
     panel.rows.push(bar); y += 78;
   });
-  x.fillStyle = '#9ca3af'; x.font = '19px system-ui';
-  x.fillText('No sound on this link · play / stop stays in the studio', 28, H - 70);
-  x.fillText('Trigger / pinch: grab · stick: push / pull · grip: grab too', 28, H - 42);
   panel.tex.needsUpdate = true; xrPanelDrawn = performance.now();
+}
+// play / stop on the floating panel: big buttons for a trigger or a pinch, the state the plug-in reads back, and the footer
+function drawXrTransport(x, W, H, fit) {
+  const t = page.transport, on = !!(t && t.on), can = on && t.route !== 'none', playing = !!(t && t.known && t.playing);
+  const y0 = H - 236, bh = 84, gap = 12;
+  const defs = [['start', '⏮', 76], ['barBack', '◀ BAR', 120], ['toggle', playing ? '■ STOP' : '▶ PLAY', 0], ['barForward', 'BAR ▶', 120]];
+  const fixed = defs.reduce((a, d) => a + d[2], 0) + gap * (defs.length - 1), big = W - 56 - fixed;
+  let bx = 28; panel.buttons = [];
+  x.fillStyle = '#2a313b'; x.fillRect(28, y0 - 14, W - 56, 2);
+  defs.forEach(([cmd, text, w]) => {
+    const bw = w || big, enabled = cmd === 'toggle' ? can : can && t.locate;
+    x.globalAlpha = enabled ? 1 : 0.38;
+    x.fillStyle = cmd === 'toggle' ? (playing ? '#10b981' : '#f59e0b') : '#1f2937'; x.strokeStyle = '#374151'; x.lineWidth = 2;
+    x.beginPath(); x.roundRect(bx, y0, bw, bh, 14); x.fill(); if (cmd !== 'toggle') x.stroke();
+    x.fillStyle = cmd === 'toggle' ? '#111' : '#e5e7eb'; x.font = `700 ${cmd === 'toggle' ? 32 : 24}px system-ui`;
+    const tw = x.measureText(text).width; x.fillText(text, bx + (bw - tw) / 2, y0 + (bh - (cmd === 'toggle' ? 32 : 24)) / 2);
+    x.globalAlpha = 1;
+    panel.buttons.push({ cmd, x0: bx, x1: bx + bw, y0, y1: y0 + bh });
+    bx += bw + gap;
+  });
+  x.font = '19px system-ui'; x.fillStyle = can ? '#38bdf8' : '#9ca3af';
+  const line = !t ? 'Play / stop: waiting for the plug-in' : !on ? 'Play / stop is off - switch on HEADSET PLAY / STOP in the plug-in (Ctrl+Alt+Shift+P)'
+    : t.route === 'none' ? (t.why || 'Nothing can start the DAW from here')
+    : (t.known ? (playing ? 'PLAYING' : 'STOPPED') + (t.bar ? ` · bar ${t.bar}.${t.beat}` : '') : 'NOT RUNNING') + ' · ' + ($('tpLast').textContent || 'through ' + t.via);
+  const words = line.split(' '), lines = ['']; // two lines at most, word-wrapped
+  for (const w of words) { const tryL = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + w : w; if (x.measureText(tryL).width > W - 56 && lines[lines.length - 1] && lines.length < 2) lines.push(w); else lines[lines.length - 1] = tryL; }
+  lines.forEach((l, i) => x.fillText(fit(l, W - 56), 28, y0 + bh + 10 + i * 24));
+  x.fillStyle = '#9ca3af'; x.font = '19px system-ui';
+  x.fillText(fit('No sound here · A / X: play / stop · B / Y: to the start', W - 56), 28, H - 70);
+  x.fillText(fit('Trigger / pinch: grab · stick: push / pull · grip: grab too', W - 56), 28, H - 42);
+}
+function panelButtonAt(hit) {
+  const px = hit.uv.x * panel.cv.width, py = (1 - hit.uv.y) * panel.cv.height;
+  return panel.buttons.find(b => px >= b.x0 && px <= b.x1 && py >= b.y0 && py <= b.y1);
 }
 function panelValueAt(hit, row) {
   const px = hit.uv.x * panel.cv.width, f = Math.max(0, Math.min(1, (px - row.x0) / (row.x1 - row.x0))), c = row.c;
@@ -364,6 +442,7 @@ function xrPress(k, grip) {
   ray.setFromXRController(c);
   if (!best && !grip && panel.mesh.visible) {
     const hit = ray.intersectObject(panel.mesh, false)[0];
+    if (hit && hit.uv) { const btn = panelButtonAt(hit); if (btn) { k.pressed = btn.cmd; transportCmd(btn.cmd); return; } }
     if (hit && hit.uv) { const row = panelRowAt(hit); if (row) { k.panel = row; const v = panelValueAt(hit, row); setControlLocal(row.id, v); sendParam(page.focus, row.id, v); k.lastPanel = performance.now(); } return; }
   }
   if (!best) { const h = ray.intersectObjects(orbs, false)[0]; if (h) best = h.object.userData.track; }
@@ -383,6 +462,14 @@ function stickOf(k) {
 }
 function xrFrame(dt) {
   for (const k of ctrls) {
+    // controller buttons (xr-standard mapping): A / X = play / stop, B / Y = back to the start (on the press, not while held)
+    const gp = k.c.userData.src && k.c.userData.src.gamepad;
+    if (gp && gp.buttons) {
+      const a = !!(gp.buttons[4] && gp.buttons[4].pressed), b = !!(gp.buttons[5] && gp.buttons[5].pressed);
+      if (a && !k.aDown) transportCmd('toggle');
+      if (b && !k.bDown) transportCmd('start');
+      k.aDown = a; k.bDown = b;
+    }
     if (k.grab) {
       const s = stickOf(k);
       if (Math.abs(s) > 0.15) { const len = Math.max(0.05, -k.grab.offset.z + (-s) * dt * 4); k.grab.offset.z = -len; }   // push the stick forward = farther away

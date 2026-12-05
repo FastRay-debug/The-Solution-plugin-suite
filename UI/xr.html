@@ -2,8 +2,9 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>The Solution - headset view</title>
-<!-- Served by the plug-in on your local network only (Headset over Wi-Fi). No sound and no transport go over this page:
-     it shows the session's Solution tracks in 3D, moves them and turns their main controls. -->
+<!-- Served by the plug-in on your local network only (Headset over Wi-Fi). No sound goes over this page: it shows the
+     session's Solution tracks in 3D, moves them, turns their main controls and - only when HEADSET PLAY / STOP is switched
+     on in the plug-in - starts / stops the DAW (the button shows the play head read back from the plug-in). -->
 <style>
   :root { --bg:#07090C; --panel:rgba(17,22,29,.92); --text:#e5e7eb; --mute:#9ca3af; --accent:#F59E0B; --accent2:#38BDF8; --bad:#EF4444; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; overflow:hidden; }
@@ -24,6 +25,17 @@
   #btns button.alt { background:#1f2937; color:var(--text); border:1px solid #374151; }
   #btns button[hidden] { display:none; }
   #help { color:var(--mute); font-size:12px; }
+  #tp { display:flex; flex-direction:column; gap:8px; }
+  #tpRow { display:flex; gap:8px; }
+  #tpRow button { font:700 16px system-ui,sans-serif; min-height:58px; min-width:58px; padding:0 12px; border-radius:12px; border:1px solid #374151; background:#1f2937; color:var(--text); cursor:pointer; touch-action:manipulation; white-space:nowrap; }
+  #tpRow button.big { flex:1; font-size:20px; background:var(--accent); color:#111; border:0; }
+  #tpRow button.big.playing { background:#10B981; }
+  #tpRow button:disabled { opacity:.38; cursor:default; }
+  #tpInfo { font-size:12px; color:var(--mute); }
+  #tpInfo b { color:var(--text); }
+  #tpInfo.bad b { color:var(--bad); }
+  #tpLast { font-size:12px; color:var(--accent2); }
+  #tpLast:empty { display:none; }
   #panel { width:300px; max-height:100%; overflow:auto; display:flex; flex-direction:column; gap:8px; }
   #panel h2 { margin:0; font-size:16px; color:var(--text); }
   #pmod { color:var(--accent); font-size:11px; letter-spacing:.12em; text-transform:uppercase; }
@@ -56,15 +68,20 @@
     <div class="box" id="top"><b>THE SOLUTION · HEADSET VIEW</b><span id="status">Connecting…</span></div>
     <div class="box" id="note"></div>
     <div id="btns"><button id="enterVr" hidden>ENTER VR</button><button id="enterAr" class="alt" hidden>PASSTHROUGH</button></div>
+    <div class="box" id="tp">
+      <div id="tpRow"><button id="tpStart" title="Back to the start (Home)" aria-label="Back to the start">⏮</button><button id="tpBack" title="One bar back" aria-label="One bar back">◀ BAR</button><button id="tpPlay" class="big" title="Play / stop (Space)">▶ PLAY</button><button id="tpFwd" title="One bar on" aria-label="One bar on">BAR ▶</button></div>
+      <div id="tpInfo">Play / stop: waiting for the plug-in…</div>
+      <div id="tpLast"></div>
+    </div>
     <div class="spacer"></div>
-    <div class="box" id="help">Drag a track to move it (Shift-drag or two fingers up / down = higher / lower) · drag empty space to look around · wheel or pinch = zoom · click a track for its controls · Tab = next track</div>
+    <div class="box" id="help">Drag a track to move it (Shift-drag or two fingers up / down = higher / lower) · drag empty space to look around · wheel or pinch = zoom · click a track for its controls · Tab = next track · Space = play / stop · Home = back to the start</div>
   </div>
   <div class="box" id="panel">
     <div id="pmod"></div>
     <h2 id="pname">No track yet</h2>
     <div id="ppos"></div>
     <div id="pctl"></div>
-    <div id="pfoot">No sound goes to this page - you hear the mix in the studio as always (The Crate's phone monitor can play the artist cue mix in a browser, about 0.3 s late). The headset never touches play / stop.</div>
+    <div id="pfoot">No sound goes to this page - you hear the mix in the studio as always (The Crate's phone monitor can play the artist cue mix in a browser, about 0.3 s late). Play / stop works only when HEADSET PLAY / STOP is switched on in the plug-in; in VR: A / X = play / stop, B / Y = back to the start.</div>
   </div>
 </div>
 <script src="xr.js"></script>

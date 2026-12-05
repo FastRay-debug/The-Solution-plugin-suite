@@ -11,6 +11,10 @@ this repo's UI folder; the browser has no VR, so the page must fall back to the 
 - Tab moves the focus; the view orbits and zooms
 - the VR grab / panel code driven with a stand-in controller object (there is no WebXR runtime here): a grab moves the
   track 1 m to the right in the plug-in; pointing at the floating panel and pulling the trigger sets a control
+- play / stop (5 Dec 2026): off by default (buttons disabled, the page says how to switch it on); switched on in the plug-in
+  with The Crate on its own clock (A/B lock), the page's PLAY / STOP really holds and runs The Crate's clock, the button
+  shows the state read back from the plug-in, TO START goes back to the locked bars, Space / Home on the keyboard, the
+  stand-in controller's A button and a trigger on the VR panel's PLAY button send it too; without a way to play it says why
 - wrong token = 404; no text overlaps at desktop and phone sizes
 
     python tests/ui_xr_page.py [--shots] [path/to/SuiteTests]     # exits 1 on any failure
@@ -56,7 +60,9 @@ async def main():
     if not BIN:
         print("SuiteTests not found - build it (ninja SuiteTests) or pass its path"); return 1
     if SHOTS: os.makedirs(SHOTS, exist_ok=True)
-    env = dict(os.environ, SUITE_XR_SERVE="150", SOLUTION_UI_DIR=os.path.join(ROOT, "UI"), SUITE_XR_ALL="1")
+    ctl_file = os.path.join(ROOT, "tests", "out", "xr_ctl.txt"); os.makedirs(os.path.dirname(ctl_file), exist_ok=True)
+    if os.path.exists(ctl_file): os.remove(ctl_file)
+    env = dict(os.environ, SUITE_XR_SERVE="150", SOLUTION_UI_DIR=os.path.join(ROOT, "UI"), SUITE_XR_ALL="1", SUITE_XR_CTL=ctl_file)
     srv = subprocess.Popen([BIN], env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     fails = []
     try:
@@ -83,7 +89,12 @@ async def main():
             if "normal 3D view" not in info["note"]: fails.append("fallback note missing: " + info["note"])
             if len(info["labels"]) != 3 or not any("808 Bass" in l and "LUFS" in l for l in info["labels"]): fails.append(f"labels with names + live level: {info['labels']}")
             if info["name"] != "Lead Vocal": fails.append("the serving track should be focused first, got " + info["name"])
-            if "No sound" not in info["foot"] or "play / stop" not in info["foot"]: fails.append("the page must say plainly: no sound, no transport")
+            if "No sound" not in info["foot"] or "HEADSET PLAY / STOP" not in info["foot"] or "A / X = play / stop" not in info["foot"]: fails.append("the page must say plainly: no sound; play / stop only when switched on; A / X")
+            tpi = await pg.evaluate("({dis: document.getElementById('tpPlay').disabled && document.getElementById('tpStart').disabled, info: document.getElementById('tpInfo').innerText, big: document.getElementById('tpPlay').getBoundingClientRect().height})")
+            if not tpi["dis"] or "Play / stop is off" not in tpi["info"] or "Ctrl+Alt+Shift+P" not in tpi["info"]: fails.append(f"play / stop off by default, the page says how: {tpi}")
+            if tpi["big"] < 56: fails.append(f"PLAY button must be big enough for a hand / controller ({tpi['big']} px)")
+            await pg.keyboard.press("Space"); await pg.wait_for_timeout(300)
+            if await pg.evaluate("xrPage.sent.filter(s => s[0] === 'transport').length"): fails.append("play / stop off: Space must not send anything")
             bad = await pg.evaluate(OVERLAP_JS)
             if bad: fails.append(f"overlap at 1280x800: {bad}")
             if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, "xr_fallback.png"))
@@ -152,7 +163,7 @@ async def main():
               xrPage.focus = {sb}; T.drawXrPanel(); const P = T.panel; P.mesh.updateMatrixWorld(true);
               const row = P.rows[0], W = P.cv.width, H = P.cv.height;
               const u = (row.x0 + 0.25 * (row.x1 - row.x0)) / W, v = ((row.y0 + row.y1) / 2) / H;
-              const target = P.mesh.localToWorld(P.mesh.position.clone().set((u - 0.5) * 0.64, (0.5 - v) * 0.56, 0));
+              const target = P.mesh.localToWorld(P.mesh.position.clone().set((u - 0.5) * P.w, (0.5 - v) * P.h, 0));
               const n = P.mesh.localToWorld(P.mesh.position.clone().set(0, 0, 1)).sub(P.mesh.localToWorld(P.mesh.position.clone().set(0, 0, 0))).normalize();
               k.c.position.copy(target).addScaledVector(n, 0.4); k.c.lookAt(k.c.position.clone().addScaledVector(n, 1)); k.c.updateMatrixWorld(true);
               T.xrPress(k, false); const onPanel = !!k.panel; T.xrRelease(k);
@@ -169,6 +180,57 @@ async def main():
                 c = r["c"]; want = c["min"] + 0.25 * (c["max"] - c["min"])
                 got = next(k["value"] for k in track(st(), sb)["controls"] if k["id"] == r["id"])
                 if abs(got - want) > 0.02 * (c["max"] - c["min"]) + 0.011: fails.append(f"panel trigger should set {r['id']} to about {want:.2f}, got {got}")
+
+            # ---- play / stop: switched on in the plug-in, The Crate on its own clock (A/B lock on bars 3-6)
+            with open(ctl_file, "w") as f: f.write("transport")
+            await pg.wait_for_function("xrPage.transport && xrPage.transport.on", timeout=5000)
+            await pg.wait_for_timeout(300)
+            t = await pg.evaluate("({t: xrPage.transport, dis: document.getElementById('tpPlay').disabled, info: document.getElementById('tpInfo').innerText})")
+            if t["t"]["route"] != "none" or not t["dis"] or "Can't start the DAW" not in t["info"] or "ARA" not in t["info"]: fails.append(f"on, but nothing can play: disabled and says why: {t}")
+            with open(ctl_file, "w") as f: f.write("lock")
+            await pg.wait_for_function("xrPage.transport && xrPage.transport.route === 'crate' && xrPage.transport.playing", timeout=5000)
+            await pg.wait_for_timeout(300)
+            t = await pg.evaluate("({t: xrPage.transport, play: document.getElementById('tpPlay').textContent, dis: document.getElementById('tpStart').disabled, info: document.getElementById('tpInfo').innerText})")
+            if "STOP" not in t["play"] or t["dis"] or "PLAYING" not in t["info"] or "The Crate" not in t["info"]: fails.append(f"The Crate running: button shows STOP, info PLAYING: {t}")
+            bad = await pg.evaluate(OVERLAP_JS)
+            if bad: fails.append(f"overlap with play / stop on: {bad}")
+            if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, "xr_transport.png"))
+            await pg.click("#tpPlay")
+            await pg.wait_for_function("xrPage.transport && !xrPage.transport.playing", timeout=4000)
+            bar0 = await pg.evaluate("xrPage.transport.bar"); await pg.wait_for_timeout(700); bar1 = await pg.evaluate("xrPage.transport.bar")
+            t = await pg.evaluate("({play: document.getElementById('tpPlay').textContent, info: document.getElementById('tpInfo').innerText, sent: xrPage.sent.filter(s => s[0] === 'transport').map(s => [s[1].cmd, s[2]])})")
+            if "PLAY" not in t["play"] or "STOPPED" not in t["info"] or t["sent"][-1] != ["stop", 202]: fails.append(f"STOP clicked: The Crate held, button back to PLAY: {t}")
+            if bar0 != bar1: fails.append(f"held: The Crate's clock must not move (bar {bar0} -> {bar1})")
+            await pg.keyboard.press("Space")
+            await pg.wait_for_function("xrPage.transport && xrPage.transport.playing", timeout=4000)
+            await pg.wait_for_timeout(1500)
+            await pg.keyboard.press("Home"); await pg.wait_for_timeout(700)
+            t = await pg.evaluate("({bar: xrPage.transport.bar, sent: xrPage.sent.filter(s => s[0] === 'transport').map(s => [s[1].cmd, s[2]])})")
+            if t["sent"][-2:] != [["play", 202], ["start", 202]] or t["bar"] != 3: fails.append(f"Space = play, Home = back to the start of the locked bars (bar 3): {t}")
+            # VR: the stand-in controller's A button and a trigger on the panel's big PLAY / STOP button
+            r = await pg.evaluate("""(async () => {
+              const T = xrPage._xrTest, k = xrPage.ctrls[0]; T.setMode('xr');
+              const before = xrPage.sent.length;
+              k.c.userData.src = { gamepad: { buttons: [0, 0, 0, 0, { pressed: true }, { pressed: false }], axes: [0, 0, 0, 0] } };
+              T.xrFrame(0.016); await new Promise(r => setTimeout(r, 300)); T.xrFrame(0.016);   // held: one press, not two
+              k.c.userData.src.gamepad.buttons[4].pressed = false; T.xrFrame(0.016);
+              await new Promise(r => setTimeout(r, 900));
+              const viaA = xrPage.sent.slice(before).filter(s => s[0] === 'transport').map(s => s[1].cmd);
+              const playingAfterA = xrPage.transport.playing;
+              T.drawXrPanel(); const P = T.panel; P.mesh.updateMatrixWorld(true);
+              const btn = P.buttons.find(b => b.cmd === 'toggle'), W = P.cv.width, H = P.cv.height;
+              const u = (btn.x0 + btn.x1) / 2 / W, v = (btn.y0 + btn.y1) / 2 / H;
+              const target = P.mesh.localToWorld(P.mesh.position.clone().set((u - 0.5) * P.w, (0.5 - v) * P.h, 0));
+              const n = P.mesh.localToWorld(P.mesh.position.clone().set(0, 0, 1)).sub(P.mesh.localToWorld(P.mesh.position.clone().set(0, 0, 0))).normalize();
+              k.c.matrixAutoUpdate = true; k.c.position.copy(target).addScaledVector(n, 0.4); k.c.lookAt(k.c.position.clone().addScaledVector(n, 1)); k.c.updateMatrixWorld(true);
+              const b2 = xrPage.sent.length; T.xrPress(k, false); T.xrRelease(k);
+              await new Promise(r => setTimeout(r, 900));
+              const viaPanel = xrPage.sent.slice(b2).filter(s => s[0] === 'transport').map(s => s[1].cmd);
+              k.c.userData.src = null; k.c.matrixAutoUpdate = false; T.setMode('fallback');
+              return { viaA, playingAfterA, viaPanel, playingAfterPanel: xrPage.transport.playing, buttons: P.buttons.length };
+            })()""")
+            if r["viaA"] != ["stop"] or r["playingAfterA"]: fails.append(f"A button while playing: one STOP, The Crate stopped: {r}")
+            if r["viaPanel"] != ["play"] or not r["playingAfterPanel"] or r["buttons"] != 4: fails.append(f"trigger on the VR panel's PLAY: plays again: {r}")
 
             # ---- phone size: still no overlaps
             await pg.set_viewport_size({"width": 390, "height": 844}); await pg.wait_for_timeout(500)
@@ -195,7 +257,7 @@ async def main():
         srv.kill(); srv.wait()
     if fails:
         print("Headset page: FAILED"); [print("  -", f) for f in fails]; return 1
-    print("Headset page: OK (fallback 3D view, drag / Shift-drag / click / slider / Tab / orbit / zoom, stand-in controller grab + panel, one-time step on the LAN address, no overlaps)")
+    print("Headset page: OK (fallback 3D view, drag / Shift-drag / click / slider / Tab / orbit / zoom, stand-in controller grab + panel, play / stop off by default then real through The Crate's own clock - buttons / Space / Home / A button / VR panel, one-time step on the LAN address, no overlaps)")
     return 0
 
 if __name__ == "__main__":

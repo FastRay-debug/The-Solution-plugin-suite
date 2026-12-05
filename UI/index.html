@@ -2218,6 +2218,11 @@
       <strong style="color:var(--gold);letter-spacing:0.1em;">HEADSET OVER WI-FI (VR)</strong>
       <div style="font-size:11px;color:var(--mute);line-height:1.5;">Every Solution track in this session around you in 3D, in the headset's own browser - nothing to install on the headset or the computer. Grab a track to move it; the floating panel turns its main controls. Same Wi-Fi only; off until you switch it on.</div>
       <button id="xrBtn" onclick="xrToggle()" data-tip="Headset link on / off (Ctrl+Alt+Shift+L)">▶ SWITCH ON (Ctrl+Alt+Shift+L)</button>
+      <div id="xrTp" style="border:1px solid #2a313b;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">
+        <button id="xrTpBtn" onclick="xrTpToggle()" data-tip="Let the headset start / stop the DAW: off by default, only a headset that opened this link (Ctrl+Alt+Shift+P)">▶ HEADSET PLAY / STOP: OFF (Ctrl+Alt+Shift+P)</button>
+        <div id="xrTpInfo" style="font-size:11px;color:var(--mute);line-height:1.5;"></div>
+        <label style="font-size:11px;line-height:1.5;display:flex;gap:6px;align-items:flex-start;cursor:pointer;"><input type="checkbox" id="xrSpace" style="margin-top:2px;flex:0 0 auto;" onchange="xrCmd('space', { on: this.checked }); this.blur()"><span><b>Headset play / stop: press Space in the DAW</b> (Windows, off by default) - used only when ARA or The Crate can't do it. It depends on your DAW using Space for play / stop and taking keys sent to its window, and it needs a Solution plug-in's window to have been opened once in this session. Back to the start isn't possible this way.</span></label>
+      </div>
       <div id="xrInfo" style="display:none;flex-direction:column;gap:8px;">
         <div style="display:flex;gap:14px;align-items:flex-start;">
           <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">
@@ -2245,7 +2250,7 @@
         <button onclick="xrNew()" data-tip="A new link and code; the old ones stop working (Ctrl+Alt+Shift+N)">↻ NEW CODE (Ctrl+Alt+Shift+N)</button>
       </div>
       <div id="xrMsg" style="font-size:11px;color:var(--mute);"></div>
-      <div style="font-size:10px;color:var(--mute);line-height:1.5;">No sound goes to the headset, and it never touches play / stop - you hear the mix in the studio as always (The Crate's phone monitor can play the artist cue mix in a browser, about 0.3 s late). Local network only and not encrypted: use it on your own Wi-Fi.</div>
+      <div style="font-size:10px;color:var(--mute);line-height:1.5;">No sound goes to the headset - you hear the mix in the studio as always (The Crate's phone monitor can play the artist cue mix in a browser, about 0.3 s late). The headset can play / stop only while HEADSET PLAY / STOP is on: through ARA (The Pit Wall or The Crate in the track's ARA slot), The Crate's own clock, or - only if you tick it - Space in the DAW. Local network only and not encrypted: use it on your own Wi-Fi.</div>
       <button onclick="document.getElementById('xrModal').classList.remove('open')">CLOSE</button>
     </div>
   </div>
@@ -3206,7 +3211,7 @@
           <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>W</kbd> Send to Atmos: every Solution track records while the DAW plays, then objects (ADM BWF) + a speaker bed are written (again = stop and write)</p>
           <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd> Speaker set for a multichannel output (height 9.1-13.1, cinema 7.1.4 / 9.1.6, 22.2)</p>
           <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> Updates, crash reports &amp; licence (all off) · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> check for a new version now</p>
-          <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> Headset over Wi-Fi (VR) panel · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> headset link on / off · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> new headset code</p></div>
+          <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> Headset over Wi-Fi (VR) panel · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> headset link on / off · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> new headset code · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> headset play / stop on / off</p></div>
         <div><h4>THE PIT WALL <i>(in The Pit Wall)</i></h4>
           <p><kbd>W</kbd> LEVEL IT (press, play the loudest part, press again to lock) · <kbd>Shift</kbd>+<kbd>W</kbd> LEVEL ALL (every Pit Wall in the session)</p>
           <p><kbd>Alt</kbd>+<kbd>R</kbd> SET / RIDE · <kbd>Alt</kbd>+<kbd>1</kbd> target -18 · <kbd>Alt</kbd>+<kbd>2</kbd> target -20 · <kbd>Alt</kbd>+<kbd>X</kbd> Simple / Expert · <kbd>B</kbd> A/B</p>
@@ -5255,7 +5260,8 @@
     function openRemote() { remoteCmd('status'); renderRemote(); document.getElementById('remoteModal').classList.add('open'); }
     // ---- Headset over Wi-Fi (VR): the plug-in serves a 3D page to the headset's own browser (off by default)
     let xrSt = { on: false }, xrQrDrawn = '';
-    const xrCmd = (cmd) => { if (window.__JUCE__ && window.__JUCE__.backend) window.__JUCE__.backend.emitEvent('xr', { cmd }); };
+    const xrCmd = (cmd, extra) => { if (window.__JUCE__ && window.__JUCE__.backend) window.__JUCE__.backend.emitEvent('xr', Object.assign({ cmd }, extra || {})); };
+    function xrTpToggle() { if (!document.getElementById('xrModal').classList.contains('open')) openXr(); xrCmd('transport', { on: !(xrSt.transport && xrSt.transport.on) }); }
     function openXr() { xrCmd('status'); renderXr(); document.getElementById('xrModal').classList.add('open'); }
     function xrToggle() { if (!document.getElementById('xrModal').classList.contains('open')) openXr(); xrCmd('toggle'); }
     function xrNew() { if (!xrSt.on) { openXr(); flashHint('Switch the headset link on first (Ctrl+Alt+Shift+L)'); return; } xrCmd('new'); openXr(); }
@@ -5263,6 +5269,13 @@
       const m = xrSt || { on: false }, $ = (id) => document.getElementById(id);
       $('xrBtn').textContent = m.on ? '■ SWITCH OFF (Ctrl+Alt+Shift+L)' : '▶ SWITCH ON (Ctrl+Alt+Shift+L)';
       $('xrBtn').classList.toggle('active', !!m.on);
+      const tp = m.transport || { on: false };
+      $('xrTpBtn').textContent = tp.on ? '■ HEADSET PLAY / STOP: ON (Ctrl+Alt+Shift+P)' : '▶ HEADSET PLAY / STOP: OFF (Ctrl+Alt+Shift+P)';
+      $('xrTpBtn').classList.toggle('active', !!tp.on);
+      $('xrSpace').checked = !!tp.space;
+      $('xrTpInfo').textContent = !tp.on ? 'Off: the headset can\'t start or stop anything. On: its PLAY / STOP, back to the start and bar buttons (A / X = play / stop, B / Y = back to the start on the controllers) - only from a headset that opened this link.'
+        : tp.route === 'none' || !tp.route ? 'On - but ' + (tp.why || 'nothing can start the DAW from the headset yet')
+        : 'On - plays through ' + tp.via + (tp.known ? ' · now ' + (tp.playing ? 'playing' : 'stopped') + (tp.bar ? ', bar ' + tp.bar : '') : '');
       $('xrInfo').style.display = m.on ? 'flex' : 'none';
       $('xrShort').textContent = m.shortUrl || ''; $('xrCode').textContent = m.code || ''; $('xrUrl').textContent = m.url || ''; $('xrOrigin').textContent = m.origin || '';
       $('xrClients').textContent = m.on ? (m.clients ? `${m.clients} headset / browser connected` : 'Waiting for the headset…') + ` · ${m.tracks || 0} Solution track${m.tracks === 1 ? '' : 's'} in this session` + (m.lan === false ? ' · no Wi-Fi address found: only this computer can open it' : '') : '';
@@ -6719,12 +6732,13 @@
       ['xrPanel', 'Ctrl+Alt+Shift+V', 'Headset over Wi-Fi (VR): open the panel - address, code, QR and the one-time headset step', () => openXr()],
       ['xrLink', 'Ctrl+Alt+Shift+L', 'Headset over Wi-Fi (VR): switch the link on / off (off by default; LAN only)', () => xrToggle()],
       ['xrNewCode', 'Ctrl+Alt+Shift+N', 'Headset over Wi-Fi (VR): new link and code (the old ones stop working)', () => xrNew()],
+      ['xrTransport', 'Ctrl+Alt+Shift+P', 'Headset over Wi-Fi (VR): headset play / stop on / off (off by default; ARA, The Crate\'s own clock, or Space if ticked)', () => xrTpToggle()],
       ['spkSet', 'Ctrl+Alt+Shift+W', 'Speaker set for a multichannel output: next one (track layout, height 9.1-13.1, cinema 7.1.4 / 9.1.6, 22.2)', () => spkSetCycle()],
       ['rackHistory', '', 'History of the whole rack', () => openHistory('rack')],
       ...Array.from({ length: 20 }, (_, i) => ['macro' + (i + 1), '', 'Recall macro ' + (i + 1), () => macro(i + 1, false)]),
     ];
     let customKeys = {};                                   // action id -> combo (only the ones the user changed)
-    const NEW_KEYS_4DEC = ['atmos', 'spkSet', 'bizPanel', 'updCheck', 'araPanel', 'xrPanel', 'xrLink', 'xrNewCode'];
+    const NEW_KEYS_4DEC = ['atmos', 'spkSet', 'bizPanel', 'updCheck', 'araPanel', 'xrPanel', 'xrLink', 'xrNewCode', 'xrTransport'];
     function newKeys4Dec(e) {
       const combo = comboOf(e); if (!combo) return false;
       const a = ACTIONS.find(x => NEW_KEYS_4DEC.includes(x[0]) && keyOf(x) === combo);
