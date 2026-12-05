@@ -3230,6 +3230,61 @@ static void testUnit3D()
     }
 }
 
+// The Pit Wall's photo plates (5 Dec 2026): the three sides + the scene are real 1376 x 768 WebP pictures in both built-in lists,
+// every live control's socket lands on the unit in every view, and the face / side / engine picked are saved with each copy.
+static void testPitWallPlates()
+{
+    std::printf ("The Pit Wall photo plates...\n");
+    const auto root = juce::File (__FILE__).getParentDirectory().getParentDirectory();
+    const auto cmake = root.getChildFile ("CMakeLists.txt").loadFileAsString(), html = root.getChildFile ("UI/index.html").loadFileAsString();
+    if (cmake.isEmpty() || html.isEmpty()) { std::printf ("  (source tree not found - skipped)\n"); return; }
+    auto webpSize = [] (const juce::MemoryBlock& mb, int& w, int& h) {           // canvas size from the WebP header (VP8X, VP8L or VP8)
+        const auto* b = static_cast<const uint8_t*> (mb.getData()); w = h = 0;
+        if (mb.getSize() < 30 || std::memcmp (b, "RIFF", 4) != 0 || std::memcmp (b + 8, "WEBP", 4) != 0) return false;
+        if (std::memcmp (b + 12, "VP8X", 4) == 0) { w = 1 + (b[24] | b[25] << 8 | b[26] << 16); h = 1 + (b[27] | b[28] << 8 | b[29] << 16); }
+        else if (std::memcmp (b + 12, "VP8L", 4) == 0) { const uint32_t v = b[21] | b[22] << 8 | b[23] << 16 | (uint32_t) b[24] << 24; w = 1 + (int) (v & 0x3FFF); h = 1 + (int) ((v >> 14) & 0x3FFF); }
+        else if (std::memcmp (b + 12, "VP8 ", 4) == 0) { w = (b[26] | b[27] << 8) & 0x3FFF; h = (b[28] | b[29] << 8) & 0x3FFF; }
+        return w > 0;
+    };
+    for (auto v : { "left", "front", "right", "scene" })
+    {
+        const juce::String name = juce::String ("hw_pitwall_") + v + ".webp";
+        juce::MemoryBlock mb; int w = 0, h = 0;
+        const bool ok = root.getChildFile ("UI/modules/" + name).loadFileAsData (mb) && webpSize (mb, w, h);
+        EXPECT (ok && w == 1376 && h == 768 && mb.getSize() > 20000 && mb.getSize() < 400000, "Pit Wall plate %s: a 1376 x 768 WebP (%d x %d, %d bytes)", name.toRawUTF8(), w, h, (int) mb.getSize());
+        int n = 0; for (int i = cmake.indexOf ("UI/modules/" + name); i >= 0; i = cmake.indexOf (i + 1, "UI/modules/" + name)) ++n;
+        EXPECT (n == 2, "Pit Wall plate %s is in both built-in picture lists (%d)", name.toRawUTF8(), n);
+    }
+    // the socket map in the page: every control on every side sits on the unit, and the unit is on the plate
+    const int at = html.indexOf ("const PW_PLATES = ");
+    const auto json = juce::JSON::parse (html.substring (at + 18, html.indexOf (at, ";\n")));
+    const char* socks[] = { "vu", "leds", "fader", "status", "display", "level", "toggle", "gain" };
+    int placed = 0, off = 0;
+    for (auto v : { "left", "front", "right" })
+    {
+        const auto view = json.getProperty (v, {}); const auto* bb = view.getProperty ("bbox", {}).getArray();
+        if (bb == nullptr || bb->size() != 4) { ++off; continue; }
+        const double x0 = (*bb)[0], y0 = (*bb)[1], x1 = (*bb)[2], y1 = (*bb)[3];
+        if (! (x0 >= 0 && y0 >= 0 && x1 <= 1376 && y1 <= 768 && x1 - x0 > 900)) ++off;
+        for (auto k : socks)
+            if (const auto* q = view.getProperty (k, {}).getArray(); q != nullptr && q->size() == 4)
+            {
+                ++placed;
+                for (auto& p : *q) { const double x = p[0], y = p[1]; if (x < x0 || x > x1 || y < y0 || y > y1) ++off; }
+            }
+    }
+    EXPECT (placed == 24 && off == 0, "Pit Wall: all 8 live controls placed on each of the 3 photo plates, all on the unit (%d placed, %d off)", placed, off);
+    // face, side and engine are saved with this copy of the plug-in
+    {
+        SolutionAudioProcessor a ("ThePitWall"); a.setUiProperty ("pwFace", "painted"); a.setUiProperty ("pwView", "right"); a.setUiProperty ("pwEngine", "rotary");
+        juce::MemoryBlock st; a.getStateInformation (st);
+        SolutionAudioProcessor b ("ThePitWall"); b.setStateInformation (st.getData(), (int) st.getSize());
+        EXPECT (b.getUiProperty ("pwFace") == "painted" && b.getUiProperty ("pwView") == "right" && b.getUiProperty ("pwEngine") == "rotary",
+                "Pit Wall: the face, the side and the engine are saved with each copy");
+    }
+    std::printf ("  done\n");
+}
+
 static void testCrateClipAudio()
 {
     using namespace CrateTest;
@@ -5650,6 +5705,7 @@ int main()
     testCrateStems();
     testCrateAIStems();
     testUnit3D();
+    testPitWallPlates();
     testSleepAndLoad();
     testCrateStructure();
     testCrateVersions();

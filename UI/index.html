@@ -1236,7 +1236,7 @@
     .pw-seg button { border: 0 !important; border-radius: 0 !important; background: #2a2e34; color: #cbd5e1; }
     .pw-seg button + button { border-left: 1px solid #000 !important; }
     .pw-seg button.on { background: #FF7A1A; color: #111; }
-    .pw-ctl .pw-tog.on, .pw-ex .pw-tog.on { background: #FF7A1A; color: #111; }
+    .pw-ctl .pw-tog.on, .pw-ex .pw-tog.on, .pw-rail .pw-tog.on { background: #FF7A1A; color: #111; }
     #pwExpertBtn { margin-left: auto; }
     .pw-ex { max-height: 0; min-height: 0; overflow: hidden; transition: max-height .35s ease, padding .35s ease; padding: 0 8px; display: flex; flex-direction: column; gap: 5px; flex: 0 1 auto; border-width: 0; }
     html:not(.pw-expert) .pw-ex { visibility: hidden; }
@@ -1258,6 +1258,50 @@
     html.pw-mod:not(.pw-expert) .own-grid .knob-cell.pw-x { visibility: hidden; opacity: 0; }
     html.pw-mod .own-grid .knob-cell.pw-x { transition: opacity .35s ease; }
     .knob-cell.pw-pulse .knob-wrap { animation: pwPulse 0.8s ease-in-out 3 alternate; border-radius: 50%; }
+    /* ===== The Pit Wall on its photo plates (5 Dec 2026): the real unit rendered from its 3D model, three sides; its live controls sit on the
+       faceplate in perspective (each one is mapped onto its spot of the photo with a matrix3d). The painted face above stays one click away. ===== */
+    .pw-stage, .pw-rail, .pw-photo-only { display: none; }
+    html.pw-photo #pitFace { background: radial-gradient(ellipse 70% 55% at 50% 42%, rgba(255,122,26,0.13), transparent 70%), linear-gradient(180deg, #17181c, #0b0c0e 70%, #121009); box-shadow: inset 0 0 0 1px rgba(0,0,0,0.5); padding: 4px 6px 6px; gap: 4px; }
+    html.pw-photo #pitFace::before, html.pw-photo #pitFace::after { display: none; }
+    html.pw-photo #pitFace .pw-head, html.pw-photo #pitFace .pw-mid, html.pw-photo #pitFace .pw-ctl { display: none; }
+    html.pw-photo .pw-stage { display: block; position: relative; flex: 1 1 0; min-height: 90px; overflow: hidden; order: 1; }
+    html.pw-photo .pw-rail { display: flex; order: 2; flex-wrap: wrap; gap: 5px 6px; align-items: center; padding: 5px 8px; flex: 0 0 auto; }
+    html.pw-photo .pw-photo-only { display: inline-flex; }
+    html.pw-photo .pw-ex { order: 3; }
+    .pw-rail button, .pw-rail select { font: 700 10px/1.2 system-ui, sans-serif; letter-spacing: .06em; white-space: nowrap; padding: 4px 7px; }
+    .pw-rail .pw-on { color: #e5e7eb; }
+    .pw-rail .pw-io { font-size: 10px; } .pw-rail #pwExpertBtn { margin-left: 0; }
+    .pw-rail .pw-seg button.on { background: #FF7A1A; color: #111; }
+    #pwPlate { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; user-select: none; filter: drop-shadow(0 16px 20px rgba(0,0,0,0.6)); }
+    .pw-stage.swing { transition: transform .28s ease-in, opacity .28s; }
+    .pws { position: absolute !important; left: 0 !important; top: 0 !important; right: auto !important; bottom: auto !important; transform-origin: 0 0; margin: 0 !important; box-sizing: border-box; z-index: 2; flex: none !important; max-width: none !important; }
+    #pwStage .pw-vuwrap.pws { border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 2px rgba(0,0,0,0.35); overflow: hidden; }
+    #pwStage .pw-vuwrap.pws canvas { inset: 0; width: 100%; height: 100%; }
+    #pwStage #pwAmber.pws { display: flex; flex-direction: column; justify-content: center; padding: 2px 8px; border-radius: 3px; background: #0d0803; border: 2px solid #050302; }
+    #pwStage #pwAmber.pws b { font-size: 46px; line-height: 1; text-align: center; }
+    #pwStage #pwAmber.pws small { font-size: 9px; text-align: center; color: #b98a4a; }
+    #pwStage .pw-gain.pws { display: flex; flex-direction: column; justify-content: center; padding: 2px 6px; border-radius: 3px; background: #0d0803; border: 2px solid #050302; box-shadow: inset 0 0 10px rgba(255,140,30,0.2); }
+    #pwStage .pw-gain.pws small { font-size: 9px; color: #b98a4a; text-align: center; }
+    #pwStage .pw-gain.pws b { font-size: 18px; color: #FFB347; text-align: center; text-shadow: 0 0 6px rgba(255,150,40,0.7); }
+    #pwStage #pwStatus.pws { display: flex; align-items: center; justify-content: center; padding: 0 10px; font-size: 15px; border-radius: 3px; border: 2px solid #050302; background: #0d0803; }
+    #pwStage #pwLevelBtn.pws { border-radius: 50% !important; padding: 0 !important; display: flex; align-items: center; justify-content: center; text-align: center; white-space: normal; overflow: hidden;
+      font: 800 19px/1.05 system-ui, sans-serif !important; letter-spacing: .04em !important; color: #f3f4f6 !important; border: 4px solid #121212 !important;
+      background: radial-gradient(circle at 42% 34%, #3a3d42, #16181b 58%, #0a0b0c) !important; box-shadow: 0 0 0 4px rgba(255,140,30,0.85), 0 0 22px 6px rgba(255,130,20,0.55), inset 0 2px 3px rgba(255,255,255,0.18) !important; }
+    #pwStage #pwLevelBtn.pws.listening { animation: pwRing 0.9s ease-in-out infinite alternate; }
+    #pwStage #pwLevelBtn.pws.locked { box-shadow: 0 0 0 4px #FFD08A, 0 0 26px 8px rgba(255,190,90,0.7), inset 0 2px 3px rgba(255,255,255,0.18) !important; }
+    @keyframes pwRing { from { box-shadow: 0 0 0 4px rgba(255,140,30,0.95), 0 0 30px 10px rgba(255,130,20,0.8); } to { box-shadow: 0 0 0 4px rgba(255,140,30,0.35), 0 0 6px 1px rgba(255,130,20,0.2); } }
+    #pwLeds.pws { pointer-events: auto; }
+    #pwFader.pws { cursor: ew-resize; touch-action: none; }
+    #pwFader .pw-cap { position: absolute; top: 6px; width: 92px; height: 80px; margin-left: -46px; border-radius: 9px; box-shadow: 4px 6px 8px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.25);
+      background: radial-gradient(circle, #4a4d52 32%, transparent 38%) 0 0 / 7px 7px, linear-gradient(180deg, #26282c, #0e0f11); border: 2px solid #050505; }
+    #pwFader .pw-cap::after { content: ''; position: absolute; left: 50%; top: 4px; bottom: 4px; width: 3px; margin-left: -1.5px; background: #FF7A1A; border-radius: 2px; box-shadow: 0 0 4px rgba(255,122,26,0.8); }
+    #pwToggle.pws { cursor: pointer; }
+    #pwToggle .pw-nut { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; border: 3px solid #1a1a1a;
+      background: radial-gradient(circle at 38% 32%, #ffffff, #b9bec6 35%, #5e636b 70%, #2b2e33); box-shadow: 0 3px 6px rgba(0,0,0,0.5); }
+    #pwToggle .pw-bat { position: absolute; left: 50%; top: 50%; width: 14px; height: 36px; margin-left: -7px; border-radius: 7px; transform-origin: 50% 0; transition: transform .18s ease;
+      background: linear-gradient(90deg, #6b7079, #ffffff 40%, #9aa0a8 70%, #4b5058); box-shadow: 2px 3px 5px rgba(0,0,0,0.55); transform: rotate(180deg); }
+    #pwToggle .pw-bat::after { content: ''; position: absolute; left: -3px; bottom: -7px; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #ffffff, #aeb3bb 45%, #50555d); }
+    html.pw-expert #pwToggle .pw-bat { transform: rotate(0deg); }
     #dgGain table { width: 100%; border-collapse: collapse; table-layout: fixed; font: 10px/1.3 ui-monospace, monospace; color: #cbd5e1; }
     #dgGain td, #dgGain th { padding: 1px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; } #dgGain th { color: #ffad55; font-size: 9px; letter-spacing: 1px; }
     #scopeGainCore table { width: 100%; border-collapse: collapse; table-layout: fixed; font: 9px/1.3 ui-monospace, monospace; }
@@ -1693,6 +1737,9 @@
             <select id="pwSpeed" data-sync="pw_speed" onchange="bind('pw_speed', +this.value, '', 1); pwSync()" data-tip="Speed preset: how fast the fader may move and how far back it listens. Slow for vocals and full mixes, quicker for drums. Custom uses the CUSTOM SPEED / LOOK knobs (Expert).">
               <option value="0">Vocal</option><option value="1">Drums</option><option value="2">Bass</option><option value="3">Keys / Pads</option><option value="4">Guitar</option><option value="5">Full mix</option><option value="6">Dialogue</option><option value="7">Custom</option></select>
             <button id="pwAbBtn" class="pw-tog" onclick="toggleParamBtn('ab_bypass'); pwSync()" data-tip="A/B (B): hear the track as it came in, matched in loudness, so you judge the staging and not just louder / quieter">A/B</button>
+            <span class="pw-seg pw-photo-only" id="pwViewSeg" data-tip="Turn the unit: from the left, straight on, from the right (Ctrl+Alt+← / →)"><button data-v="left" onclick="pwSetView('left')">◀ LEFT</button><button data-v="front" onclick="pwSetView('front')">FRONT</button><button data-v="right" onclick="pwSetView('right')">RIGHT ▶</button></span>
+            <button id="pwInsideBtn" class="pw-tog" onclick="pwInside()" data-tip="Look inside (E): the faceplate comes off and the racing engine under it blows apart. Four engines - twin-turbo V8, rotary, electric, supercharged drag (Alt+E picks the next one)">⚙ LOOK INSIDE</button>
+            <button id="pwFaceBtn" class="pw-tog" onclick="pwSetFace()" data-tip="Face (Alt+L): the photo of the real unit with its controls on it, or the painted racing-orange panel">◐ PAINTED</button>
             <button id="pwExpertBtn" class="pw-tog" onclick="pwSetExpert()" data-tip="Expert (Alt+X): ceiling, gate, range, trim, custom speed, write automation, link groups, Scope feed, freeze and the per-section view">EXPERT ▾</button>
           </div>
           <div class="pw-ex pw-panel" id="pwExpert">
@@ -1706,6 +1753,8 @@
             <canvas id="pwTimeline" data-tip="Every bar the DAW plays: grey = level in, orange = level out, the dashed line is your target. Drag across bars to paint a freeze spot (blue) - the fader holds still there. Drag over a blue spot to erase it."></canvas>
             <div id="pwBrain"></div>
           </div>
+          <div id="pwStage" class="pw-stage" data-tip="The Pit Wall: the real unit, from three sides (◀ ▶ under it, Ctrl+Alt+← / →). Its controls are live: LEVEL IT, the amber target display, the fader, the SIMPLE / EXPERT switch."><img id="pwPlate" alt="" draggable="false"></div>
+          <div id="pwRail" class="pw-rail pw-panel"></div>
         </div>
         <div id="spkMap" style="display:none;position:absolute;right:8px;bottom:44px;z-index:6;background:rgba(5,7,10,0.85);border:1px solid var(--bezel);border-radius:6px;padding:4px;font-size:9px;" data-tip="Surround / Atmos output: each speaker lights up by how much of this track it plays. Move the sound on the stage (azimuth, elevation, width) to place it.">
           <div style="display:flex;justify-content:space-between;gap:6px;color:var(--gold);letter-spacing:.06em;"><b id="spkName">7.1.4</b><span>LFE <input type="range" data-sync="spatial_lfe" min="0" max="1" step="0.01" value="0" style="width:50px;vertical-align:middle" oninput="bind('spatial_lfe', +this.value, '', 1)"></span></div>
@@ -3434,6 +3483,7 @@
         ? `linear-gradient(180deg, rgba(255,255,255,0.10), rgba(0,0,0,0.35) 55%, rgba(0,0,0,0.6)), radial-gradient(ellipse at 50% 10%, ${s.paint}, ${s.bg} 80%)`      // painted body colour until the photo exists
         : "radial-gradient(circle at 30% 20%, " + s.accent + "22, " + s.bg + " 75%)");
       // racing stripes: twin stripes down the middle with fine pinstripe edges (on the photo too)
+      if (key === 'pitwall' && window.__pwPhoto) r.setProperty('--skin-img', "linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.68)), url('/modules/hw_pitwall_scene.webp')");   // The Pit Wall on its photo plates: its scene behind it
       r.setProperty('--skin-stripes', s.stripes ? `linear-gradient(90deg, transparent 0 40.6%, ${s.accent}55 40.6% 40.9%, ${s.stripes}ee 40.9% 47.2%, ${s.accent}55 47.2% 47.5%, transparent 47.5% 52.5%, ${s.accent}55 52.5% 52.8%, ${s.stripes}ee 52.8% 59.1%, ${s.accent}55 59.1% 59.4%, transparent 59.4%)` : 'linear-gradient(transparent, transparent)');
       if (!s.img && !s.hw && !s.noPhoto && !String(key).startsWith('custom_')) {          // photo installed later (Skins installer / dropped in the folder)? use it
         const probe = new Image(); probe.onload = () => { s.img = true; r.setProperty('--skin-img', "url('/skins/" + key + ".jpg')"); applyPaint(); }; probe.src = '/skins/' + key + '.jpg';
@@ -4249,6 +4299,7 @@
     // ===================== Viewing angle: drag the unit sideways to swing it round =====================
     // Each angle is its own render. The other side is the same render mirrored (there's no text on it), so every knob still lines up.
     let isoView = 'left';
+    let pwFace = 'photo', pwView = 'front';    // The Pit Wall: photo plates or the painted face, and which side of the unit (saved per copy)
     const ISO_VIEWS = ['left', 'front', 'right'];          // 'front' joins when its render exists (see docs/GEMINI_BUNKER_PACK.md, part 2)
     function isoKeyFor(view) { const base = ISO_FACE[xKey]; if (!base) return null; return view === 'right' ? base + '_r' : view === 'front' && PLATES[base + '_f'] ? base + '_f' : base; }
     function mirrorPlate(base) {
@@ -4265,6 +4316,7 @@
         x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(img, 0, 0); r.src = c.toDataURL('image/webp', 0.94); PLATES[base + '_r'] = r; res(r); }; img.src = m.srcOrig || m.src; });
     }
     async function setIsoView(view, silent) {
+      if (xKey === 'pitwall') return pwSetView(view, silent);     // The Pit Wall turns its own photo plates
       if (!hasHardware() || !ISO_VIEWS.includes(view)) return;
       const base = ISO_FACE[xKey]; if (view === 'right' && !PLATES[base + '_r']) await mirrorPlate(base);
       const pl = document.getElementById('plate'), dir = (ISO_VIEWS.indexOf(view) > ISO_VIEWS.indexOf(isoView)) ? 1 : -1;
@@ -4894,6 +4946,7 @@
       if (!mod && !e.altKey && e.key === '/' && !e.target.closest('input,select,textarea')) { e.preventDefault(); openPalette(); return; }
       if (mod && e.altKey && k === 'z') { e.preventDefault(); openHistory(); return; }
       if (!mod && !e.altKey && !e.shiftKey && k === 'e' && !typing) { e.preventDefault(); if (typeof crRigExplodeKey === 'function' && crRigExplodeKey()) return; if (typeof window.mtxExplodeKey === 'function' && window.mtxExplodeKey()) return; if (!xMap() && hwExplode()) return; xExplode(); return; }
+      if (mod && e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && xKey === 'pitwall' && pwFace === 'photo') { e.preventDefault(); const i = PW_VIEWS.indexOf(pwView), n = PW_VIEWS[i + (e.key === 'ArrowLeft' ? 1 : -1)]; if (n) pwSetView(n); return; }
       if (mod && e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && hasHardware() && isoFace) { e.preventDefault(); const i = ISO_VIEWS.indexOf(isoView), n = ISO_VIEWS[i + (e.key === 'ArrowLeft' ? 1 : -1)]; if (n) setIsoView(n); return; }
       if (mod && e.altKey && (e.code === 'Equal' || e.code === 'Minus' || e.code === 'NumpadAdd' || e.code === 'NumpadSubtract')) { e.preventDefault(); setUiSize(uiSizePct + ((e.code === 'Minus' || e.code === 'NumpadSubtract') ? -10 : 10)); return; }
       if (mod && e.altKey && k === 'n') { e.preventDefault(); setFx('night', !plateFx.night); flashHint(plateFx.night ? 'Night mode' : 'Day mode'); return; }
@@ -5530,6 +5583,7 @@
         if (m.ui && m.ui.faceSpace !== undefined && (m.ui.faceSpace === '1') !== document.documentElement.classList.contains('face-space') && typeof faceSpace === 'function'
             && (document.documentElement.classList.contains('has-own') || document.documentElement.classList.contains('face-matrix'))) faceSpace(m.ui.faceSpace === '1', true);
         if (m.ui && m.ui.pwExpert !== undefined && typeof pwSetExpert === 'function' && pwIsModule) pwSetExpert(m.ui.pwExpert === '1', true);
+        if (m.ui && xKey === 'pitwall') { if (m.ui.pwFace && m.ui.pwFace !== pwFace) pwSetFace(m.ui.pwFace, true); if (m.ui.pwView && m.ui.pwView !== pwView) pwSetView(m.ui.pwView, true); }
         if (m.ui && typeof m.ui.viewLevel === 'string' && typeof setViewLevel === 'function' && m.ui.viewLevel !== viewLevel) setViewLevel(m.ui.viewLevel, true);
         if (m.ui && m.ui.engrave !== undefined) setEngrave(m.ui.engrave, true);
         if (m.ui && m.ui.vizFx) { try { const f = JSON.parse(m.ui.vizFx); Object.keys(vizFx).forEach(k => { if (typeof f[k] === 'boolean') setViz(k, f[k], true); }); } catch (e) {} }
@@ -6608,8 +6662,8 @@
       ['paintColour', 'Ctrl+Alt+C', 'Paint: pick a colour', () => document.getElementById('paintColor').click()],
       ['sizeUp', 'Ctrl+Alt+=', 'Window bigger', () => setUiSize(uiSizePct + 10)],
       ['sizeDown', 'Ctrl+Alt+-', 'Window smaller', () => setUiSize(uiSizePct - 10)],
-      ['viewLeft', 'Ctrl+Alt+ArrowLeft', 'Turn the 3D face (left / front / right)', () => { const i = ISO_VIEWS.indexOf(isoView); if (ISO_VIEWS[i + 1]) setIsoView(ISO_VIEWS[i + 1]); }],
-      ['viewRight', 'Ctrl+Alt+ArrowRight', 'Turn the 3D face the other way', () => { const i = ISO_VIEWS.indexOf(isoView); if (ISO_VIEWS[i - 1]) setIsoView(ISO_VIEWS[i - 1]); }],
+      ['viewLeft', 'Ctrl+Alt+ArrowLeft', 'Turn the 3D face (left / front / right)', () => { if (xKey === 'pitwall') { const i = PW_VIEWS.indexOf(pwView); if (PW_VIEWS[i + 1]) pwSetView(PW_VIEWS[i + 1]); return; } const i = ISO_VIEWS.indexOf(isoView); if (ISO_VIEWS[i + 1]) setIsoView(ISO_VIEWS[i + 1]); }],
+      ['viewRight', 'Ctrl+Alt+ArrowRight', 'Turn the 3D face the other way', () => { if (xKey === 'pitwall') { const i = PW_VIEWS.indexOf(pwView); if (PW_VIEWS[i - 1]) pwSetView(PW_VIEWS[i - 1]); return; } const i = ISO_VIEWS.indexOf(isoView); if (ISO_VIEWS[i - 1]) setIsoView(ISO_VIEWS[i - 1]); }],
       ['hub', 'Q', 'Billet Audio Works command hub', () => toggleFastRayHub()],
       ['diag', 'J', 'Diagnostics', () => openDiagnostics()],
       ['prerender', 'Shift+E', 'Pre-render check', () => openPreRender()],
@@ -6663,6 +6717,7 @@
       ['pwTarget18', 'Alt+1', 'The Pit Wall: target -18 dBFS', () => pwSetTarget(-18)],
       ['pwTarget20', 'Alt+2', 'The Pit Wall: target -20 dBFS', () => pwSetTarget(-20)],
       ['pwExpert', 'Alt+X', 'The Pit Wall: Simple / Expert', () => { if (pwOnly()) pwSetExpert(); }],
+      ['pwFace', 'Alt+L', 'The Pit Wall: the real unit (photo plates, three sides) / the painted face', () => { if (pwOnly()) pwSetFace(); }],
       ['pwFreeze', 'Alt+F', 'The Pit Wall: freeze the fader on / off', () => pwFlip('pw_freeze', 'Freeze')],
       ['pwWrite', 'Alt+W', 'The Pit Wall: fader moves Live / Write automation', () => pwCycleWrite()],
       ['pwScope', 'Alt+S', 'The Pit Wall: send readings to The Scope on / off', () => pwFlip('pw_scope', 'Scope feed')],
@@ -10216,12 +10271,15 @@
       const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
       if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
       const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const round = !!cv.closest('#pwStage');     // on the photo: the round dial inside the chrome bezel
+      pwPlaceCap(); pwDrawLeds();
+      if (round) { c.clearRect(0, 0, W, H); c.save(); c.beginPath(); c.arc(W / 2, H / 2, Math.min(W, H) / 2, 0, 7); c.clip(); }
       const tgt = state.pw_target ?? -18, outVu = (pwTele.out ?? -120) - tgt, inVu = (pwTele.in ?? -120) - tgt;
       pwVuOut += (Math.max(-22, Math.min(4, outVu)) - pwVuOut) * 0.25; pwVuIn += (Math.max(-22, Math.min(4, inVu)) - pwVuIn) * 0.25;
       const bg = c.createRadialGradient(W / 2, H * 1.1, 10, W / 2, H * 0.9, Math.max(W, H)); bg.addColorStop(0, '#fff4d6'); bg.addColorStop(0.6, '#f2dfae'); bg.addColorStop(1, '#c9a560');
       c.fillStyle = bg; c.fillRect(0, 0, W, H);
       const fs = Math.max(7, Math.min(13, Math.min(W, H) / 14));   // the scale is sized so its numbers always fit inside the meter
-      const cx = W / 2, cy = H * 0.97, R = Math.max(10, Math.min((W / 2 - 1.4 * fs) / 0.78 - 10 - fs, cy - 12 - 1.8 * fs)), a0 = -Math.PI * 0.78, a1 = -Math.PI * 0.22;
+      const cx = W / 2, cy = H * (round ? 0.8 : 0.97), R = Math.max(10, Math.min((W / 2 - 1.4 * fs) / 0.78 - 10 - fs, cy - 12 - 1.8 * fs)), a0 = -Math.PI * 0.78, a1 = -Math.PI * 0.22;
       const ang = (vu) => { const f = (Math.pow(10, vu / 20) - 0.1) / (Math.pow(10, 3 / 20) - 0.1); return a0 + (a1 - a0) * Math.max(-0.02, Math.min(1.02, f)); };   // VU law: linear in voltage
       c.lineWidth = 2; c.strokeStyle = '#2b2116'; c.beginPath(); c.arc(cx, cy, R, ang(-20), ang(0)); c.stroke();
       c.strokeStyle = '#c0261b'; c.lineWidth = 5; c.beginPath(); c.arc(cx, cy, R, ang(0), ang(3)); c.stroke();
@@ -10235,6 +10293,8 @@
       needle(pwVuIn, 'rgba(43,33,22,0.28)', 1.5); needle(pwVuOut, '#14100b', 2.2);
       c.fillStyle = '#14100b'; c.beginPath(); c.arc(cx, cy, Math.max(5, R * 0.06), 0, 7); c.fill();
       const glow = c.createLinearGradient(0, 0, 0, H); glow.addColorStop(0, 'rgba(255,170,60,0.18)'); glow.addColorStop(1, 'rgba(255,120,20,0.05)'); c.fillStyle = glow; c.fillRect(0, 0, W, H);
+      if (round) { const gl = c.createLinearGradient(0, 0, W * 0.6, H); gl.addColorStop(0, 'rgba(255,255,255,0.28)'); gl.addColorStop(0.35, 'rgba(255,255,255,0.04)'); gl.addColorStop(1, 'rgba(0,0,0,0.12)');
+        c.fillStyle = gl; c.fillRect(0, 0, W, H); c.restore(); }
     }
     function pwDrawTimeline() {
       const cv = document.getElementById('pwTimeline'); if (!cv || !cv.clientWidth) return;
@@ -10251,6 +10311,114 @@
       c.fillStyle = '#6b7280'; c.font = '8px ui-monospace, monospace'; c.textBaseline = 'top';
       const step = Math.max(1, Math.ceil(28 / bw)); for (let i = 0; i < n; i += step) c.fillText(String(i + 1), i * bw + 2, 2);
       if (!pwBars.in.length) { c.fillStyle = '#a3a7ae'; c.font = '10px system-ui, sans-serif'; c.textBaseline = 'middle'; c.fillText('Play your song: every bar\'s level shows up here', 8, H / 2); }
+    }
+    // ----- The Pit Wall on its photo plates (5 Dec 2026). hw_pitwall_<view>.webp are rendered from the unit's own 3D model (packaging/3d/models/pitwall.glb)
+    // with the original photo projected onto it from its matched camera, so all three sides are the same unit. Each live control sits on its spot:
+    // its rectangle on the faceplate (TL, TR, BR, BL, plate px) was projected through that view's render camera; `a` = the 3D model's own control
+    // anchors (UI/stage3d/unit3d_anchors.json) through the same cameras, a check that both agree. bbox = where the unit is on the plate.
+    const PW_PLATES = {"left":{"bbox":[83,121,1293,663],"vu":[[497,409],[682,378],[681,578],[501,617]],"leds":[[737,406],[989,361],[989,384],[737,430]],"fader":[[725,437],[1011,385],[1008,457],[724,515]],"status":[[736,356],[996,314],[995,349],[736,394]],"display":[[1023,325],[1143,304],[1140,365],[1021,387]],"level":[[1051,403],[1144,385],[1138,502],[1046,523]],"toggle":[[1164,356],[1226,345],[1221,441],[1159,454]],"gain":[[948,488],[1014,474],[1012,516],[947,530]],"badge":[[812,520],[946,492],[945,524],[812,553]],"a":{"target":[1075,342],"fader":[811,474],"level":[1085,448],"toggle":[1217,406],"vu":[605,500]}},"front":{"bbox":[83,167,1293,617],"vu":[[124,340],[353,340],[357,562],[132,562]],"leds":[[427,382],[788,382],[788,408],[427,408]],"fader":[[410,414],[820,414],[820,502],[411,502]],"status":[[424,326],[796,326],[796,368],[425,368]],"display":[[838,344],[1030,344],[1029,420],[837,420]],"level":[[863,442],[1014,442],[1011,588],[861,588]],"toggle":[[1068,414],[1174,414],[1171,537],[1065,537]],"gain":[[729,524],[829,524],[829,575],[728,575]],"badge":[[531,528],[724,528],[724,566],[531,566]],"a":{"target":[936,380],"fader":[479,465],"level":[920,506],"toggle":[1108,481],"vu":[243,456]}},"right":{"bbox":[83,123,1293,661],"vu":[[104,271],[237,293],[245,471],[114,442]],"leds":[[282,334],[521,376],[521,400],[283,356]],"fader":[[272,359],[544,409],[545,485],[275,429]],"status":[[280,289],[526,329],[526,366],[281,323]],"display":[[555,350],[698,375],[698,443],[556,416]],"level":[[560,439],[672,461],[672,591],[562,566]],"toggle":[[729,443],[814,459],[813,572],[728,554]],"gain":[[482,491],[552,506],[553,549],[483,534]],"badge":[[350,467],[478,494],[478,525],[351,497]],"a":{"target":[639,394],"fader":[284,410],"level":[603,504],"toggle":[723,512],"vu":[165,374]}}};
+    // each control's own size before it is mapped onto the plate (the straight-on faceplate's proportions)
+    const PW_LOCAL = { vu: [234, 234], leds: [370, 28], fader: [422, 92], status: [380, 44], display: [197, 79], level: [154, 154], toggle: [110, 130], gain: [104, 54] };
+    const PW_VIEWS = ['left', 'front', 'right'], PW_SOCK = {};
+    const pwPhotoOn = () => pwIsModule && pwFace === 'photo';
+    // matrix that maps a w x h box onto the quad q (perspective, like the faceplate in the picture)
+    function pwHomog(w, h, q) {
+      const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
+      const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3, den = dx1 * dy2 - dx2 * dy1 || 1e-9;
+      const g = (dx3 * dy2 - dx2 * dy3) / den, k = (dx1 * dy3 - dx3 * dy1) / den;
+      const a = x1 - x0 + g * x1, b = x3 - x0 + k * x3, d = y1 - y0 + g * y1, e = y3 - y0 + k * y3;
+      return [a / w, b / h, x0, d / w, e / h, y0, g / w, k / h, 1];
+    }
+    const pwMapPt = (A, X, Y) => { const d = A[6] * X + A[7] * Y + A[8]; return [(A[0] * X + A[1] * Y + A[2]) / d, (A[3] * X + A[4] * Y + A[5]) / d]; };
+    // where an element on the plate really is on screen (its four corners, through its socket's perspective) - for the layout checks
+    window.pwQuadOf = (el) => {
+      const s = el && el.closest && el.closest('#pwStage [data-pwq]'); if (!s || !s._pwH || !pwPhotoOn()) return null;
+      let x = 0, y = 0, e = el; while (e && e !== s) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } if (e !== s) return null;
+      const st = document.getElementById('pwStage'), r = st.getBoundingClientRect(), k = r.width / (st.offsetWidth || 1), w = el.offsetWidth, h = el.offsetHeight;
+      return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([X, Y]) => { const [px, py] = pwMapPt(s._pwH, X, Y); return [r.left + px * k, r.top + py * k]; });
+    };
+    // the painted face's own controls move onto the photo (and back): nothing is duplicated, every control keeps its wiring
+    let pwHome = null;
+    function pwMount(on) {
+      const st = document.getElementById('pwStage'), rail = document.getElementById('pwRail'); if (!st || !rail) return;
+      const q = (sel) => document.querySelector(sel);
+      if (!pwHome) {
+        Object.assign(PW_SOCK, { vu: q('#pitFace .pw-vuwrap'), display: q('#pwAmber'), status: q('#pwStatus'), level: q('#pwLevelBtn'), gain: q('#pitFace .pw-gain'),
+                                 leds: q('#pwLeds'), fader: q('#pwFader'), toggle: q('#pwToggle') });
+        pwHome = [...['vu', 'display', 'status', 'level', 'gain'].map(k => [PW_SOCK[k], st]),
+                  ...['#pitFace .pw-on', '#pwModeSeg', '#pwTgtSeg', '#pwSpeed', '#pwAbBtn', '#pitFace .pw-io', '#pwViewSeg', '#pwInsideBtn', '#pwFaceBtn', '#pwExpertBtn'].map(sel => [q(sel), rail])]
+          .filter(([el]) => el).map(([el, to]) => ({ el, to, parent: el.parentNode, next: el.nextSibling }));
+      }
+      if (on) pwHome.forEach(h => { h.to.appendChild(h.el); if (h.to === st) h.el.classList.add('pws'); });
+      else [...pwHome].reverse().forEach(h => { h.parent.insertBefore(h.el, h.next); h.el.classList.remove('pws'); delete h.el.dataset.pwq; h.el._pwH = null;
+        ['width', 'height', 'transform'].forEach(p => h.el.style.removeProperty(p)); });
+    }
+    function pwLayout() {
+      if (!pwPhotoOn()) return;
+      const st = document.getElementById('pwStage'), W = st.clientWidth, H = st.clientHeight; if (!W || !H) return;
+      const P = PW_PLATES[pwView] || PW_PLATES.front, [bx0, by0, bx1, by1] = P.bbox, m = 0.025 * (bx1 - bx0);
+      const s = Math.min(W / (bx1 - bx0 + 2 * m), H / (by1 - by0 + 2 * m)), ox = (W - (bx1 + bx0) * s) / 2, oy = (H - (by1 + by0) * s) / 2;
+      const img = document.getElementById('pwPlate'), src = '/modules/hw_pitwall_' + pwView + '.webp';
+      if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+      img.style.width = 1376 * s + 'px'; img.style.height = 768 * s + 'px'; img.style.transform = `translate(${ox}px, ${oy}px)`;
+      for (const k in PW_LOCAL) {
+        const el = PW_SOCK[k]; if (!el) continue; const [w, h] = PW_LOCAL[k], A = pwHomog(w, h, P[k].map(([x, y]) => [ox + x * s, oy + y * s]));
+        el._pwH = A; el.dataset.pwq = k; el.style.width = w + 'px'; el.style.height = h + 'px';
+        el.style.transform = `matrix3d(${A[0]},${A[3]},0,${A[6]},${A[1]},${A[4]},0,${A[7]},0,0,1,0,${A[2]},${A[5]},0,1)`;
+      }
+      pwPlaceCap(); pwDrawLeds();
+    }
+    function pwSyncView() {
+      document.querySelectorAll('#pwViewSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === pwView));
+      const vs = document.getElementById('viewSel'); if (vs && pwPhotoOn() && !unit3dOn) vs.value = pwView;
+    }
+    function pwSetFace(f, silent) {
+      if (!pwIsModule) return;
+      pwFace = f === undefined ? (pwFace === 'photo' ? 'painted' : 'photo') : (f === 'painted' ? 'painted' : 'photo');
+      window.__pwPhoto = pwFace === 'photo';
+      document.documentElement.classList.toggle('pw-photo', pwFace === 'photo'); pwMount(pwFace === 'photo');
+      const b = document.getElementById('pwFaceBtn'); if (b) b.textContent = pwFace === 'photo' ? '◐ PAINTED' : '◑ PHOTO';
+      if (currentSkin === 'pitwall') applySkin('pitwall', true);        // the unit's scene behind the photo, the racing-orange body behind the painted face
+      pwSyncView(); requestAnimationFrame(() => { pwLayout(); pwDrawTimeline(); });
+      if (!silent) { emit('setUiProp', { key: 'pwFace', value: pwFace }); flashHint(pwFace === 'photo' ? 'The Pit Wall: the real unit (◀ ▶ turns it)' : 'The Pit Wall: painted face (Alt+L brings the photo back)'); }
+    }
+    async function pwSetView(v, silent) {
+      if (!pwIsModule || !PW_VIEWS.includes(v)) return;
+      if (!pwPhotoOn()) pwSetFace('photo', silent);
+      if (v === pwView) { pwSyncView(); return; }
+      const st = document.getElementById('pwStage'), dir = PW_VIEWS.indexOf(v) > PW_VIEWS.indexOf(pwView) ? 1 : -1;
+      const swing = !silent && st && st.clientWidth && !(typeof gfxLowNow === 'function' && gfxLowNow());
+      if (swing) { st.style.transition = 'transform 0.25s ease-in, opacity 0.25s'; st.style.transform = `perspective(1600px) rotateY(${-dir * 30}deg) scale(0.96)`; st.style.opacity = '0.25'; await new Promise(r => setTimeout(r, 250)); }
+      pwView = v; pwLayout(); pwSyncView();
+      if (swing) { st.style.transition = 'none'; st.style.transform = `perspective(1600px) rotateY(${dir * 30}deg) scale(0.96)`; void st.offsetWidth;
+        st.style.transition = 'transform 0.4s cubic-bezier(.2,.8,.2,1), opacity 0.3s'; st.style.transform = ''; st.style.opacity = ''; setTimeout(() => { st.style.transition = ''; }, 450); }
+      if (!silent) { emit('setUiProp', { key: 'pwView', value: v }); flashHint('The Pit Wall: ' + { left: 'from the left', front: 'straight on', right: 'from the right' }[v]); }
+    }
+    // the fader on the faceplate = TRIM (your own offset, -12..+12 dB), like the fader cap on the 3D model
+    const PW_CAP = [70, 352];
+    function pwTrimRange() { const f = (MODULE_FACES.pitwall || []).find(r => r[0] === 'pw_trim') || []; return [f[5] ?? -12, f[6] ?? 12, f[7] ?? 0]; }
+    function pwPlaceCap() {
+      const cap = document.querySelector('#pwFader .pw-cap'); if (!cap) return; const [lo, hi] = pwTrimRange(), v = +(state.pw_trim ?? 0), n = (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo);
+      const x = (PW_CAP[0] + n * (PW_CAP[1] - PW_CAP[0])).toFixed(1); if (cap.style.left !== x + 'px') cap.style.left = x + 'px';
+      const f = document.getElementById('pwFader'), tip = 'FADER TRIM ' + (v >= 0 ? '+' : '') + v.toFixed(1) + ' dB: your own offset on top of what The Pit Wall sets · drag left / right (Shift = fine), wheel, double-click = 0';
+      if (f && f.getAttribute('data-tip') !== tip) f.setAttribute('data-tip', tip);
+    }
+    function pwSetTrim(v) { const [lo, hi] = pwTrimRange(); v = Math.round(Math.max(lo, Math.min(hi, v)) * 10) / 10; bind('pw_trim', v, ' dB', 1); if (knobRegistry.pw_trim) knobRegistry.pw_trim.set(v); pwPlaceCap(); }
+    // the LED row above the fader: the gain The Pit Wall is applying, centre = 0 dB, each LED 2.4 dB (up to the right, down to the left)
+    function pwDrawLeds() {
+      const cv = document.getElementById('pwLeds'); if (!cv || !pwPhotoOn()) return;
+      const [W, H] = PW_LOCAL.leds, k = 2; if (cv.width !== W * k) { cv.width = W * k; cv.height = H * k; }
+      const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, W, H);
+      const g = +(pwTele.gain ?? 0), on = (i) => Math.abs(g) < 0.3 ? (i === 4 || i === 5) : g > 0 ? i >= 5 && i < 5 + Math.ceil(g / 2.4) : i <= 4 && i > 4 - Math.ceil(-g / 2.4);
+      for (let i = 0; i < 10; i++) {
+        const x = 15 + i * 37.56, y = H / 2, lit = on(i) && (state.pw_on ?? 1) > 0.5;
+        const gr = c.createRadialGradient(x - 2, y - 2, 1, x, y, 9); gr.addColorStop(0, lit ? '#fff3c4' : '#7a4a12'); gr.addColorStop(0.5, lit ? '#FFB020' : '#4a2a08'); gr.addColorStop(1, lit ? '#d96a00' : '#2a1604');
+        if (lit) { c.shadowColor = 'rgba(255,170,40,0.95)'; c.shadowBlur = 12; } else c.shadowBlur = 0;
+        c.fillStyle = gr; c.beginPath(); c.arc(x, y, 8, 0, 7); c.fill();
+      }
+      c.shadowBlur = 0;
+      const tip = 'Gain lights: the fader gain The Pit Wall is applying right now (' + (g >= 0 ? '+' : '') + g.toFixed(1) + ' dB) · centre = 0 dB, each light 2.4 dB';
+      if (cv.getAttribute('data-tip') !== tip) cv.setAttribute('data-tip', tip);
     }
     if (pwIsModule) {
       document.documentElement.classList.add('pw-mod');
@@ -10278,7 +10446,22 @@
         window.__JUCE__.backend.addEventListener('telemetry', (t) => { if (t.pit) pwOnTele(t.pit); });
         window.__JUCE__.backend.addEventListener('pitWallState', (p) => pwOnTele(p));
       }
-      pwSync(); pwSetExpert(false, true); pwDrawTimeline();
+      { const st = document.getElementById('pwStage');      // the photo face's own parts: the gain lights, the fader cap (TRIM) and the SIMPLE / EXPERT lever
+        st.insertAdjacentHTML('beforeend', '<canvas id="pwLeds"></canvas><div id="pwFader"><div class="pw-cap"></div></div>'
+          + '<div id="pwToggle" data-tip="SIMPLE / EXPERT (Alt+X): up = Simple, down = Expert - ceiling, gate, range, trim, custom speed, write automation, link groups, freeze and the per-section view"><div class="pw-nut"></div><div class="pw-bat"></div></div>');
+        ['pwLeds', 'pwFader', 'pwToggle'].forEach(id => document.getElementById(id).classList.add('pws'));
+        document.getElementById('pwToggle').addEventListener('click', (e) => { e.stopPropagation(); pwSetExpert(); });
+        const fd = document.getElementById('pwFader'); let drag = null;
+        const edge = () => { const q = window.pwQuadOf(fd); return q ? Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) : PW_LOCAL.fader[0]; };
+        fd.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.preventDefault(); fd.setPointerCapture(e.pointerId); drag = { x: e.clientX, v: +(state.pw_trim ?? 0), k: PW_LOCAL.fader[0] / edge() }; });
+        fd.addEventListener('pointermove', (e) => { if (!drag) return; const [lo, hi] = pwTrimRange();
+          pwSetTrim(drag.v + (e.clientX - drag.x) * drag.k / (PW_CAP[1] - PW_CAP[0]) * (hi - lo) * (e.shiftKey ? 0.2 : 1)); });
+        const end = () => { drag = null; }; fd.addEventListener('pointerup', end); fd.addEventListener('pointercancel', end);
+        fd.addEventListener('wheel', (e) => { e.preventDefault(); pwSetTrim(+(state.pw_trim ?? 0) + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 0.1 : 0.5)); }, { passive: false });
+        fd.addEventListener('dblclick', () => pwSetTrim(pwTrimRange()[2]));
+        new ResizeObserver(() => pwLayout()).observe(st);
+        document.getElementById('pwPlate').addEventListener('error', () => { if (pwFace === 'photo') { pwSetFace('painted', true); flashHint('The Pit Wall photo plates are missing: showing the painted face'); } }); }
+      pwSync(); pwSetExpert(false, true); pwSetFace('photo', true); pwDrawTimeline();
     }
     // The Scope: the Gain staging list (every Pit Wall with SCOPE FEED on)
     if (/scope/i.test(params.get('module') || '')) {

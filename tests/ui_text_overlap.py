@@ -4,6 +4,8 @@
 Opens each of the 15 modules in a headless browser at three window sizes (Pro and Simple view) and fails if any label or readout on the face
 (faceplate sockets, The Matrix's hardware, the wings) overlaps a knob, jack, switch, screen, meter, another label, or sits
 outside the printed panel section it belongs to.
+The Pit Wall is checked on its photo plates from all three sides (Simple and Expert): its controls sit on the faceplate in perspective, so
+those are compared by their real on-screen corners (pwQuadOf), and every plate must load and every socket land on the unit.
 
     pip install playwright && python -m playwright install chromium
     python tests/ui_text_overlap.py            # from the repo root; exits 1 on any overlap, writes screenshots to tests/out/
@@ -24,9 +26,16 @@ PROBE = r"""() => {
   const root = document.querySelector('.main');
   const labels = [...root.querySelectorAll('.knob-lbl, .knob-val, .ptog:not(.notext) b, .ph-lbl, .ph-val, #pitFace .pwt, #pitFace button, #scopeGainCore span')].filter(e => vis(e) && e.textContent.trim());
   const obs = [...root.querySelectorAll('.knob-wrap, .ph-knob, .ph-jack, .ph-tog, .ph-hole, canvas.ph-scope, canvas.ph-vu, #plate .ptog, #plate [data-win], #plate [data-strip], #plate .pvu, #plate .pbadge, #plate .pfader, #plate .preel, #pitFace canvas, #pitFace select')].filter(vis);
-  const R = (e) => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  const R0 = (e) => e.getBoundingClientRect(), hit0 = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  // The Pit Wall's photo face: its controls are drawn in perspective on the faceplate - use their real corners, not the box around them
+  const Q = (e) => (window.pwQuadOf && window.pwQuadOf(e)) || null, rq = (r) => [[r.left, r.top], [r.right, r.top], [r.right, r.bottom], [r.left, r.bottom]];
+  const sat = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 4; i++) { const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % 4], nx = y2 - y1, ny = x1 - x2, len = Math.hypot(nx, ny) || 1;
+      let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; A.forEach(([x, y]) => { const d = (nx * x + ny * y) / len; a0 = Math.min(a0, d); a1 = Math.max(a1, d); });
+      B.forEach(([x, y]) => { const d = (nx * x + ny * y) / len; b0 = Math.min(b0, d); b1 = Math.max(b1, d); }); if (a1 <= b0 + 0.5 || b1 <= a0 + 0.5) return false; } return true; };
+  const R = (e) => { const r = R0(e); if (Q(e)) r.q = Q(e); return r; };
+  const hit = (a, b) => (a.q || b.q) ? sat(a.q || rq(a), b.q || rq(b)) : hit0(a, b);
   const shape = (el) => { const r = R(el), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;   // round parts are circles, at their real size
-    if (el.matches('.knob-wrap, .ph-knob, .ph-jack, .ph-hole, canvas.ph-vu, #plate [data-win].float')) return { cx, cy, rad: Math.min(el.offsetWidth || r.width, el.offsetHeight || r.height) / 2 }; return r; };
+    if (!Q(el) && el.matches('.knob-wrap, .ph-knob, .ph-jack, .ph-hole, canvas.ph-vu, #plate [data-win].float')) return { cx, cy, rad: Math.min(el.offsetWidth || r.width, el.offsetHeight || r.height) / 2 }; return r; };
   const hitS = (a, o) => o.rad !== undefined ? Math.hypot(Math.max(a.left, Math.min(o.cx, a.right)) - o.cx, Math.max(a.top, Math.min(o.cy, a.bottom)) - o.cy) < o.rad - 0.5 : hit(a, o);
   const name = (e) => (e.textContent || e.className || e.tagName).toString().trim().slice(0, 24);
   const bad = [];
@@ -57,7 +66,30 @@ PIT_TELE = """__push('telemetry', {pit:{gain:5.2,in:-23.4,out:-18.1,peak:-9,lock
          {slot:2,name:'Snare',in:-14,out:-18,gain:-4,on:true,learning:true,group:1}],allListening:false,
   barsIn:Array.from({length:64},(_, i)=>-30+8*Math.sin(i/5)),barsOut:Array.from({length:64},()=>-18),freeze:'4-5,20-24'}}); pwSetExpert(true, true)"""
 
-SNAP = r"""() => [...document.querySelectorAll('.main .knob-lbl, .main .knob-val, .main .knob-wrap, #plate .ptog, #plate .pslot')]
+PW_PLATES_PROBE = r"""async () => {   // The Pit Wall: each plate loads, each socket sits on the unit and on the picture, and agrees with the 3D model's own anchors
+  const out = [], cen = (q) => [q.reduce((a, p) => a + p[0], 0) / 4, q.reduce((a, p) => a + p[1], 0) / 4];
+  const inQ = (q, [x, y], tol) => { let neg = false, pos = false; for (let i = 0; i < 4; i++) { const [x1, y1] = q[i], [x2, y2] = q[(i + 1) % 4], c = (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1); if (c < 0) neg = true; else if (c > 0) pos = true; }
+    if (!(neg && pos)) return true; return q.some(([qx, qy], i) => { const [bx, by] = q[(i + 1) % 4], L = Math.hypot(bx - qx, by - qy) || 1, t = Math.max(0, Math.min(1, ((x - qx) * (bx - qx) + (y - qy) * (by - qy)) / (L * L))); return Math.hypot(x - qx - t * (bx - qx), y - qy - t * (by - qy)) <= tol; }); };
+  for (const v of ['left', 'front', 'right']) {
+    await pwSetView(v, true); await new Promise(r => setTimeout(r, 60));
+    const img = document.getElementById('pwPlate');
+    await new Promise(r => { if (img.complete && img.naturalWidth) return r(); img.addEventListener('load', r, { once: true }); img.addEventListener('error', r, { once: true }); setTimeout(r, 4000); });
+    if (img.naturalWidth !== 1376 || img.naturalHeight !== 768 || !img.getAttribute('src').endsWith('hw_pitwall_' + v + '.webp')) out.push(v + ': the plate did not load');
+    const P = PW_PLATES[v], [x0, y0, x1, y1] = P.bbox, ir = img.getBoundingClientRect();
+    if (!(x0 >= 0 && y0 >= 0 && x1 <= 1376 && y1 <= 768)) out.push(v + ': the unit is not on the plate');
+    for (const k of Object.keys(PW_LOCAL)) {
+      P[k].forEach(([x, y]) => { if (x < x0 || x > x1 || y < y0 || y > y1) out.push(`${v}: ${k} socket is off the unit`); });
+      const q = pwQuadOf(PW_SOCK[k]); if (!q) { out.push(`${v}: ${k} is not on the plate`); continue; }
+      q.forEach(([x, y]) => { if (x < ir.left - 1 || x > ir.right + 1 || y < ir.top - 1 || y > ir.bottom + 1) out.push(`${v}: ${k} is off the picture`); });
+      const [cx, cy] = cen(q), [px, py] = cen(P[k].map(([x, y]) => [ir.left + x * ir.width / 1376, ir.top + y * ir.height / 768]));
+      if (Math.hypot(cx - px, cy - py) > 2) out.push(`${v}: ${k} is not where its socket is (${Math.round(cx - px)}, ${Math.round(cy - py)} px)`);
+    }
+    [['target', 'display'], ['level', 'level'], ['vu', 'vu'], ['fader', 'fader'], ['toggle', 'toggle']].forEach(([a, k]) => { if (!inQ(P[k], P.a[a], 25)) out.push(`${v}: the 3D model's ${a} is not on the ${k} socket`); });
+  }
+  await pwSetView('front', true); return out;
+}"""
+
+SNAP = r"""() => [...document.querySelectorAll('.main .knob-lbl, .main .knob-val, .main .knob-wrap, #plate .ptog, #plate .pslot, #pwStage .pws')]
   .map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width); }).join(';')"""
 
 async def settle(pg, most=6000):
@@ -102,6 +134,21 @@ async def main():
                             fails += 1; await pg.screenshot(path=os.path.join(OUT, f"{mod.replace(' ', '_')}_expert_{w}.png"))
                             print(f"FAIL {mod} expert {w}x{h}:"); [print("   ", x) for x in bad3[:12]]
                         if (w, h) == SIZES[0]: await pg.screenshot(path=os.path.join(OUT, f"expert_{mod.replace(' ', '_')}.png"))
+                        # its photo plates: every side, Simple and Expert (the face above was the straight-on plate)
+                        if not await pg.evaluate("document.documentElement.classList.contains('pw-photo')"):
+                            fails += 1; print(f"FAIL {mod} {w}x{h}: does not open on its photo plates")
+                        for side in ['left', 'right', 'front']:
+                            for lvl in ['simple', 'pro']:
+                                await pg.evaluate(f"setViewLevel('{lvl}', true); pwSetView('{side}', true)"); await pg.wait_for_timeout(500); await settle(pg)
+                                bad6 = sorted(set(await pg.evaluate(PROBE)))
+                                if bad6:
+                                    fails += 1; await pg.screenshot(path=os.path.join(OUT, f"Pit_Wall_{side}_{lvl}_{w}.png"))
+                                    print(f"FAIL {mod} photo {side} {lvl} {w}x{h}:"); [print("   ", x) for x in bad6[:12]]
+                                if (w, h) == SIZES[0]: await pg.screenshot(path=os.path.join(OUT, f"photo_{side}_{lvl}_Pit_Wall.png"))
+                        bad7 = await pg.evaluate(PW_PLATES_PROBE)
+                        if bad7:
+                            fails += 1; print(f"FAIL {mod} photo plates {w}x{h}:"); [print("   ", x) for x in bad7[:12]]
+                        await pg.evaluate("setViewLevel('pro', true)"); await pg.wait_for_timeout(300)
                     hw = await pg.evaluate("!!(typeof plateFor === 'function' && plateFor() && plateFor().hw)")
                     iso = await pg.evaluate("!!(typeof plateFor === 'function' && plateFor() && plateFor().iso && typeof cinematic === 'function')")
                     if iso and (w, h) == SIZES[1]:   # the face laid out while the power-up glide still scales it (slow load / late session state) must still settle clean
