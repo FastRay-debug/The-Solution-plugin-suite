@@ -1,5 +1,17 @@
+#if defined (_WIN32)
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+#else
+ #include <sys/mman.h>
+ #include <unistd.h>
+#endif
 #include "RemoteControl.h"
 #include "XrLink.h"
+#include "XrBoard.h"
+#include <cstdlib>
+#include <cstring>
 
 namespace SolutionDSP
 {
@@ -7,7 +19,7 @@ namespace
 {
     juce::String statusText (int s)
     {
-        switch (s) { case 200: return "OK"; case 400: return "Bad Request"; case 401: return "Unauthorized"; case 403: return "Forbidden";
+        switch (s) { case 200: return "OK"; case 202: return "Accepted"; case 400: return "Bad Request"; case 401: return "Unauthorized"; case 403: return "Forbidden";
                      case 404: return "Not Found"; case 413: return "Payload Too Large"; case 429: return "Too Many Requests"; default: return "Error"; }
     }
 
@@ -211,6 +223,22 @@ void RemoteServer::handleXr (juce::StreamingSocket& s, const juce::String& metho
         for (auto it = xrSeen.begin(); it != xrSeen.end();) it = now - it->second > 4000 ? xrSeen.erase (it) : std::next (it);
         xrClientCount = (int) xrSeen.size();
         return respond (s, 200, "application/json", host.xrState ? host.xrState() : juce::String ("{}"));
+    }
+    if (method == "POST" && sub == "transport")
+    {   // headset play / stop: only with the link's token (checked above), only when switched on in the plug-in, rate-limited
+        if (! host.xrTransportAllowed || ! host.xrTransportAllowed())
+            return respond (s, 403, "application/json", "{\"error\":\"Headset play / stop is off in the plug-in (Headset over Wi-Fi panel)\"}");
+        const auto json = juce::JSON::parse (body);
+        const auto cmd = json.getProperty ("cmd", {}).toString().substring (0, 16);
+        if (XrLink::parseTransport (cmd) == XrLink::TransportCmd::none) return respond (s, 400, "application/json", "{\"error\":\"cmd: play, stop, toggle, start, barBack or barForward\"}");
+        const int focus = json.getProperty ("focus", -1);
+        {
+            const juce::ScopedLock sl (previewLock);
+            if (! xrRate.allow (juce::Time::getMillisecondCounter())) return respond (s, 429, "application/json", "{\"error\":\"Too fast - one press at a time\"}");
+        }
+        if (host.xrTransport && host.runOnMessageThread)
+            host.runOnMessageThread ([fn = host.xrTransport, cmd, focus] { fn (cmd, juce::isPositiveAndBelow (focus, 64) ? focus : -1); });
+        return respond (s, 202, "application/json", "{\"ok\":true}");
     }
     if (method == "POST" && (sub == "move" || sub == "param"))
     {
@@ -507,4 +535,56 @@ void RemoteServer::handle (juce::StreamingSocket& s)
 
     respond (s, 404, "text/plain", "not found");
 }
+}
+
+// ---- the process-wide board for headset play / stop (Source/XrBoard.h)
+juce::uint64 SolutionDSP::XrBoard::processId()
+{
+   #if JUCE_WINDOWS
+    return (juce::uint64) GetCurrentProcessId();
+   #else
+    return (juce::uint64) getpid();
+   #endif
+}
+
+SolutionDSP::XrBoard::Board* SolutionDSP::XrBoard::board()
+{
+    static Board* cached = nullptr;              // per plug-in file; the board itself is per process
+    if (cached != nullptr) return cached;
+    auto parse = [] (const juce::String& v) -> Board*
+    {
+        if (v.upToFirstOccurrenceOf (":", false, false).getLargeIntValue() != (juce::int64) processId()) return nullptr;
+        auto* b = reinterpret_cast<Board*> ((juce::pointer_sized_uint) v.fromFirstOccurrenceOf (":", false, false).getHexValue64());
+        return b != nullptr && b->magic.load() == Board::magicValue && b->layout.load() == (int) sizeof (Board) ? b : nullptr;
+    };
+   #if JUCE_WINDOWS
+    wchar_t buf[64] = {};
+    const auto n = GetEnvironmentVariableW (L"THE_SOLUTION_XR_BOARD", buf, 63);
+    const juce::String existing = n > 0 && n < 63 ? juce::String (buf) : juce::String();
+   #else
+    const char* ev = std::getenv ("THE_SOLUTION_XR_BOARD");
+    const juce::String existing = ev != nullptr ? juce::String (ev) : juce::String();
+   #endif
+    if (existing.isNotEmpty())
+    {
+        if (auto* b = parse (existing)) return cached = b;
+        if (existing.upToFirstOccurrenceOf (":", false, false).getLargeIntValue() == (juce::int64) processId()) return nullptr;   // another layout in this process: keep out
+    }
+   #if JUCE_WINDOWS
+    void* mem = VirtualAlloc (nullptr, sizeof (Board), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+   #else
+    void* mem = mmap (nullptr, sizeof (Board), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (mem == MAP_FAILED) mem = nullptr;
+   #endif
+    if (mem == nullptr) return nullptr;
+    std::memset (mem, 0, sizeof (Board));        // zero bytes = every atomic at 0 (lock-free, plain storage)
+    auto* b = static_cast<Board*> (mem);
+    b->layout.store ((int) sizeof (Board)); b->magic.store (Board::magicValue);
+    const auto value = juce::String ((juce::int64) processId()) + ":" + juce::String::toHexString ((juce::int64) (juce::pointer_sized_uint) b);
+   #if JUCE_WINDOWS
+    SetEnvironmentVariableW (L"THE_SOLUTION_XR_BOARD", value.toWideCharPointer());
+   #else
+    setenv ("THE_SOLUTION_XR_BOARD", value.toRawUTF8(), 1);
+   #endif
+    return cached = b;                           // never freed: other plug-in files may still be using it
 }

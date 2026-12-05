@@ -634,6 +634,8 @@ juce::WebBrowserComponent::Options SolutionAudioProcessorEditor::makeOptions()
                if (cmd == "on" || cmd == "off") msg = audioProcessor.xrLink (cmd == "on");
                else if (cmd == "toggle") msg = audioProcessor.xrLink (! audioProcessor.xrLinkOn());
                else if (cmd == "new") msg = audioProcessor.xrNewCode();
+               else if (cmd == "transport") msg = audioProcessor.xrTransportSet (data.hasProperty ("on") ? (bool) data["on"] : ! audioProcessor.xrTransportOn());
+               else if (cmd == "space") msg = audioProcessor.xrSpaceSet (data.hasProperty ("on") ? (bool) data["on"] : ! audioProcessor.xrSpaceOn());
                auto st = audioProcessor.xrLinkState();
                if (auto* o = st.getDynamicObject()) o->setProperty ("msg", msg);
                emitToViews ("xrState", st);
@@ -1710,6 +1712,11 @@ void SolutionAudioProcessorEditor::timerCallback()
     if (frameCounter % 120 == 60 && audioProcessor.getRemote() != nullptr && audioProcessor.getRemote()->isRunning())
         sendRemoteState();
     if (frameCounter % 30 == 15 && audioProcessor.xrLinkOn()) emitToViews ("xrState", audioProcessor.xrLinkState());   // headsets connected
+    if (frameCounter % 30 == 5)
+        if (auto* peer = getPeer())
+        {   // headset play / stop's last resort (Space in the DAW, off by default) needs the DAW's window: remembered from ours
+            if (auto* root = SolutionVoice::hostRootWindow (peer->getNativeHandle())) audioProcessor.xrNoteHostWindow (root);
+        }
 
     if (frameCounter % 120 == 0)
         audioProcessor.character.housekeeping();   // free models the audio thread has swapped out

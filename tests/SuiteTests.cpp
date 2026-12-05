@@ -5257,7 +5257,7 @@ static void testXrLink()
     EXPECT (http (port, "GET", "/x/0123456789abcdef0123456789abcdef/state").status == 404 && http (port, "GET", "/x/" + tok.substring (1) + "/state").status == 404, "wrong token = 404");
     EXPECT (http (port, "GET", "/x/" + tok).status == 302 && http (port, "GET", path).status == 200, "page served (redirect to the slash)");
     EXPECT (http (port, "GET", "/api/state", {}, tok).status == 401, "the headset token doesn't open the paired remote API");
-    EXPECT (http (port, "POST", path + "cmd", R"({"cmd":"play"})").status == 404 && http (port, "POST", path + "transport", R"({"play":true})").status == 404, "no transport / command route on the headset link");
+    EXPECT (http (port, "POST", path + "cmd", R"({"cmd":"play"})").status == 404 && http (port, "POST", path + "transport", R"({"cmd":"play"})").status == 403, "no command route; play / stop refused while it's off (the default)");
 
     for (int i = 0; i < 4; ++i) { a.xrTick(); b.xrTick(); c.xrTick(); }       // every copy publishes its main controls
     a.xrScene();
@@ -5347,6 +5347,207 @@ static void testXrLink()
     std::printf ("  done\n");
 }
 
+//==============================================================================
+// Headset play / stop (5 Dec 2026): the order (ARA playback controller -> The Crate's own clock -> Space if switched on),
+// token + switch + rate limit on the server, requests across plug-in files through the process-wide board, and the state
+// read back for the page's button.
+struct FakeTransportTarget : SolutionDSP::XrLink::TransportTarget
+{
+    int slot = 0; bool ara = false, crate = false, crateLocate = true; void* window = nullptr;
+    SolutionDSP::XrLink::TransportState host, own;
+    std::vector<std::pair<int, double>> araCalls, crateCalls;
+    int rackSlot() const override { return slot; }
+    juce::String label() const override { return "fake " + juce::String (slot); }
+    bool araPlayback() const override { return ara; }
+    bool araDo (Op op, double s) override { araCalls.push_back ({ (int) op, s }); return true; }
+    bool crateOwnClock() const override { return crate; }
+    bool crateCanLocate() const override { return crateLocate; }
+    bool crateDo (Op op, double v) override { crateCalls.push_back ({ (int) op, v }); return true; }
+    SolutionDSP::XrLink::TransportState hostState() const override { return host; }
+    SolutionDSP::XrLink::TransportState ownState() const override { return own; }
+    void* hostWindow() const override { return window; }
+};
+
+struct BarPlayHead : juce::AudioPlayHead
+{
+    double ppq = 0, bpm = 120; bool playing = false;
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo p; p.setIsPlaying (playing); p.setPpqPosition (ppq); p.setBpm (bpm); p.setTimeInSeconds (ppq * 60.0 / bpm);
+        p.setTimeSignature (juce::AudioPlayHead::TimeSignature { 4, 4 }); return p;
+    }
+};
+
+static void testXrTransport()
+{
+    std::printf ("== Headset play / stop\n");
+    namespace X = SolutionDSP::XrLink;
+    using Op = X::TransportTarget::Op;
+    {   // commands, bars, the rate limit
+        EXPECT (X::parseTransport ("play") == X::TransportCmd::play && X::parseTransport ("start") == X::TransportCmd::toStart && X::parseTransport ("PLAY") == X::TransportCmd::none
+                && X::parseTransport ("record") == X::TransportCmd::none, "commands: play / stop / toggle / start / barBack / barForward only (no record)");
+        EXPECT (X::barOf (0, 4) == 1 && X::barOf (17, 4) == 5 && X::beatOf (17, 4) == 2 && X::barOf (15.9999999, 4) == 5 && X::barOf (6, 3) == 3, "bar / beat from the play head");
+        EXPECT (std::abs (X::barToSeconds (6, 4, 120) - 10.0) < 1e-9 && X::barToSeconds (1, 4, 90) == 0.0, "bar 6 at 120 BPM 4/4 = 10 s");
+        X::TransportState st; st.hasBar = true; st.ppq = 17;
+        EXPECT (X::locateBar (X::TransportCmd::barForward, st) == 6 && X::locateBar (X::TransportCmd::barBack, st) == 4 && X::locateBar (X::TransportCmd::toStart, st) == 1, "locate: bar +- 1, start = bar 1");
+        st.ppq = 1; EXPECT (X::locateBar (X::TransportCmd::barBack, st) == 1, "never before bar 1");
+        X::RateLimit rl; int ok = 0;
+        for (juce::uint32 t = 1000; t < 3000; t += 50) ok += rl.allow (t) ? 1 : 0;     // a stuck button: 40 tries in 2 s
+        EXPECT (ok == 10, "a stuck button: at most 5 a second (%d of 40 in 2 s)", ok);
+        X::RateLimit r2; EXPECT (r2.allow (100) && ! r2.allow (200) && r2.allow (260), "150 ms between presses");
+    }
+    {   // the order
+        FakeTransportTarget a, b, c; a.slot = 1; b.slot = 2; c.slot = 3;
+        auto pick = [&] (int focus, bool space, bool supported) { return X::plan ({ &a, &b, &c }, focus, space, supported); };
+        EXPECT (pick (-1, true, true).route == X::Route::none && pick (-1, false, true).why.contains ("ARA slot"), "nothing can play: says why, plainly");
+        c.crate = true;
+        EXPECT (pick (-1, true, true).route == X::Route::crate && pick (-1, true, true).target == &c, "The Crate's own clock before Space");
+        b.ara = true;
+        auto p = pick (-1, true, true);
+        EXPECT (p.route == X::Route::ara && p.target == &b && p.text.contains ("ARA"), "ARA's playback controller first");
+        a.ara = true;
+        EXPECT (pick (-1, false, false).target == &a && pick (2, false, false).target == &b, "the track in front of the headset first");
+        a.ara = b.ara = false; c.crate = false;
+        EXPECT (pick (-1, true, false).why.contains ("Windows only") && pick (-1, true, true).why.contains ("window once"), "Space: Windows only, and needs the DAW's window");
+        int dummy = 0; b.window = &dummy;
+        EXPECT (pick (-1, true, true).route == X::Route::space && pick (-1, true, true).target == &b, "Space when switched on and the DAW's window is known");
+        EXPECT (pick (-1, false, true).route == X::Route::none, "Space never without its switch (off by default)");
+
+        // carrying it out
+        int presses = 0; void* pressedIn = nullptr;
+        auto press = [&] (void* w, juce::String&) { ++presses; pressedIn = w; return true; };
+        bool ok = false;
+        X::TransportState stopped; stopped.known = true; stopped.hasBar = true; stopped.ppq = 17; stopped.bpm = 120; stopped.beatsPerBar = 4;
+        X::TransportState playing = stopped; playing.playing = true;
+        auto sp = pick (-1, true, true);
+        EXPECT (X::run (sp, X::TransportCmd::play, stopped, press, ok).contains ("Pressed Space") && ok && presses == 1 && pressedIn == &dummy, "Space: play when stopped presses once, in the DAW's window");
+        X::run (sp, X::TransportCmd::play, playing, press, ok);
+        EXPECT (presses == 1 && ok, "play while it plays: no press (Space would stop it)");
+        X::run (sp, X::TransportCmd::stop, X::TransportState {}, press, ok);
+        EXPECT (presses == 1, "stop while we can't see the play head: no press (it would start a stopped DAW)");
+        X::run (sp, X::TransportCmd::toggle, playing, press, ok);
+        EXPECT (presses == 2, "toggle while playing presses (stop)");
+        EXPECT (X::run (sp, X::TransportCmd::toStart, playing, press, ok).contains ("Space can only play / stop") && ! ok && presses == 2, "Space can't go back to the start: says so");
+        b.window = nullptr; b.ara = true;
+        auto ap = pick (-1, false, false);
+        X::run (ap, X::TransportCmd::toggle, stopped, press, ok);
+        X::run (ap, X::TransportCmd::toggle, playing, press, ok);
+        X::run (ap, X::TransportCmd::barForward, stopped, press, ok);
+        X::run (ap, X::TransportCmd::toStart, stopped, press, ok);
+        EXPECT (b.araCalls.size() == 4 && b.araCalls[0].first == (int) Op::start && b.araCalls[1].first == (int) Op::stop
+                && b.araCalls[2].first == (int) Op::locate && std::abs (b.araCalls[2].second - 10.0) < 1e-9 && b.araCalls[3].second == 0.0,
+                "ARA: toggle by the real state, bar 5 -> 6 = 10 s, start = 0 s");
+        b.ara = false; c.crate = true; c.crateLocate = false;
+        auto cp = pick (-1, false, false);
+        EXPECT (X::run (cp, X::TransportCmd::toStart, stopped, press, ok).contains ("CUE") && c.crateCalls.empty(), "DJ decks: no locate from the headset, says why");
+        c.crateLocate = true; X::run (cp, X::TransportCmd::barBack, stopped, press, ok);
+        EXPECT (c.crateCalls.size() == 1 && c.crateCalls[0].first == (int) Op::locate && std::abs (c.crateCalls[0].second - 12.0) < 1e-9, "The Crate: bar 5 -> 4 = beat 12");
+    }
+
+    // Through the plug-ins: The Stage serves the headset, The Crate runs on its own clock
+    SolutionAudioProcessor a ("TheStage"), c ("TheCrate");
+    for (auto* p : { &a, &c }) p->prepareToPlay (48000.0, 512);
+    a.remoteExecutor = [] (std::function<void()> fn) { fn(); };
+    BarPlayHead ph; a.setPlayHead (&ph);
+    auto tick = [&] { for (auto* p : { &a, &c }) p->xrTick(); };
+    EXPECT (! a.xrTransportOn() && ! a.xrSpaceOn(), "headset play / stop and Space are off by default");
+    EXPECT (a.xrLink (true, "127.0.0.1").startsWith ("OK:"), "headset link on");
+    const int port = a.getRemote()->getPort();
+    const auto path = a.xrLinkState()["url"].toString().fromFirstOccurrenceOf (":" + juce::String (port), false, false);
+    auto tp = [&] (const juce::String& cmd) { juce::Thread::sleep (210); return http (port, "POST", path + "transport", "{\"cmd\":\"" + cmd + "\"}"); };
+    auto state = [&] { a.xrScene(); return juce::JSON::parse (http (port, "GET", path + "state").body)["transport"]; };
+    EXPECT (tp ("play").status == 403 && ! (bool) state()["on"] && state()["route"].toString() == "off", "link on, play / stop still off: 403");
+    EXPECT (a.xrTransportSet (true).startsWith ("OK:"), "HEADSET PLAY / STOP on");
+    EXPECT (http (port, "POST", "/x/0123456789abcdef0123456789abcdef/transport", R"({"cmd":"play"})").status == 404, "wrong token can't play");
+    EXPECT (tp ("record").status == 400 && tp ("").status == 400, "unknown command = 400");
+    runBlocks (a, 0.0f, 2); tick();
+    EXPECT (tp ("play").status == 202, "accepted");
+    EXPECT (http (port, "POST", path + "transport", R"({"cmd":"play"})").status == 429, "a second press 0 ms later = 429");
+    auto st = state();
+    EXPECT (st["route"].toString() == "none" && st["why"].toString().contains ("ARA slot") && st["last"].toString().contains ("Nothing here can start"), "no way to play yet: the page says why (%s)", st["last"].toString().toRawUTF8());
+
+    // the host's play head is the truth the button shows
+    ph.playing = true; ph.ppq = 17.0; runBlocks (a, 0.0f, 1); a.xrScene();
+    st = state();
+    EXPECT ((bool) st["known"] && (bool) st["playing"] && (int) st["bar"] == 5 && (int) st["beat"] == 2 && st["source"].toString() == "daw", "playing, bar 5 beat 2 - from the host's play head (%s)", juce::JSON::toString (st, true).toRawUTF8());
+    ph.playing = false; runBlocks (a, 0.0f, 1);
+    EXPECT (! (bool) state()["playing"], "stopped: the button follows the DAW");
+
+    // The Crate on its own clock (A/B lock, DAW stopped): STOP holds it, PLAY runs it, START goes back - through the board
+    auto lock = std::make_unique<juce::DynamicObject>(); lock->setProperty ("bars", 4); lock->setProperty ("startBar", 3);
+    EXPECT (c.crateLoopSet (SolutionAudioProcessor::crateLoopLock, juce::var (lock.release())).startsWith ("OK:"), "Crate: A/B lock on bars 3-6");
+    runBlocks (c, 0.0f, 4); tick();
+    st = state();
+    EXPECT (st["route"].toString() == "crate" && st["via"].toString().contains ("The Crate") && (bool) st["playing"] && (bool) st["locate"], "route: The Crate's own clock, running");
+    const double ppq0 = c.crateOwnPpq.load();
+    EXPECT (ppq0 >= 8.0 && ppq0 < 24.0, "its clock runs in the locked bars (ppq %.2f)", ppq0);
+    EXPECT (tp ("stop").status == 202, "stop accepted");
+    EXPECT (! c.crateClockHeld.load(), "nothing happens in The Crate until it picks the request up on its own timer");
+    tick();
+    EXPECT (c.crateClockHeld.load(), "The Crate picked it up: held");
+    const double ppq1 = c.crateOwnPpq.load(); runBlocks (c, 0.0f, 20);
+    EXPECT (std::abs (c.crateOwnPpq.load() - ppq1) < 1e-9, "held: its clock doesn't move");
+    tick(); st = state();
+    EXPECT (! (bool) st["playing"] && st["source"].toString() == "crate" && (int) st["bar"] >= 3, "the button shows STOPPED, from The Crate's own clock (bar %d)", (int) st["bar"]);
+    EXPECT (tp ("play").status == 202, "play accepted"); tick();
+    runBlocks (c, 0.0f, 20);
+    EXPECT (! c.crateClockHeld.load() && c.crateOwnPpq.load() > ppq1 + 0.3, "playing again: the clock moves (%.2f -> %.2f)", ppq1, c.crateOwnPpq.load());
+    EXPECT (tp ("start").status == 202, "start accepted"); tick(); runBlocks (c, 0.0f, 1);
+    EXPECT (c.crateOwnPpq.load() < 8.0 + 0.3, "back to the start of the locked bars (ppq %.2f)", c.crateOwnPpq.load());
+    c.crateLoopSet (SolutionAudioProcessor::crateLoopOff, {}); runBlocks (c, 0.0f, 1); tick();
+
+    // ARA in another plug-in file: a board entry from another rack (another .vst3 in the same DAW) with ARA playback
+    auto* board = SolutionDSP::XrBoard::board();
+    EXPECT (board != nullptr, "the process-wide board is there");
+    if (board != nullptr)
+    {
+        auto* e = SolutionDSP::XrBoard::claim (*board, 0x5eed1234ull);
+        EXPECT (e != nullptr, "a place on the board");
+        if (e != nullptr)
+        {
+            e->bus.store (0xabcdefull); e->slot.store (0); e->caps.store (SolutionDSP::XrBoard::capAra); SolutionDSP::XrBoard::setLabel (*e, "The Pit Wall on Lead Vocal");
+            e->beatMs.store (juce::Time::getMillisecondCounter());
+            ph.ppq = 17.0; runBlocks (a, 0.0f, 1); tick();
+            st = state();
+            EXPECT (st["route"].toString() == "ara" && st["via"].toString().contains ("The Pit Wall on Lead Vocal"), "route: ARA in the other plug-in file (%s)", st["via"].toString().toRawUTF8());
+            const int s0 = e->reqSeq.load();
+            tp ("play");
+            EXPECT (e->reqSeq.load() == s0 + 1 && e->reqRoute.load() == 1 && e->reqOp.load() == 0, "play went to that plug-in's mailbox: requestStartPlayback");
+            tp ("barForward");
+            EXPECT (e->reqOp.load() == 2 && std::abs (e->reqValue.load() - 10.0) < 1e-6, "bar 5 -> 6: requestSetPlaybackPosition (10 s at 120 BPM, %.3f)", e->reqValue.load());
+            e->beatMs.store (juce::Time::getMillisecondCounter() - 5000u);
+            EXPECT (state()["route"].toString() == "none", "a plug-in that stopped answering (unloaded / crashed) is dropped after 2 s");
+            SolutionDSP::XrBoard::release (e, 0x5eed1234ull);
+        }
+    }
+
+    // Space in the DAW (Windows, off by default) - driven with a fake key press here
+    int presses = 0; void* pressedIn = nullptr; int win = 0;
+    a.xrPressSpace = [&] (void* w, juce::String&) { ++presses; pressedIn = w; return true; };
+    a.xrSpaceSupported = true;
+    EXPECT (a.xrSpaceSet (true).startsWith ("OK:") && state()["why"].toString().contains ("window once"), "Space on, no DAW window known yet: says to open a plug-in window once");
+    a.xrNoteHostWindow (&win); tick();
+    EXPECT (state()["route"].toString() == "space" && ! (bool) state()["locate"], "route: Space in the DAW's window (no locate)");
+    ph.playing = false; runBlocks (a, 0.0f, 1); tp ("play");
+    EXPECT (presses == 1 && pressedIn == &win, "play while stopped: one Space in the DAW's window");
+    ph.playing = true; runBlocks (a, 0.0f, 1); tp ("play");
+    EXPECT (presses == 1 && state()["last"].toString().contains ("Already playing"), "play while playing: nothing pressed");
+    tp ("stop");
+    EXPECT (presses == 2, "stop while playing: Space");
+    juce::Thread::sleep (1600);
+    EXPECT (! (bool) state()["known"] && ! (bool) state()["playing"], "no audio through the plug-in for 1.5 s: the play head is unknown, never guessed");
+    tp ("stop");
+    EXPECT (presses == 2, "stop with an unknown play head: nothing pressed");
+    a.xrSpaceSet (false); tick();
+    EXPECT (state()["route"].toString() == "none", "Space off again: gone");
+
+    a.xrTransportSet (false);
+    EXPECT (tp ("play").status == 403, "switched off: 403");
+    a.xrLink (false);
+    a.setPlayHead (nullptr);
+    std::printf ("  done\n");
+}
+
 // SUITE_XR_SERVE=<seconds>: serve the headset page from three live tracks for the headless browser test (tests/ui_xr_page.py).
 // The page comes from SOLUTION_UI_DIR (the repo's UI folder). Prints "XR_PATH <path> PORT <port> SLOTS a b c".
 static int serveXr (int seconds)
@@ -5371,6 +5572,16 @@ static int serveXr (int seconds)
     {
         std::vector<std::function<void()>> now; { const std::lock_guard<std::mutex> l (m); now.swap (q); }
         for (auto& fn : now) fn();
+        if (auto* ctl = std::getenv ("SUITE_XR_CTL"))
+        {   // the browser test switches things on mid-run: "transport" = HEADSET PLAY / STOP on, "lock" = The Crate's A/B lock (own clock)
+            const juce::File f (juce::String::fromUTF8 (ctl));
+            if (f.existsAsFile())
+            {
+                const auto what = f.loadFileAsString(); f.deleteFile();
+                if (what.contains ("transport")) a.xrTransportSet (true);
+                if (what.contains ("lock")) { auto o = std::make_unique<juce::DynamicObject>(); o->setProperty ("bars", 4); o->setProperty ("startBar", 3); c.crateLoopSet (SolutionAudioProcessor::crateLoopLock, juce::var (o.release())); }
+            }
+        }
         runBlocks (a, 0.1f, 2); runBlocks (b, 0.5f, 2); runBlocks (c, 0.02f, 2);
         for (auto* p : { &a, &b, &c }) { p->pollSessionRequests(); p->xrTick(); }
         juce::Thread::sleep (20);
@@ -5383,6 +5594,12 @@ int main()
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
     if (auto* xs = std::getenv ("SUITE_XR_SERVE")) return serveXr (std::atoi (xs));
+    if (std::getenv ("SUITE_ONLY_XR") != nullptr)        // quick run of the headset checks only
+    {
+        testXrLink(); testXrTransport();
+        std::printf ("\n%d checks, %d failed\n", checks, failures);
+        return failures == 0 ? 0 : 1;
+    }
     testEngines();
     testProcessorState();
     testPresets();
@@ -5453,6 +5670,7 @@ int main()
     testSpeakerSetsAndAtmos();
     testBusiness();
     testXrLink();
+    testXrTransport();
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

@@ -23,6 +23,7 @@
 #include "NeuralCharacter.h"
 #include "RemoteControl.h"
 #include "XrLink.h"
+#include "XrBoard.h"
 #include "ProTricks.h"
 #include "RoomLibrary.h"
 #include "Unmask.h"
@@ -160,6 +161,31 @@ public:
     void xrTick();
     void xrFlush();
     static juce::String xrFile (const juce::String& name);      // the page / script shipped in the plug-in
+    // ---- Headset play / stop (5 Dec 2026, SolutionDSP::XrLink::plan / run). Off by default, never saved as on; only a headset
+    // with the link's token can ask, rate-limited by the server. Order: ARA playback controller -> The Crate's own clock ->
+    // (only if switched on, Windows) Space posted to the DAW's window. The page shows the play head read back, not a guess.
+    juce::String xrTransportSet (bool on);                      // HEADSET PLAY / STOP (Ctrl+Alt+Shift+P)
+    juce::String xrSpaceSet (bool on);                          // "Headset play / stop: press Space in the DAW"
+    bool xrTransportOn() const { return xrTransportEnabled.load(); }
+    bool xrSpaceOn() const { return xrSpaceEnabled; }
+    juce::String xrTransport (const juce::String& cmd, int focusSlot = -1);   // message thread: from the headset
+    juce::var xrTransportState();                               // message thread: { on, space, route, via, why, known, playing, bar, beat, ... }
+    void xrNoteHostWindow (void* rootWindow) { xrHostWindow = rootWindow; }   // the editor: the DAW's main window (Windows)
+    std::function<bool (void*, juce::String&)> xrPressSpace;     // presses Space in that window (tests swap in a fake)
+   #if JUCE_WINDOWS
+    bool xrSpaceSupported = true;
+   #else
+    bool xrSpaceSupported = false;                              // tests turn it on to drive the Space path on any system
+   #endif
+    // The Crate's own clock, driven by the headset (also what it reports back)
+    bool crateOwnClockRunning() const;                          // loop / audition / DJ on, DAW stopped
+    std::atomic<bool> crateClockHeld { false };                 // headset STOP on the own clock (audio thread reads)
+    std::atomic<double> crateLocateReq { -1.0 }, crateOwnPpq { 0.0 };
+    int crateDjHeldMask = 0;                                    // DJ decks the headset stopped (message thread)
+    // ARA: the host's playback controller (requestStart / Stop / SetPlaybackPosition), if the host gave one
+    bool araHasPlaybackController();
+    bool araPlayback (int op, double seconds);                  // 0 start, 1 stop, 2 locate (song seconds)
+    juce::String xrSelfTestFile;                                // SOLUTION_XR_SELFTEST_FILE (ARA host check only, loopback)
 
     // Pro Tricks
     void startAutoGainStage();                 // message thread: measure ~3 s of input
@@ -314,7 +340,7 @@ public:
     // Loads a beat in the background and plays it (on the next bar unless `immediate`). Calls back with "" or an error.
     void cratePlay (const juce::String& path, bool immediate, std::function<void (juce::String)> done = {});
     void crateStop();
-    void crateSetPreview (bool on) { cratePreview.store (on); if (on) cratePreviewPpq = 0.0; }
+    void crateSetPreview (bool on) { cratePreview.store (on); if (on) { cratePreviewPpq = 0.0; crateClockHeld.store (false); } }
     // Song structure (learned from the vocal while the DAW plays): line the beat's hook up with yours, or arrange the beat to the song.
     juce::String crateAlignHook();
     juce::String crateArrange();
@@ -1013,6 +1039,30 @@ private:
     std::map<int, std::array<float, 3>> xrPending;              // moves waiting for room in that track's request queue
     juce::CriticalSection xrSceneLock; juce::String xrSceneJson;
     mutable juce::String xrQrFor; mutable juce::var xrQr;
+    std::atomic<bool> xrTransportEnabled { false }; bool xrSpaceEnabled = false;
+    juce::String xrTransportLast; bool xrTransportLastOk = false; juce::int64 xrTransportLastMs = 0;
+    void* xrHostWindow = nullptr;
+    std::atomic<juce::uint32> hostPosMs { 0 };                  // when the host's play head was last read (audio thread)
+    struct XrTarget final : SolutionDSP::XrLink::TransportTarget
+    {
+        explicit XrTarget (SolutionAudioProcessor& o) : p (o) {}
+        int rackSlot() const override { return p.rackSlot; }
+        juce::String label() const override;
+        bool araPlayback() const override { return p.araHasPlaybackController(); }
+        bool araDo (Op op, double s) override { return p.araPlayback (op == Op::start ? 0 : op == Op::stop ? 1 : 2, s); }
+        bool crateOwnClock() const override { return p.crateOwnClockRunning(); }
+        bool crateCanLocate() const override { return ! p.crateDjOn.load(); }
+        bool crateDo (Op op, double ppq) override;
+        SolutionDSP::XrLink::TransportState hostState() const override;
+        SolutionDSP::XrLink::TransportState ownState() const override;
+        void* hostWindow() const override { return p.xrHostWindow; }
+        SolutionAudioProcessor& p;
+    };
+    XrTarget xrTarget { *this };
+    SolutionDSP::XrBoard::Entry* xrEntry = nullptr;             // this copy on the process-wide board (Source/XrBoard.h)
+    juce::uint64 xrEntryId = 0; int xrReqSeen = 0, xrLabelTick = 0;
+    void xrBoardTick();                                         // message thread, every copy: publish + carry out requests
+    std::vector<std::unique_ptr<SolutionDSP::XrLink::TransportTarget>> xrBoardTargets();   // everyone who could play / stop
     juce::StringArray remotePresetNames;
     juce::CriticalSection remotePresetLock;
     std::shared_ptr<bool> aliveFlag = std::make_shared<bool> (true);   // lets async callbacks check we still exist

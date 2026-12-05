@@ -68,6 +68,34 @@ struct Archiving final : ARA::Host::ArchivingControllerInterface
     ARA::ARAPersistentID getDocumentArchiveID (ARA::ARAArchiveReaderHostRef) noexcept override { return nullptr; }
 };
 
+// The host's playback controller (ARA 2): what a DAW does when a plug-in asks it to play / stop / move the play head
+struct Playback final : ARA::Host::PlaybackControllerInterface
+{
+    std::vector<std::pair<int, double>> calls;      // 0 start, 1 stop, 2 position (s), 3 cycle, 4 enable cycle
+    std::atomic<bool>* playing = nullptr;
+    void requestStartPlayback() noexcept override { calls.push_back ({ 0, 0.0 }); if (playing) *playing = true; }
+    void requestStopPlayback() noexcept override { calls.push_back ({ 1, 0.0 }); if (playing) *playing = false; }
+    void requestSetPlaybackPosition (ARA::ARATimePosition t) noexcept override { calls.push_back ({ 2, t }); }
+    void requestSetCycleRange (ARA::ARATimePosition, ARA::ARATimeDuration) noexcept override { calls.push_back ({ 3, 0.0 }); }
+    void requestEnableCycle (bool) noexcept override { calls.push_back ({ 4, 0.0 }); }
+};
+
+struct HttpResult { int status = 0; String body; };
+static HttpResult http (int port, const String& method, const String& path, const String& body = {})
+{
+    StreamingSocket s; HttpResult r;
+    if (! s.connect ("127.0.0.1", port, 2000)) return r;
+    String req;
+    req << method << " " << path << " HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: " << (int) body.getNumBytesAsUTF8() << "\r\n\r\n" << body;
+    s.write (req.toRawUTF8(), (int) req.getNumBytesAsUTF8());
+    MemoryBlock got; char buf[4096];
+    while (s.waitUntilReady (true, 3000) > 0) { const int n = s.read (buf, sizeof (buf), false); if (n <= 0) break; got.append (buf, (size_t) n); }
+    const auto text = got.toString();
+    r.status = text.fromFirstOccurrenceOf (" ", false, false).getIntValue();
+    r.body = text.fromFirstOccurrenceOf ("\r\n\r\n", false, false);
+    return r;
+}
+
 struct PlayHead final : AudioPlayHead
 {
     Optional<PositionInfo> getPosition() const override
@@ -175,6 +203,41 @@ static AudioBuffer<float> play (AudioPluginInstance& inst, PlayHead& ph, double 
 
 static void pump (int ms) { MessageManager::getInstance()->runDispatchLoopUntil (ms); }
 
+// Headset play / stop through ARA: the plug-in (self-test switch: link on the loopback address, play / stop on, link written
+// to a file) gets PLAY / STOP / bar + 1 over HTTP from "the headset" and asks this host through ARA's playback controller;
+// the page's state follows the host's play head.
+static void checkHeadsetTransport (AudioPluginInstance& inst, PlayHead& ph, Playback& pc, double fs, int block)
+{
+    const auto linkFile = File::getSpecialLocation (File::tempDirectory).getChildFile ("solution_ara_xr_link.txt");
+    String url;
+    for (int i = 0; i < 60 && url.isEmpty(); ++i) { pump (100); if (linkFile.existsAsFile()) url = linkFile.loadFileAsString().trim(); }
+    // (the link shows the computer's network address; the self-test listens on the loopback address only)
+    const int port = url.fromFirstOccurrenceOf ("://", false, false).fromFirstOccurrenceOf (":", false, false).getIntValue();
+    const auto path = "/x/" + url.fromFirstOccurrenceOf ("/x/", false, false);
+    EXPECT (url.contains ("/x/") && port > 0 && http (port, "GET", path + "state").status == 200, "the headset link is up (%s, port %d)", url.toRawUTF8(), port);
+    if (port <= 0) return;
+    std::atomic<bool> hostPlaying { false }; pc.playing = &hostPlaying; pc.calls.clear();
+    auto blocks = [&] (int n) { AudioBuffer<float> b (jmax (2, inst.getTotalNumInputChannels(), inst.getTotalNumOutputChannels()), block); MidiBuffer m;
+                                for (int k = 0; k < n; ++k) { b.clear(); ph.playing = hostPlaying.load(); inst.processBlock (b, m); if (ph.playing) ph.t += block; } };
+    auto tp = [&] (const String& cmd) { Thread::sleep (220); blocks (2); const auto r = http (port, "POST", path + "transport", "{\"cmd\":\"" + cmd + "\"}"); pump (150); blocks (2); return r.status; };
+    auto state = [&] { pump (120); return JSON::parse (http (port, "GET", path + "state").body)["transport"]; };
+    ph.t = (int64) (16.5 * fs); ph.playing = false; blocks (4);
+    auto st = state();
+    std::printf ("  headset play / stop: route %s via %s\n", st["route"].toString().toRawUTF8(), st["via"].toString().toRawUTF8());
+    EXPECT (st["route"].toString() == "ara" && st["via"].toString().contains ("ARA"), "the plug-in sees the host's ARA playback controller");
+    EXPECT ((bool) st["known"] && ! (bool) st["playing"] && (int) st["bar"] == 9, "stopped at bar 9, read from the host's play head (bar %d)", (int) st["bar"]);
+    EXPECT (tp ("play") == 202 && pc.calls.size() == 1 && pc.calls[0].first == 0, "PLAY from the headset -> requestStartPlayback");
+    st = state();
+    EXPECT ((bool) st["playing"], "the page's button now shows PLAYING (the play head says so)");
+    EXPECT (tp ("toggle") == 202 && pc.calls.size() == 2 && pc.calls[1].first == 1, "A button (toggle) while playing -> requestStopPlayback");
+    const int bar = (int) state()["bar"];
+    EXPECT (tp ("barForward") == 202 && pc.calls.size() == 3 && pc.calls[2].first == 2 && std::abs (pc.calls[2].second - bar * 2.0) < 1e-6,
+            "BAR + 1 -> requestSetPlaybackPosition (%.3f s for bar %d at 120 BPM)", pc.calls.size() == 3 ? pc.calls[2].second : -1.0, bar + 1);
+    EXPECT (tp ("start") == 202 && pc.calls.size() == 4 && pc.calls[3].first == 2 && pc.calls[3].second == 0.0, "TO START -> position 0 s");
+    EXPECT (http (port, "POST", "/x/0123456789abcdef0123456789abcdef/transport", R"({"cmd":"play"})").status == 404 && pc.calls.size() == 4, "a wrong token can't play");
+    pc.playing = nullptr; linkFile.deleteFile();
+}
+
 static void checkPitWall (const String& path)
 {
     std::printf ("The Pit Wall over ARA: plays the track's clips; CLIP GAIN puts every clip at -18 dBFS RMS\n");
@@ -184,7 +247,8 @@ static void checkPitWall (const String& path)
     auto factory = factoryOf (*inst);
     EXPECT (factory.get() != nullptr, "The Pit Wall offers an ARA factory"); if (factory.get() == nullptr) return;
     std::printf ("  ARA factory: %s (%s)\n", factory.get()->plugInName, factory.get()->factoryID);
-    auto dc = ARAHostDocumentController::create (factory, "Pit Wall check", std::make_unique<AudioAccess>(), std::make_unique<Archiving>());
+    auto pb = std::make_unique<Playback>(); auto* playback = pb.get();
+    auto dc = ARAHostDocumentController::create (factory, "Pit Wall check", std::make_unique<AudioAccess>(), std::make_unique<Archiving>(), nullptr, nullptr, std::move (pb));
     EXPECT (dc != nullptr, "an ARA document opens"); if (dc == nullptr) return;
     auto& d = dc->getDocumentController();
     std::unique_ptr<ARAHostModel::MusicalContext> mc; std::unique_ptr<ARAHostModel::RegionSequence> seq;
@@ -233,6 +297,7 @@ static void checkPitWall (const String& path)
     const double movedGap = rmsDb (out, 0, (int) (5.5 * fs), (int) (0.8 * fs)), moved = rmsDb (out, 0, (int) (7.0 * fs), (int) fs);
     std::printf ("  hook moved to 6.5 s: 5.5-6.3 s %.1f dBFS, 7-8 s %.2f\n", movedGap, moved);
     EXPECT (movedGap < -100.0 && std::abs (moved + 18.0) < 0.3, "a moved clip plays at its new place, still levelled");
+    checkHeadsetTransport (*inst, ph, *playback, fs, block);
     inst->releaseResources();
     rend = {};
     ca.reset(); cb.reset(); a.reset(); b.reset();
@@ -301,7 +366,21 @@ int main (int argc, char** argv)
 {
     ScopedJuceInitialiser_GUI init;
     if (argc < 2) { std::printf ("usage: AraHostCheck <The Pit Wall.vst3> [<The Crate.vst3>]\n"); return 2; }
+    {   // headset play / stop self-test in The Pit Wall (link on the loopback address only; see checkHeadsetTransport)
+        const auto linkFile = File::getSpecialLocation (File::tempDirectory).getChildFile ("solution_ara_xr_link.txt");
+        linkFile.deleteFile();
+       #if defined (_WIN32)
+        _putenv_s ("SOLUTION_XR_SELFTEST_FILE", linkFile.getFullPathName().toRawUTF8());
+       #else
+        setenv ("SOLUTION_XR_SELFTEST_FILE", linkFile.getFullPathName().toRawUTF8(), 1);
+       #endif
+    }
     checkPitWall (String::fromUTF8 (argv[1]));
+   #if defined (_WIN32)
+    _putenv_s ("SOLUTION_XR_SELFTEST_FILE", "");
+   #else
+    unsetenv ("SOLUTION_XR_SELFTEST_FILE");
+   #endif
     if (argc > 2) checkCrate (String::fromUTF8 (argv[2]));
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

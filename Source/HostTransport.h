@@ -18,4 +18,11 @@ namespace SolutionVoice
     bool pressHostShortcut (const juce::String& keySpec, void* nativeWindow, juce::String& error);
     // Gives the keyboard back to the plugin's own window (after a key was pressed in the DAW for it).
     void refocusPluginWindow (void* nativeWindow);
+    // Headset play / stop, last resort (off by default): the DAW's main window - the owner of the plug-in's window - so a
+    // key can be posted to it after the plug-in's window is closed again. Windows only (nullptr elsewhere).
+    void* hostRootWindow (void* nativeWindow);
+    // Posts one Space key press to the DAW's window (to the control that has the keyboard in it, else the window itself).
+    // Nothing is typed anywhere else and no window is brought to the front. Works only if the DAW uses Space for
+    // play / stop and reads keys posted to its window. Windows only.
+    bool postSpaceToWindow (void* rootWindow, juce::String& error);
 }

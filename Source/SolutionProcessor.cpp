@@ -2,6 +2,9 @@
 #include "Vendor.h"
 #include "SkinStore.h"
 #if ! SOLUTION_HEADLESS
+ #include "HostTransport.h"
+#endif
+#if ! SOLUTION_HEADLESS
  #include "SolutionEditor.h"
  #include "BinaryData.h"
 #endif
@@ -37,6 +40,14 @@ SolutionAudioProcessor::SolutionAudioProcessor (const juce::String& moduleOverri
     {
         startTimerHz (5);     // picks up alignment requests from other instances
         if (moduleId == SolutionDSP::ModuleId::PitWall) { pitClock.tick = [this] { pitTick(); }; pitClock.startTimerHz (20); }   // LEVEL ALL + automation write
+       #if ! SOLUTION_HEADLESS
+        xrPressSpace = [] (void* w, juce::String& err) { return SolutionVoice::postSpaceToWindow (w, err); };   // only if switched on
+       #endif
+        if (auto* board = SolutionDSP::XrBoard::board())     // headset play / stop: every copy is on the process-wide board
+        {
+            juce::Random r; xrEntryId = ((juce::uint64) r.nextInt64() | 1u);
+            xrEntry = SolutionDSP::XrBoard::claim (*board, xrEntryId);
+        }
         cueClock.tick = [this] { runCues(); tsScenesTick(); tsPlaybackTick(); xrTick(); };
         cueClock.startTimerHz (30);
         bizCrashSet (SolutionBiz::Settings::load().crashReports);             // off unless switched on in Updates & crash reports
@@ -63,6 +74,7 @@ SolutionAudioProcessor::~SolutionAudioProcessor()
     atmosCap.finish();
     if (crashOn) SolutionBiz::Crash::markClosed (tsUidStr);              // closed cleanly: no crash report
     if (xrOn) { xrOn = false; rackLinkBus->xrServing.fetch_sub (1); }
+    SolutionDSP::XrBoard::release (xrEntry, xrEntryId); xrEntry = nullptr;
     remote.reset();      // stop serving before anything it reads goes away
     crateVerCancel.store (true); crateAlive.reset();
     crateVocLib.reset();
@@ -1206,6 +1218,15 @@ bool SolutionAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts)
 
 void SolutionAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
+    if (auto* ph = getPlayHead())                    // the host's transport, on every block of every module (even asleep):
+        if (auto pos = ph->getPosition())            // headset play / stop shows it and decides what Space would do
+        {
+            hostPlaying.store (pos->getIsPlaying(), std::memory_order_relaxed);
+            if (auto bpm = pos->getBpm()) hostBpm.store (*bpm, std::memory_order_relaxed);
+            if (auto q = pos->getPpqPosition()) hostPpq.store (*q, std::memory_order_relaxed);
+            if (auto ts = pos->getTimeSignature()) hostBeatsPerBar.store (ts->numerator * 4.0 / std::max (1, ts->denominator), std::memory_order_relaxed);
+            hostPosMs.store (juce::Time::getMillisecondCounter() | 1u, std::memory_order_relaxed);
+        }
    #if JucePlugin_Enable_ARA
     if (isPlaybackRenderer())
     {   // ARA: the host gives no audio - the clips on this track are played here (The Pit Wall: each at its CLIP GAIN), then
@@ -1720,10 +1741,11 @@ void SolutionAudioProcessor::processStereoCoreAwake (juce::AudioBuffer<float>& b
                 if (loopMode == crateLoopPractice) loopSpeed = juce::jlimit (0.5, 1.0, crateLoopSpeed.load (std::memory_order_relaxed));
             }
             crateHostPlayingA.store (hostPlay, std::memory_order_relaxed);
-            if (hostPlay) { ct.playing = true; cratePreviewPpq = ct.ppq; crateLoopCounting.store (false, std::memory_order_relaxed); }
-            else if (cratePreview.load() || loop.active())
-            {   // DAW stopped (or the Standalone app): run from our own clock so you can still audition beats
+            if (hostPlay) { ct.playing = true; cratePreviewPpq = ct.ppq; crateLoopCounting.store (false, std::memory_order_relaxed); crateClockHeld.store (false, std::memory_order_relaxed); }
+            else if ((cratePreview.load() || loop.active()) && ! crateClockHeld.load (std::memory_order_relaxed))
+            {   // DAW stopped (or the Standalone app): run from our own clock so you can still audition beats (the headset's STOP holds it)
                 ct.playing = true; ct.bpm = (hostBpm.load() > 1.0 ? hostBpm.load() : 120.0) * loopSpeed;
+                if (const double lq = crateLocateReq.exchange (-1.0, std::memory_order_acq_rel); lq >= 0.0) cratePreviewPpq = lq;   // the headset's TO START / bar
                 if (loop.active())
                 {
                     if (crateLoopRestart.exchange (false, std::memory_order_acq_rel)) cratePreviewPpq = loop.begin();
@@ -1733,6 +1755,7 @@ void SolutionAudioProcessor::processStereoCoreAwake (juce::AudioBuffer<float>& b
                 ct.ppq = cratePreviewPpq;
                 int takes = 0;
                 cratePreviewPpq = loop.advance (cratePreviewPpq, numSamples / preparedSampleRate * ct.bpm / 60.0, takes);
+                crateOwnPpq.store (cratePreviewPpq, std::memory_order_relaxed);
                 if (takes > 0) crateLoopTakes.fetch_add (takes, std::memory_order_relaxed);
                 crateLoopCounting.store (loop.counting (ct.ppq), std::memory_order_relaxed);
             }
@@ -2311,6 +2334,8 @@ bool SolutionAudioProcessor::startRemote (const juce::String& bindAddress, int p
     host.xrAllowed = [this] (int slot, const juce::String& id) { return xrAllowedOnSlot (slot, id); };
     host.xrMove = [this] (int slot, float x, float y, float z, bool released) { xrMoveTrack (slot, x, y, z, released); };
     host.xrParam = [this] (int slot, const juce::String& id, float value) { xrSetControl (slot, id, value); };
+    host.xrTransportAllowed = [this] { return xrOn && xrTransportEnabled.load(); };
+    host.xrTransport = [this] (const juce::String& cmd, int focus) { xrTransport (cmd, focus); };
     remote = std::make_unique<SolutionDSP::RemoteServer> (std::move (host));
     if (cratePhoneOn) remote->setPreviewToken (cratePhoneToken);
     if (crateCueToken.isNotEmpty()) remote->setCueToken (crateCueToken);
@@ -3993,7 +4018,7 @@ juce::String SolutionAudioProcessor::crateLoopSet (int mode, const juce::var& ar
     startBar = juce::jmax (0, startBar);
     crateLoopStart.store (startBar * bpb); crateLoopLen.store (bars * bpb);
     crateLoopCountIn.store (countIn * bpb); crateLoopSpeed.store (speed); crateLoopEvery.store (every);
-    crateLoopTakes.store (0); crateLoopRestart.store (true); crateLoopMode.store (mode);
+    crateLoopTakes.store (0); crateLoopRestart.store (true); crateLoopMode.store (mode); crateClockHeld.store (false);
     if (crateRunningHost()) msg += " (your DAW is playing: the loop runs on The Crate's own clock - stop the DAW to hear it, or loop the same bars in your DAW)";
     return "OK:" + msg;
 }
@@ -6059,6 +6084,17 @@ void SolutionAudioProcessor::araTick()
 {
    #if JucePlugin_Enable_ARA
     if (! araBound()) return;
+    if (xrSelfTestFile.isEmpty())
+        if (const char* f = std::getenv ("SOLUTION_XR_SELFTEST_FILE"))
+        {   // the ARA host check only (tests/AraHostCheck.cpp sets this): headset link on the loopback address with play / stop
+            // on, its link written to that file, so the check can drive play / stop over HTTP into the host's playback controller
+            xrSelfTestFile = juce::String::fromUTF8 (f);
+            if (xrLink (true, "127.0.0.1").startsWith ("OK:"))
+            {
+                xrTransportSet (true);
+                juce::File (xrSelfTestFile).replaceWithText (xrLinkState()["url"].toString());
+            }
+        }
     auto* rend = getPlaybackRenderer<SolutionARA::PlaybackRenderer>();
     if (rend == nullptr) return;
     auto* dc = juce::ARADocumentControllerSpecialisation::getSpecialisedDocumentController<SolutionARA::DocumentController> (rend->getDocumentController());
@@ -6178,6 +6214,7 @@ juce::var SolutionAudioProcessor::xrLinkState() const
     }
     o->setProperty ("qr", xrQr);
     o->setProperty ("tracks", rackLinkBus->activeInstances.load());
+    o->setProperty ("transport", const_cast<SolutionAudioProcessor*> (this)->xrTransportState());   // message thread
     return juce::var (o);
 }
 
@@ -6244,6 +6281,7 @@ juce::String SolutionAudioProcessor::xrScene()
     o->setProperty ("tracks", tracks);
     o->setProperty ("serving", rackSlot);
     o->setProperty ("audio", false);          // said plainly on the page: no sound goes over this link
+    o->setProperty ("transport", xrTransportState());
     o->setProperty ("time", juce::Time::currentTimeMillis());
     const auto json = juce::JSON::toString (juce::var (o), true);
     const juce::ScopedLock sl (xrSceneLock);
@@ -6283,7 +6321,253 @@ void SolutionAudioProcessor::xrTick()
     ++xrTicks;
     // Every instance: while any copy in the session serves a headset, keep this track's main controls on the rack (~7 Hz).
     if (rackLinkBus->xrServing.load() > 0 && xrTicks % 4 == 0) xrPublish();
+    xrBoardTick();
     if (! xrOn) return;
     xrFlush();
     if (xrTicks % 2 == 0) xrScene();      // ~15 Hz; the headset polls ~10 Hz
+}
+
+// ===================== Headset play / stop (5 Dec 2026) =====================
+// Off by default, never saved as on. The headset (with the link's token) asks; SolutionDSP::XrLink::plan picks the way
+// (ARA playback controller -> The Crate's own clock -> Space in the DAW if switched on); every Solution plug-in of the
+// process - in any plug-in file - is on the board (Source/XrBoard.h) and carries out what's asked of it on its own timer.
+juce::String SolutionAudioProcessor::XrTarget::label() const
+{
+    const auto name = p.rackSlot >= 0 ? p.rackLinkBus->slots[(size_t) p.rackSlot].trackName : juce::String();
+    return juce::String (SolutionDSP::moduleDisplayName (p.moduleId)) + (name.isNotEmpty() ? " on " + name : juce::String());
+}
+
+SolutionDSP::XrLink::TransportState SolutionAudioProcessor::XrTarget::hostState() const
+{
+    SolutionDSP::XrLink::TransportState st;
+    const auto seen = p.hostPosMs.load();
+    st.known = seen != 0 && juce::Time::getMillisecondCounter() - seen < 1500u;    // the DAW is running audio through us
+    st.playing = st.known && p.hostPlaying.load();
+    st.ppq = p.hostPpq.load(); st.beatsPerBar = p.hostBeatsPerBar.load(); st.bpm = p.hostBpm.load(); st.hasBar = st.known;
+    return st;
+}
+
+SolutionDSP::XrLink::TransportState SolutionAudioProcessor::XrTarget::ownState() const
+{
+    SolutionDSP::XrLink::TransportState st;
+    if (! p.isCrate()) return st;
+    st.known = true;
+    st.bpm = p.hostBpm.load() > 1.0 ? p.hostBpm.load() : 120.0;
+    st.beatsPerBar = juce::jmax (1.0, p.crateHostBar.load());
+    if (p.crateDjOn.load())
+    {
+        for (auto& k : p.crateDj.ctl) if (k.beat.load() != nullptr && k.playing.load()) st.playing = true;
+        return st;                                   // the decks have no song bar
+    }
+    st.playing = (p.cratePreview.load() || p.crateLoopMode.load() != crateLoopOff) && ! p.crateClockHeld.load();
+    st.ppq = p.crateOwnPpq.load(); st.hasBar = true;
+    return st;
+}
+
+bool SolutionAudioProcessor::crateOwnClockRunning() const
+{
+    if (! isCrate() || crateRunningHost()) return false;          // the DAW is playing: The Crate follows it
+    return crateDjOn.load() || cratePreview.load() || crateLoopMode.load() != crateLoopOff;
+}
+
+bool SolutionAudioProcessor::XrTarget::crateDo (Op op, double ppq)
+{
+    if (! p.crateOwnClockRunning()) return false;
+    if (p.crateDjOn.load())
+    {   // DJ decks: stop = pause the decks that play (remembered); play = those again, else the master / a loaded deck
+        if (op == Op::locate) return false;
+        auto& ctl = p.crateDj.ctl;
+        if (op == Op::stop)
+        {
+            int mask = 0;
+            for (size_t k = 0; k < ctl.size(); ++k) if (ctl[k].playing.load()) { mask |= 1 << k; ctl[k].playing.store (false); }
+            if (mask != 0) p.crateDjHeldMask = mask;
+            return true;
+        }
+        int mask = p.crateDjHeldMask; p.crateDjHeldMask = 0;
+        if (mask == 0) { const int m = p.crateDj.master.load(); mask = m >= 0 ? 1 << m : 1; }
+        bool any = false;
+        for (size_t k = 0; k < ctl.size(); ++k) if ((mask >> k) & 1) if (ctl[k].beat.load() != nullptr) { ctl[k].playing.store (true); any = true; }
+        return any;
+    }
+    if (op == Op::locate) { p.crateLocateReq.store (juce::jmax (0.0, ppq)); p.crateLoopRestart.store (ppq <= 0.0 && p.crateLoopMode.load() != crateLoopOff); return true; }
+    p.crateClockHeld.store (op == Op::stop);
+    return true;
+}
+
+bool SolutionAudioProcessor::araHasPlaybackController()
+{
+   #if JucePlugin_Enable_ARA
+    if (! araBound()) return false;
+    ARA::PlugIn::DocumentController* dc = nullptr;
+    if (auto* r = getPlaybackRenderer()) dc = r->getDocumentController();
+    else if (auto* v = getEditorView()) dc = v->getDocumentController();
+    return dc != nullptr && dc->getHostPlaybackController() != nullptr;
+   #else
+    return false;
+   #endif
+}
+
+bool SolutionAudioProcessor::araPlayback (int op, double seconds)
+{
+   #if JucePlugin_Enable_ARA
+    if (! araBound()) return false;
+    ARA::PlugIn::DocumentController* dc = nullptr;
+    if (auto* r = getPlaybackRenderer()) dc = r->getDocumentController();
+    else if (auto* v = getEditorView()) dc = v->getDocumentController();
+    auto* pc = dc != nullptr ? dc->getHostPlaybackController() : nullptr;
+    if (pc == nullptr) return false;
+    if (op == 0) pc->requestStartPlayback();
+    else if (op == 1) pc->requestStopPlayback();
+    else pc->requestSetPlaybackPosition (juce::jmax (0.0, seconds));
+    return true;                                     // a request: the host decides; the play head shows what it did
+   #else
+    juce::ignoreUnused (op, seconds);
+    return false;
+   #endif
+}
+
+void SolutionAudioProcessor::xrBoardTick()
+{
+    auto* e = xrEntry;
+    if (e == nullptr) return;
+    if (e->id.load() != xrEntryId)
+    {   // our place was taken while we weren't ticking (a long stall): take a new one
+        xrEntry = nullptr;
+        if (auto* board = SolutionDSP::XrBoard::board()) xrEntry = SolutionDSP::XrBoard::claim (*board, xrEntryId);
+        xrReqSeen = 0;
+        if ((e = xrEntry) == nullptr) return;
+    }
+    using namespace SolutionDSP::XrBoard;
+    e->beatMs.store (juce::Time::getMillisecondCounter());
+    e->bus.store ((juce::uint64) (juce::pointer_sized_uint) &rackLinkBus.get()); e->slot.store (rackSlot);
+    e->caps.store ((xrTarget.araPlayback() ? capAra : 0) | (xrTarget.crateOwnClock() ? capCrateClock : 0) | (xrTarget.crateCanLocate() ? capCrateLocate : 0));
+    e->window.store ((juce::uint64) (juce::pointer_sized_uint) xrHostWindow);
+    const auto hs = xrTarget.hostState(), os = xrTarget.ownState();
+    e->hostKnown.store (hs.known); e->hostPlaying.store (hs.playing); e->hostPpq.store (hs.ppq); e->hostBpb.store (hs.beatsPerBar); e->hostBpm.store (hs.bpm);
+    e->ownKnown.store (os.known); e->ownPlaying.store (os.playing); e->ownHasBar.store (os.hasBar); e->ownPpq.store (os.ppq); e->ownBpb.store (os.beatsPerBar); e->ownBpm.store (os.bpm);
+    if (xrLabelTick++ % 30 == 0) setLabel (*e, xrTarget.label());
+    const int seq = e->reqSeq.load();
+    if (seq != xrReqSeen)
+    {   // another copy (perhaps in another plug-in file) asks this one to play / stop / go to a bar
+        xrReqSeen = seq;
+        const int route = e->reqRoute.load(), op = e->reqOp.load(); const double v = e->reqValue.load();
+        using Op = SolutionDSP::XrLink::TransportTarget::Op;
+        const auto o = op == 0 ? Op::start : op == 1 ? Op::stop : Op::locate;
+        const bool ok = route == 1 ? xrTarget.araDo (o, v) : route == 2 ? xrTarget.crateDo (o, v) : false;
+        e->ackOk.store (ok ? 1 : 0); e->ackSeq.store (seq);
+    }
+}
+
+namespace
+{
+    // Another Solution plug-in on the board, seen from the copy serving the headset: requests go to its mailbox.
+    struct BoardTarget final : SolutionDSP::XrLink::TransportTarget
+    {
+        BoardTarget (SolutionDSP::XrBoard::Entry& en, juce::uint64 myBus) : e (en), bus (myBus) {}
+        int rackSlot() const override { return e.bus.load() == bus ? e.slot.load() : -1000; }
+        juce::String label() const override { return SolutionDSP::XrBoard::label (e); }
+        bool araPlayback() const override { return (e.caps.load() & SolutionDSP::XrBoard::capAra) != 0; }
+        bool araDo (Op op, double s) override { SolutionDSP::XrBoard::post (e, 1, (int) op, s); return true; }
+        bool crateOwnClock() const override { return (e.caps.load() & SolutionDSP::XrBoard::capCrateClock) != 0; }
+        bool crateCanLocate() const override { return (e.caps.load() & SolutionDSP::XrBoard::capCrateLocate) != 0; }
+        bool crateDo (Op op, double ppq) override { SolutionDSP::XrBoard::post (e, 2, (int) op, ppq); return true; }
+        SolutionDSP::XrLink::TransportState hostState() const override
+        { SolutionDSP::XrLink::TransportState s; s.known = e.hostKnown.load() != 0; s.playing = e.hostPlaying.load() != 0; s.hasBar = s.known; s.ppq = e.hostPpq.load(); s.beatsPerBar = e.hostBpb.load(); s.bpm = e.hostBpm.load(); return s; }
+        SolutionDSP::XrLink::TransportState ownState() const override
+        { SolutionDSP::XrLink::TransportState s; s.known = e.ownKnown.load() != 0; s.playing = e.ownPlaying.load() != 0; s.hasBar = e.ownHasBar.load() != 0; s.ppq = e.ownPpq.load(); s.beatsPerBar = e.ownBpb.load(); s.bpm = e.ownBpm.load(); return s; }
+        void* hostWindow() const override { return (void*) (juce::pointer_sized_uint) e.window.load(); }
+        SolutionDSP::XrBoard::Entry& e; juce::uint64 bus;
+    };
+    // This copy itself, straight (no mailbox round trip)
+    struct SelfTarget final : SolutionDSP::XrLink::TransportTarget
+    {
+        explicit SelfTarget (SolutionDSP::XrLink::TransportTarget& t) : me (t) {}
+        int rackSlot() const override { return me.rackSlot(); }
+        juce::String label() const override { return me.label(); }
+        bool araPlayback() const override { return me.araPlayback(); }
+        bool araDo (Op op, double s) override { return me.araDo (op, s); }
+        bool crateOwnClock() const override { return me.crateOwnClock(); }
+        bool crateCanLocate() const override { return me.crateCanLocate(); }
+        bool crateDo (Op op, double v) override { return me.crateDo (op, v); }
+        SolutionDSP::XrLink::TransportState hostState() const override { return me.hostState(); }
+        SolutionDSP::XrLink::TransportState ownState() const override { return me.ownState(); }
+        void* hostWindow() const override { return me.hostWindow(); }
+        SolutionDSP::XrLink::TransportTarget& me;
+    };
+}
+
+std::vector<std::unique_ptr<SolutionDSP::XrLink::TransportTarget>> SolutionAudioProcessor::xrBoardTargets()
+{
+    std::vector<std::unique_ptr<SolutionDSP::XrLink::TransportTarget>> list;
+    list.push_back (std::make_unique<SelfTarget> (xrTarget));
+    if (auto* board = SolutionDSP::XrBoard::board())
+    {
+        const auto now = juce::Time::getMillisecondCounter(); const auto myBus = (juce::uint64) (juce::pointer_sized_uint) &rackLinkBus.get();
+        for (auto& e : board->entries)
+            if (&e != xrEntry && SolutionDSP::XrBoard::alive (e, now)) list.push_back (std::make_unique<BoardTarget> (e, myBus));
+    }
+    return list;
+}
+
+juce::String SolutionAudioProcessor::xrTransportSet (bool on)
+{
+    xrTransportEnabled.store (on);
+    xrTransportLast = {}; xrTransportLastOk = false;
+    return on ? "OK:Headset play / stop on - the headset can start and stop the DAW (it still gets no sound)"
+              : "OK:Headset play / stop off - the headset can't touch the transport";
+}
+
+juce::String SolutionAudioProcessor::xrSpaceSet (bool on)
+{
+    xrSpaceEnabled = on;
+    if (on && ! xrSpaceSupported) return "Pressing Space in the DAW works on Windows only";
+    return on ? "OK:Headset play / stop may press Space in the DAW's window (only when ARA or The Crate can't do it)"
+              : "OK:Headset play / stop won't press Space in the DAW";
+}
+
+juce::String SolutionAudioProcessor::xrTransport (const juce::String& cmdText, int focusSlot)
+{
+    namespace X = SolutionDSP::XrLink;
+    if (! xrOn || ! xrTransportEnabled.load()) return "Headset play / stop is off";
+    const auto cmd = X::parseTransport (cmdText);
+    auto owned = xrBoardTargets();
+    std::vector<X::TransportTarget*> targets; for (auto& t : owned) targets.push_back (t.get());
+    const auto plan = X::plan (targets, focusSlot, xrSpaceEnabled, xrSpaceSupported);
+    X::TransportState st = plan.route == X::Route::crate && plan.target != nullptr ? plan.target->ownState() : xrTarget.hostState();
+    if (plan.route != X::Route::crate && ! st.known)
+        for (auto* t : targets) if (const auto h = t->hostState(); h.known) { st = h; break; }
+    bool ok = false;
+    xrTransportLast = X::run (plan, cmd, st, xrPressSpace, ok);
+    xrTransportLastOk = ok; xrTransportLastMs = juce::Time::currentTimeMillis();
+    return (ok ? "OK:" : "") + xrTransportLast;
+}
+
+juce::var SolutionAudioProcessor::xrTransportState()
+{
+    namespace X = SolutionDSP::XrLink;
+    auto* o = new juce::DynamicObject();
+    const bool on = xrTransportEnabled.load();
+    o->setProperty ("on", on);
+    o->setProperty ("space", xrSpaceEnabled);
+    o->setProperty ("keys", "A / X = play / stop, B / Y = back to the start");
+    X::Plan plan; X::TransportState st = xrTarget.hostState();
+    auto owned = xrBoardTargets();
+    std::vector<X::TransportTarget*> targets; for (auto& t : owned) targets.push_back (t.get());
+    plan = X::plan (targets, -1, xrSpaceEnabled, xrSpaceSupported);
+    if (plan.route == X::Route::crate && plan.target != nullptr) st = plan.target->ownState();
+    else if (! st.known) for (auto* t : targets) if (const auto h = t->hostState(); h.known) { st = h; break; }
+    o->setProperty ("route", on ? juce::String (X::routeId (plan.route)) : juce::String ("off"));
+    o->setProperty ("via", plan.text);
+    o->setProperty ("why", plan.why);
+    o->setProperty ("locate", plan.route == X::Route::ara || (plan.route == X::Route::crate && plan.target != nullptr && plan.target->crateCanLocate()));
+    o->setProperty ("known", st.known);
+    o->setProperty ("playing", st.known && st.playing);
+    o->setProperty ("source", plan.route == X::Route::crate ? "crate" : "daw");
+    if (st.known && st.hasBar) { o->setProperty ("bar", X::barOf (st.ppq, st.beatsPerBar)); o->setProperty ("beat", X::beatOf (st.ppq, st.beatsPerBar)); }
+    o->setProperty ("bpm", std::round (st.bpm * 10.0) / 10.0);
+    const bool recent = juce::Time::currentTimeMillis() - xrTransportLastMs < 8000;
+    o->setProperty ("last", recent ? xrTransportLast : juce::String());
+    o->setProperty ("lastOk", recent && xrTransportLastOk);
+    return juce::var (o);
 }

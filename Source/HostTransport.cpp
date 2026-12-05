@@ -98,7 +98,29 @@ void refocusPluginWindow (void* nativeWindow)
         SetFocus (hwnd);
     }
 }
+void* hostRootWindow (void* nativeWindow)
+{
+    if (auto hwnd = (HWND) nativeWindow)
+        if (auto root = GetAncestor (hwnd, GA_ROOTOWNER)) return root;
+    return nullptr;
+}
+bool postSpaceToWindow (void* rootWindow, juce::String& error)
+{
+    auto root = (HWND) rootWindow;
+    if (root == nullptr || ! IsWindow (root)) { error = "The DAW's window isn't there any more - open a Solution plug-in's window once, then try again"; return false; }
+    HWND target = root;
+    GUITHREADINFO gui {}; gui.cbSize = sizeof (gui);
+    if (GetGUIThreadInfo (GetWindowThreadProcessId (root, nullptr), &gui) && gui.hwndFocus != nullptr && GetAncestor (gui.hwndFocus, GA_ROOTOWNER) == root)
+        target = gui.hwndFocus;                                    // the DAW's control that has the keyboard
+    const UINT scan = MapVirtualKeyW (VK_SPACE, MAPVK_VK_TO_VSC);
+    const LPARAM down = 1 | ((LPARAM) scan << 16), up = down | (1LL << 30) | (1LL << 31);
+    if (! PostMessageW (target, WM_KEYDOWN, VK_SPACE, down) || ! PostMessageW (target, WM_KEYUP, VK_SPACE, up))
+    { error = "Windows didn't take the key press"; return false; }
+    return true;
+}
 #else
+void* hostRootWindow (void*) { return nullptr; }
+bool postSpaceToWindow (void*, juce::String& error) { error = "Pressing Space in the DAW works on Windows only"; return false; }
 bool pressHostShortcut (const juce::String&, void*, juce::String& error) { error = "Space-to-play / voice transport is Windows-only for now: on Mac click the DAW once, then Space."; return false; }
 void refocusPluginWindow (void*) {}
 #endif
