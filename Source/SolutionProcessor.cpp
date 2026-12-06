@@ -6341,7 +6341,10 @@ SolutionDSP::XrLink::TransportState SolutionAudioProcessor::XrTarget::hostState(
 {
     SolutionDSP::XrLink::TransportState st;
     const auto seen = p.hostPosMs.load();
-    st.known = seen != 0 && juce::Time::getMillisecondCounter() - seen < 1500u;    // the DAW is running audio through us
+    // the DAW is running audio through us. Signed age: the audio thread's stamp (time | 1, so never 0) can be 1 ms "ahead" of this
+    // thread's clock when both land in the same millisecond - unsigned, that read as 49 days old and a headset press did the wrong thing
+    const auto age = (juce::int32) (juce::Time::getMillisecondCounter() - seen);
+    st.known = seen != 0 && age < 1500;
     st.playing = st.known && p.hostPlaying.load();
     st.ppq = p.hostPpq.load(); st.beatsPerBar = p.hostBeatsPerBar.load(); st.bpm = p.hostBpm.load(); st.hasBar = st.known;
     return st;

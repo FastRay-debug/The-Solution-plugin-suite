@@ -40,6 +40,10 @@ Billet Audio Works. Everything new is **off until you switch it on**, unless it 
 
 ## Fixes
 - Labels could land on knobs after a slow load. They now wait until the faceplate stops moving.
+- ARA (The Pit Wall, LUNA's WARP -> ARA): the **last moment of each clip** could play as silence or a faint noise,
+  because the plug-in asked the DAW for audio past the clip's end. Clips now play right to their end, live and in bounces.
+- Headset **play / stop**: a press that landed in the same millisecond as the DAW's audio could do the opposite
+  (play instead of stop, or jump to bar 1). Fixed.
 
 ## Not tested on real hardware yet
 LUNA, ARA in LUNA (CLIP GAIN, reading clips, play / stop), Atmos import into a renderer, a Quest headset and DJ controllers.

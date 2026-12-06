@@ -34,7 +34,7 @@ namespace SolutionDSP
         void recenter() { yawOffset.store (rawYaw.load()); pitchOffset.store (rawPitch.load()); }
         float yaw() const   { return wrap (rawYaw.load() - yawOffset.load()); }
         float pitch() const { return juce::jlimit (-90.0f, 90.0f, rawPitch.load() - pitchOffset.load()); }
-        bool isFresh() const { return juce::Time::getMillisecondCounter() - lastUpdateMs.load() < 1500; }
+        bool isFresh() const { return (juce::int32) (juce::Time::getMillisecondCounter() - lastUpdateMs.load()) < 1500; }   // signed: a stamp from another thread can be 1 ms "ahead"
         int source() const { return lastSource.load(); }       // 1 OSC, 2 phone page, 3 gamepad
         std::atomic<bool> enabled { false };                    // follow the head at all
 

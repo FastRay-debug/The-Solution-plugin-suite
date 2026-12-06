@@ -5,6 +5,29 @@ namespace SolutionARA
 {
 using namespace SolutionDSP;
 
+// JUCE's look-ahead reader fetches whole 32k-sample chunks, so the clip's last chunk asks for samples past its end. The ARA rules
+// say a read must stay inside the audio source, and a strict DAW refuses the whole request - the end of every clip then played
+// as silence or leftover junk. This sits in between: only the part that exists is asked for, the rest is silence.
+class ClampedReader final : public juce::AudioFormatReader
+{
+public:
+    explicit ClampedReader (std::unique_ptr<juce::AudioFormatReader> r) : juce::AudioFormatReader (nullptr, r->getFormatName()), src (std::move (r))
+    {
+        sampleRate = src->sampleRate; bitsPerSample = src->bitsPerSample; lengthInSamples = src->lengthInSamples;
+        numChannels = src->numChannels; usesFloatingPointData = src->usesFloatingPointData;
+    }
+    bool readSamples (int* const* dest, int numDestChannels, int destOffset, juce::int64 start, int n) override
+    {
+        clearSamplesBeyondAvailableLength (dest, numDestChannels, destOffset, start, n, lengthInSamples);
+        const juce::int64 a = juce::jmax ((juce::int64) 0, start), e = juce::jmin (lengthInSamples, start + n);
+        if (a > start) for (int c = 0; c < numDestChannels; ++c) if (dest[c] != nullptr) juce::zeromem (dest[c] + destOffset, sizeof (int) * (size_t) juce::jmin ((juce::int64) n, a - start));
+        if (e <= a) return true;                                             // nothing of the clip in this range: silence is right
+        return src->readSamples (dest, numDestChannels, destOffset + (int) (a - start), a, (int) (e - a));
+    }
+private:
+    std::unique_ptr<juce::AudioFormatReader> src;
+};
+
 static juce::String nameOf (const juce::ARAPlaybackRegion* r)
 {
     if (const char* n = r->getName()) if (*n) return juce::String::fromUTF8 (n);
@@ -26,7 +49,7 @@ void PlaybackRenderer::prepareToPlay (double sampleRate, int maximumSamplesPerBl
         auto* src = r->getAudioModification()->getAudioSource();
         if (readers.count (src)) continue;
         auto rd = std::make_unique<juce::ARAAudioSourceReader> (src);
-        if (buffered) readers[src] = std::make_unique<juce::BufferingAudioReader> (rd.release(), *readThread, juce::jmax (4 * maxBlock, (int) (2.0 * fs)));
+        if (buffered) readers[src] = std::make_unique<juce::BufferingAudioReader> (new ClampedReader (std::move (rd)), *readThread, juce::jmax (4 * maxBlock, (int) (2.0 * fs)));
         else readers[src] = std::move (rd);
     }
     const auto& rs = getPlaybackRegions();
@@ -62,7 +85,9 @@ bool PlaybackRenderer::processBlock (juce::AudioBuffer<float>& buffer, juce::Aud
         g.playable = regReader[i] != nullptr && std::abs (src->getSampleRate() - fs) < 0.5;
         g.gain = gainOn && r->state.load (std::memory_order_relaxed) == 1 ? juce::Decibels::decibelsToGain (r->gainDb.load (std::memory_order_relaxed)) : 1.0f;
         if (! g.playable) ++skipped;
-        if (auto* b = dynamic_cast<juce::BufferingAudioReader*> (regReader[i])) b->setReadTimeout (realtime == juce::AudioProcessor::Realtime::no ? 100 : 0);
+        // live: never wait (the reading thread stays ~2 s ahead). Bounce / offline: wait for the audio - that thread naps up to 100 ms
+        // when its buffer is full, so a 100 ms wait could lose the race and drop a piece of the clip from the bounce (10 s cap: never hangs)
+        if (auto* b = dynamic_cast<juce::BufferingAudioReader*> (regReader[i])) b->setReadTimeout (realtime == juce::AudioProcessor::Realtime::no ? 10000 : 0);
     }
     unplayable.store (skipped, std::memory_order_relaxed);
     for (size_t i = count; i < regs.size(); ++i) { regs[i].songStart = regs[i].songEnd = 0; regReader[i] = nullptr; }   // fewer clips than prepared for

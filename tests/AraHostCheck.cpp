@@ -271,6 +271,9 @@ static void checkPitWall (const String& path)
     EXPECT (rend.isValid(), "it takes the playback renderer role");
     rend.add (ca->region); rend.add (cb->region);
     PlayHead ph; inst->setPlayHead (&ph);
+    // play() runs 9 s of song in milliseconds: that's a bounce, not live playback - marked live, the clip reader (which never
+    // waits on the audio thread) could fall behind and drop a piece now and then. A DAW playing live runs at real speed.
+    inst->setNonRealtime (true);
     inst->enableAllBuses(); inst->prepareToPlay (fs, block);
     pump (500);
     // 1. CLIP GAIN off: the clips play as they are (the track has no input of its own in ARA mode)
@@ -279,7 +282,12 @@ static void checkPitWall (const String& path)
     std::printf ("  CLIP GAIN off: verse %.2f dBFS RMS, hook %.2f, between %.1f\n", offA, offB, gap);
     EXPECT (std::abs (offA - (20 * std::log10 (0.4 / std::sqrt (2.0)))) < 0.3, "the verse clip plays at its own level (%.2f)", offA);
     EXPECT (std::abs (offB - (20 * std::log10 (0.02 / std::sqrt (2.0)))) < 0.3, "the mono hook clip plays at its own level (%.2f)", offB);
-    EXPECT (gap < -100.0, "between the clips: silence (%.1f)", gap);
+    // (not digital zero: DC Guard, on by default, is a 1 Hz filter - when a clip stops dead it fades out from about -50 dB,
+    // inaudible. 60 dB under the verse is plenty to show nothing of the clips plays here)
+    EXPECT (gap < -70.0, "between the clips: silence (%.1f)", gap);
+    // a clip's last moments play too (the reader used to ask the DAW past the clip's end and lose its last chunk)
+    const double endA = rmsDb (out, 0, (int) (3.80 * fs), (int) (0.18 * fs));
+    EXPECT (std::abs (endA - offA) < 0.3, "the verse clip plays right to its end (3.80-3.98 s: %.2f)", endA);
     // 2. CLIP GAIN on (the face's switch is saved in the plug-in's state): every clip is measured and played at -18 dBFS RMS
     setPluginStateProperty (*inst, "pwAraApply", true);
     EXPECT (pluginStateProperty (*inst, "pwAraApply") == "1", "CLIP GAIN on is saved with the session");
