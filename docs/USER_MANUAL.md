@@ -211,8 +211,8 @@ drag it up / down (Shift = fine), use the wheel, double-click for its default; a
 the same controls as the faceplate and follow the model as it turns, hiding when they face away. **C** (or **◉**) hides / shows
 them. **The Pit Wall** in 3D: the amber display is the **TARGET** (drag / wheel), the fader cap is the **TRIM**, the round button is
 **LEVEL IT**, the lever is **SIMPLE / EXPERT**, and the VU needle on the model moves with the level (look only). The Bunker,
-The Crate and The Matrix are look-only in 3D for now. The models come with the installer part **"3D models"** (about 57 MB,
-not ticked unless you choose it); without it the button says how to get them.
+The Crate and The Matrix are look-only in 3D for now. The models come with the installer part **"3D models"** (about 82 MB,
+The Pit Wall's real engines included, not ticked unless you choose it); without it the button says how to get them.
 
 **✨ FX menu**
 
@@ -933,8 +933,9 @@ it needs. **CLIP GAIN (Alt+C)**, off until you switch it on, plays every clip at
 both come out at -18. Plain truth: ARA gives a plug-in no way to move your DAW's own clip-gain handle, so the gain is applied
 inside The Pit Wall (saved with your session) and the DAW's clip gain stays where it was. Clips at another sample rate than the
 session stay silent and are listed. This needs the ARA build of the plug-ins; as a normal insert nothing changes.
-**The real unit, from three sides.** The Pit Wall opens on its photo: the racing-orange unit, rendered from its own 3D model, so the
-left, front and right views are the same unit. Turn it with **◀ LEFT / FRONT / RIGHT ▶** under it or **Ctrl+Alt+← / →**. Its controls
+**The real unit, from three sides.** The Pit Wall opens on its photo: the racing-orange unit. **LEFT** is the original photo of the
+unit itself; **FRONT** and **RIGHT** are its own 3D model with a clean brushed-gunmetal case and the very same faceplate, so all
+three are the same unit and every word on it reads straight. Turn it with **◀ LEFT / FRONT / RIGHT ▶** under it or **Ctrl+Alt+← / →**. Its controls
 are live and sit on the faceplate where they belong:
 - the **VU meter** (the needle is what comes out, 0 = your target),
 - the **gain lights** above the fader: the gain The Pit Wall is applying right now; the middle is 0 dB, each light 2.4 dB, up to the
@@ -950,11 +951,18 @@ ON, SET / RIDE, -18 / -20 / CUSTOM, the speed preset, A/B, IN / OUT, **⚙ LOOK 
 under the unit. **◐ PAINTED** (or **Alt+L**) gives you the painted racing-orange face instead (everything works the same there); **◑ PHOTO**
 brings the unit back. Each copy remembers its face and its side.
 
-**Look inside (E).** Under the faceplate there is a racing engine. **E** (or **⚙ LOOK INSIDE**) takes the faceplate off - it swings up
-behind the unit - and blows the engine apart, every part named. Pick the engine at the top: **TWIN-TURBO V8**, **ROTARY**, **ELECTRIC**
-or **SUPERCHARGED DRAG**, or press **Alt+E** for the next one. **E** again puts it back together, drag to turn it, wheel to zoom,
-double-click to reset, **Esc** goes back to the faceplate. Each copy remembers its engine. It is a look, not a sound: the engine
-doesn't change what The Pit Wall does to your track.
+**Look inside (E).** Under the faceplate there is a racing engine, built from real, photo-real 3D parts. **E** (or **⚙ LOOK INSIDE**)
+takes the faceplate off - it swings up behind the unit - and blows the engine apart, every part named and flying out along its own
+line. Pick the engine at the top:
+- **TWIN-TURBO V8**: engine block, two turbos, a header bank each side, intercooler (and the intake plenum on top, once it is added),
+- **ROTARY**: rotor housings, rotor + eccentric shaft, intake manifold, turbo, oil cooler,
+- **ELECTRIC**: battery pack, inverter, drive motor, reduction gearbox, radiator + fan,
+- **SUPERCHARGED DRAG**: big-block, blower + injector hat, zoomie headers, fuel pump, blower belt drive,
+
+or press **Alt+E** for the next one. Each engine takes a moment to bring in its parts. **E** again puts it back together, drag to
+turn it, wheel to zoom, double-click to reset, **Esc** goes back to the faceplate. Each copy remembers its engine. The real parts
+come with the installer part **"3D models"**; without it you get simpler code-built engines (it tells you so). It is a look, not a
+sound: the engine doesn't change what The Pit Wall does to your track.
 
 It also has a real 3D model (**Ctrl+Alt+4**): see "The unit in real 3D" in section 6.
 
