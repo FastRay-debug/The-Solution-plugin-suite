@@ -5546,10 +5546,10 @@ static void testXrTransport()
     EXPECT (st["route"].toString() == "none" && st["why"].toString().contains ("ARA slot") && st["last"].toString().contains ("Nothing here can start"), "no way to play yet: the page says why (%s)", st["last"].toString().toRawUTF8());
 
     // the host's play head is the truth the button shows
-    ph.playing = true; ph.ppq = 17.0; runBlocks (a, 0.0f, 1); a.xrScene();
+    ph.playing = true; ph.ppq = 17.0; runBlocks (a, 0.0f, 1); tick(); a.xrScene();   // the page reads what the last xrTick published
     st = state();
     EXPECT ((bool) st["known"] && (bool) st["playing"] && (int) st["bar"] == 5 && (int) st["beat"] == 2 && st["source"].toString() == "daw", "playing, bar 5 beat 2 - from the host's play head (%s)", juce::JSON::toString (st, true).toRawUTF8());
-    ph.playing = false; runBlocks (a, 0.0f, 1);
+    ph.playing = false; runBlocks (a, 0.0f, 1); tick();
     EXPECT (! (bool) state()["playing"], "stopped: the button follows the DAW");
 
     // The Crate on its own clock (A/B lock, DAW stopped): STOP holds it, PLAY runs it, START goes back - through the board
