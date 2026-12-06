@@ -77,6 +77,12 @@ PW_PLATES_PROBE = r"""async () => {   // The Pit Wall: each plate loads, each so
     if (img.naturalWidth !== 1376 || img.naturalHeight !== 768 || !img.getAttribute('src').endsWith('hw_pitwall_' + v + '.webp')) out.push(v + ': the plate did not load');
     const P = PW_PLATES[v], [x0, y0, x1, y1] = P.bbox, ir = img.getBoundingClientRect();
     if (!(x0 >= 0 && y0 >= 0 && x1 <= 1376 && y1 <= 768)) out.push(v + ': the unit is not on the plate');
+    // the picture itself: the unit really fills bbox (its opaque pixels), and every control's middle is on the unit, not on the clear background
+    if (img.naturalWidth) { const cv = document.createElement('canvas'); cv.width = 1376; cv.height = 768; const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+      const A = g.getImageData(0, 0, 1376, 768).data, al = (x, y) => A[(Math.round(y) * 1376 + Math.round(x)) * 4 + 3];
+      let bx0 = 1376, by0 = 768, bx1 = 0, by1 = 0; for (let y = 0; y < 768; y += 1) for (let x = 0; x < 1376; x += 1) if (A[(y * 1376 + x) * 4 + 3] > 24) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+      if (Math.abs(bx0 - x0) > 3 || Math.abs(by0 - y0) > 3 || Math.abs(bx1 + 1 - x1) > 3 || Math.abs(by1 + 1 - y1) > 3) out.push(`${v}: the unit on the picture (${bx0}, ${by0}, ${bx1 + 1}, ${by1 + 1}) is not where bbox says`);
+      for (const k of Object.keys(PW_LOCAL)) { const [cx, cy] = cen(P[k]); if (al(cx, cy) < 200) out.push(`${v}: the ${k} socket's middle is not on the unit`); } }
     for (const k of Object.keys(PW_LOCAL)) {
       P[k].forEach(([x, y]) => { if (x < x0 || x > x1 || y < y0 || y > y1) out.push(`${v}: ${k} socket is off the unit`); });
       const q = pwQuadOf(PW_SOCK[k]); if (!q) { out.push(`${v}: ${k} is not on the plate`); continue; }

@@ -3271,6 +3271,14 @@ static void testPitWallPlates()
         int n = 0; for (int i = cmake.indexOf ("UI/modules/" + name); i >= 0; i = cmake.indexOf (i + 1, "UI/modules/" + name)) ++n;
         EXPECT (n == 2, "Pit Wall plate %s is in both built-in picture lists (%d)", name.toRawUTF8(), n);
     }
+    // the faceplate on its own (squared up from the photo): the look-inside lid's picture
+    {
+        const juce::String name = "hw_pitwall_face.webp"; juce::MemoryBlock mb; int w = 0, h = 0;
+        const bool ok = root.getChildFile ("UI/modules/" + name).loadFileAsData (mb) && webpSize (mb, w, h);
+        EXPECT (ok && w == 1376 && h == 364 && mb.getSize() > 20000 && mb.getSize() < 200000, "Pit Wall faceplate picture: a 1376 x 364 WebP (%d x %d, %d bytes)", w, h, (int) mb.getSize());
+        int n = 0; for (int i = cmake.indexOf ("UI/modules/" + name); i >= 0; i = cmake.indexOf (i + 1, "UI/modules/" + name)) ++n;
+        EXPECT (n == 2, "Pit Wall faceplate picture is in both built-in picture lists (%d)", n);
+    }
     // the socket map in the page: every control on every side sits on the unit, and the unit is on the plate
     const int at = html.indexOf ("const PW_PLATES = ");
     const auto json = juce::JSON::parse (html.substring (at + 18, html.indexOf (at, ";\n")));

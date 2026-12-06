@@ -279,9 +279,9 @@ function open(host, opts = {}) {
   const shadow = at(new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.6), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })), 0, -0.065, 0, -Math.PI / 2); scene.add(shadow);
   const cam = new THREE.PerspectiveCamera(32, 1, 0.01, 50);
   const c = cur = { host, renderer, cv, layer, scene, cam, pmrem, engine: null, kind: opts.engine || 'v8', e: 0, goal: 0, az: -32, el: 34, zoom: 1, dirty: true, raf: 0, drag: null, disposed: false, faceTex: null, token: 0, loading: false };
-  // the real faceplate (the front photo plate's face) on the lid that lifts off
-  new THREE.TextureLoader().load('/modules/hw_pitwall_front.webp', (t) => { if (c.disposed) return; t.colorSpace = THREE.SRGBColorSpace;
-    t.repeat.set(1200 / 1376, 310 / 768); t.offset.set(88 / 1376, 1 - 610 / 768); c.faceTex = t; applyFace(c); c.dirty = true; }, undefined, () => {});
+  // the real faceplate on the lid that lifts off: the photo's own faceplate, squared up (hw_pitwall_face.webp, made with the photo plates)
+  new THREE.TextureLoader().load('/modules/hw_pitwall_face.webp', (t) => { if (c.disposed) return; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    c.faceTex = t; applyFace(c); c.dirty = true; }, undefined, () => {});
   const place = () => { const a = c.az * Math.PI / 180, e = c.el * Math.PI / 180, d = 1.8 / c.zoom * (1 + 0.4 * c.e);
     cam.position.set(d * Math.sin(a) * Math.cos(e), 0.12 + d * Math.sin(e), d * Math.cos(a) * Math.cos(e)); cam.lookAt(0, 0.12 + 0.1 * c.e, 0.08 * c.e); };
   const resize = () => { const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); c.dirty = true; };

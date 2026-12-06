@@ -182,6 +182,7 @@ if(BUNDLE_SKINS)
         UI/modules/hw_pitwall_left.webp
         UI/modules/hw_pitwall_right.webp
         UI/modules/hw_pitwall_scene.webp
+        UI/modules/hw_pitwall_face.webp
         UI/modules/hw_stage_front.webp
         UI/modules/hw_stage_left.webp
         UI/modules/hw_stage_xp_top.webp
@@ -356,6 +357,7 @@ else()
         UI/modules/hw_pitwall_left.webp
         UI/modules/hw_pitwall_right.webp
         UI/modules/hw_pitwall_scene.webp
+        UI/modules/hw_pitwall_face.webp
         UI/modules/hw_stage_front.webp
         UI/modules/hw_stage_left.webp
         UI/modules/hw_stage_xp_top.webp
