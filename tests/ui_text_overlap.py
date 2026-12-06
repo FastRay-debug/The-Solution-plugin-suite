@@ -96,6 +96,7 @@ PW_INSIDE_PROBE = r"""() => {   // The Pit Wall's look inside: the part labels s
   const ls = [...h.querySelectorAll('.pe-labels span')].filter(vis), bar = [...h.querySelectorAll('.pe-bar > *, .pe-hint')].filter(vis);
   const R = (e) => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5, hr = R(h);
   const bad = [];
+  if (!st.real) bad.push(`${st.engine}: not built from its real 3D parts (packaging/models3d)`);
   if (st.exploded && ls.length < Math.min(6, st.labels.length)) bad.push(`${st.engine}: only ${ls.length} of ${st.labels.length} part names shown`);
   ls.forEach((l, i) => { const r = R(l);
     if (r.left < hr.left || r.right > hr.right || r.top < hr.top || r.bottom > hr.bottom) bad.push(`"${l.textContent}" is outside the view`);
@@ -107,6 +108,16 @@ PW_INSIDE_PROBE = r"""() => {   // The Pit Wall's look inside: the part labels s
 
 SNAP = r"""() => [...document.querySelectorAll('.main .knob-lbl, .main .knob-val, .main .knob-wrap, #plate .ptog, #plate .pslot, #pwStage .pws')]
   .map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width); }).join(';')"""
+
+MODELS3D = os.path.join(ROOT, 'packaging', 'models3d')
+async def serve_models3d(route):
+    f = os.path.join(MODELS3D, os.path.basename(route.request.url.split('?')[0]))
+    if os.path.isfile(f): await route.fulfill(path=f, content_type='model/gltf-binary')
+    else: await route.fulfill(status=404, body='')
+
+async def engine_ready(pg, most=30000):
+    t = 0
+    while t < most and await pg.evaluate("!window.pitEngine || window.pitEngine.state().loading"): await pg.wait_for_timeout(250); t += 250
 
 async def settle(pg, most=6000):
     """Wait until nothing on the face moves any more (layout and label placement done), at most `most` ms.
@@ -127,6 +138,7 @@ async def main():
             for mod in MODULES:
                 for (w, h) in SIZES:
                     pg = await b.new_page(viewport={'width': w, 'height': h}); await pg.add_init_script(MOCK)
+                    await pg.route("**/models3d/*.glb", serve_models3d)      # the optional "3D models" install (The Pit Wall's real engine parts)
                     await pg.goto("http://localhost:8765/index.html?module=" + mod.replace(' ', '%20') + "&skins=1"); await pg.wait_for_timeout(1200)
                     await pg.evaluate("__push('paramState', {ui:{}, values:{}})"); await pg.wait_for_timeout(1500)
                     await pg.evaluate("document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open')); if (typeof closeCrate === 'function') closeCrate()"); await pg.wait_for_timeout(400)
@@ -165,10 +177,10 @@ async def main():
                         if bad7:
                             fails += 1; print(f"FAIL {mod} photo plates {w}x{h}:"); [print("   ", x) for x in bad7[:12]]
                         await pg.evaluate("setViewLevel('pro', true)"); await pg.wait_for_timeout(300)
-                        # look inside (E): each of the four engines blown apart, every part name clear
-                        await pg.keyboard.press('e'); await pg.wait_for_timeout(2600)
+                        # look inside (E): each of the four engines, from its real parts, blown apart, every part name clear
+                        await pg.keyboard.press('e'); await pg.wait_for_timeout(600); await engine_ready(pg); await pg.wait_for_timeout(2600)
                         for eng in ['v8', 'rotary', 'electric', 'drag']:
-                            await pg.evaluate(f"pwSetEngine('{eng}', true)"); await pg.wait_for_timeout(1800)
+                            await pg.evaluate(f"pwSetEngine('{eng}', true)"); await pg.wait_for_timeout(300); await engine_ready(pg); await pg.wait_for_timeout(1800)
                             bad8 = sorted(set(await pg.evaluate(PW_INSIDE_PROBE)))
                             if bad8:
                                 fails += 1; await pg.screenshot(path=os.path.join(OUT, f"Pit_Wall_inside_{eng}_{w}.png"))

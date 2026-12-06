@@ -10459,12 +10459,16 @@
       if (!pwInsideOn) return;
       if (!r.ok) { pwInside(false); flashHint('This computer\'s graphics can\'t show 3D here (' + r.err + ')'); return; }
       pwSyncEngine(); setTimeout(() => { if (pwInsideOn) { window.pitEngine.explode(true); pwSyncEngine(); } }, 450);   // the faceplate lifts off, the engine blows apart
-      flashHint('Inside The Pit Wall: ' + PW_ENGINES.find(e => e[0] === pwEngine)[1] + ' (E puts it back together, Alt+E next engine, Esc back)');
+      flashHint('Inside The Pit Wall: ' + PW_ENGINES.find(e => e[0] === pwEngine)[1] + (window.pitEngine.state().real ? '' : ' - code-built: tick "3D models" in the installer for the real engine parts') + ' (E puts it back together, Alt+E next engine, Esc back)');
     }
     function pwSetEngine(k, silent) {
       if (!pwIsModule) return; if (!PW_ENGINES.some(e => e[0] === k)) k = 'v8';
-      pwEngine = k; if (pwInsideOn && window.pitEngine) window.pitEngine.setEngine(k); pwSyncEngine();
+      pwEngine = k; pwSyncEngine();
+      // the real parts load first (a moment), then the engine appears; without the "3D models" install the code-built one stands in
+      const done = pwInsideOn && window.pitEngine ? Promise.resolve(window.pitEngine.setEngine(k)) : Promise.resolve();
+      done.then(() => { pwSyncEngine(); if (!silent && pwInsideOn && window.pitEngine && !window.pitEngine.state().real) flashHint('Code-built engine: tick "3D models" in the installer for the real engine parts'); });
       if (!silent) { emit('setUiProp', { key: 'pwEngine', value: k }); flashHint('Engine under the faceplate: ' + PW_ENGINES.find(e => e[0] === k)[1]); }
+      return done;
     }
     function pwNextEngine() { if (!pwOnly()) return; const i = PW_ENGINES.findIndex(e => e[0] === pwEngine); pwSetEngine(PW_ENGINES[(i + 1) % PW_ENGINES.length][0]); if (!pwInsideOn) pwInside(true); }
     function pwInsideKey() { if (!pwIsModule) return false; if (!pwInsideOn) pwInside(true); else { window.pitEngine.explode(); pwSyncEngine(); } return true; }
