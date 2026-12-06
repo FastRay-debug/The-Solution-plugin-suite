@@ -13,7 +13,7 @@ namespace
     {
         static const juce::StringArray k { "isoView", "face", "skin", "faceSpace", "crateLayout", "uiScaleUser", "env", "globeStyle",
                                            "console3d", "plateFx", "engrave", "vizFx", "gfx", "lookMode", "theme", "accent", "bezel", "knob", "paint", "crateView",
-                                           "crateName", "viewLevel" };
+                                           "crateName", "viewLevel", "castOn" };
         return k;
     }
     juce::File lookDefaultsFile() { return SolutionVendor::userFolder ("Settings").getChildFile ("look_defaults.json"); }
@@ -118,6 +118,22 @@ namespace
                     juce::MemoryBlock mb;
                     if (f.existsAsFile() && f.loadFileAsData (mb))
                         return makeResource (mb.getData(), mb.getSize(), "model/gltf-binary");
+                }
+            return std::nullopt;
+        }
+
+        // Worlds for the 3D space (the optional "Worlds" installer part): w_<name>.mp4 loops and w_<name>.webp stills
+        if (cleanUrl.startsWith ("/worlds/") && (cleanUrl.endsWith (".mp4") || cleanUrl.endsWith (".webp")))
+        {
+            const auto name = cleanUrl.fromLastOccurrenceOf ("/", false, false);
+            if (! name.containsOnly ("abcdefghijklmnopqrstuvwxyz0123456789_-.") || name.contains ("..")) return std::nullopt;
+            for (auto vendor : { SolutionVendor::name, SolutionVendor::legacyName })
+                for (auto location : { juce::File::userApplicationDataDirectory, juce::File::commonApplicationDataDirectory })
+                {
+                    const auto f = juce::File::getSpecialLocation (location).getChildFile (SolutionVendor::prefix() + vendor + "/The Solution/Worlds").getChildFile (name);
+                    juce::MemoryBlock mb;
+                    if (f.existsAsFile() && f.loadFileAsData (mb))
+                        return makeResource (mb.getData(), mb.getSize(), name.endsWith (".mp4") ? "video/mp4" : "image/webp");
                 }
             return std::nullopt;
         }

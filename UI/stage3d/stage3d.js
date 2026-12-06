@@ -6,6 +6,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import './robohand.js';
 import './galaxy.js';
 import './turntable.js';
@@ -46,7 +48,7 @@ function init() {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
-  scene.add(new THREE.AmbientLight(0x6b7a99, 0.55));
+  const amb = new THREE.AmbientLight(0x6b7a99, 0.55); scene.add(amb);
   const key = new THREE.PointLight(0xffe2b0, 40, 40); key.position.set(3, 6, -4); scene.add(key);
   const rim = new THREE.PointLight(0x38bdf8, 30, 40); rim.position.set(-5, 3, 6); scene.add(rim);
 
@@ -72,6 +74,85 @@ function init() {
   const stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(starPos, 3)),
     new THREE.PointsMaterial({ color: 0xbfd6ff, size: 0.18, transparent: true, opacity: 0.7, fog: false }));
   scene.add(stars);
+
+  // ---------- worlds: real photographed-looking places around the stage (the optional "Worlds" installer part) ----------
+  // Each world is a looping film wrapped all the way round you (mirrored, so there's no seam), a ground that blends into it,
+  // and the lights / haze tinted to match. Ctrl+Alt+Y picks them along with the other looks; without the films installed the
+  // still picture is used, and without that the look stays as it was.
+  const WORLDS = {
+    morning:  { file: 'w_01_morning_clearing',     sky: 0xa89e86, horizon: 0x877854, ground: 0x423718, light: 0xffe2b0, amb: 0.9 },
+    berries:  { file: 'w_02_wildberry_glade',      sky: 0xbfa79c, horizon: 0x6e3c31, ground: 0x412019, light: 0xffd2c0, amb: 0.85 },
+    campfire: { file: 'w_03_night_campfire',       sky: 0x06060d, horizon: 0x060303, ground: 0x512c19, light: 0xff9a4a, amb: 0.45 },
+    forest:   { file: 'w_04_forest_canopy',        sky: 0x5e473a, horizon: 0x74604f, ground: 0x211c07, light: 0xffd9a0, amb: 0.7 },
+    river:    { file: 'w_05_turquoise_riverbank',  sky: 0xb9bebb, horizon: 0x908065, ground: 0x57615c, light: 0xfff4e0, amb: 1.0 },
+    sunset:   { file: 'w_06_sunset_meadow',        sky: 0xf6e1d7, horizon: 0xb49263, ground: 0x231205, light: 0xffb070, amb: 0.85 },
+  };
+  gl3d.worldIds = Object.keys(WORLDS);
+  // the other looks in the big 3D view: their own sky / haze colours, so Ctrl+Alt+Y changes what you see here too
+  const LOOKS = { glass: null, wire: { sky: 0x02060c, fog: 0x030a12, rings: 0x5eead4, bright: true }, stars: { sky: 0x010208, fog: 0x02030a, rings: 0x9fb4ff, stars: 2.2 },
+                  fire: { sky: 0x1a0702, fog: 0x2a0c02, rings: 0xff7a2a }, lava: { sky: 0x14040c, fog: 0x2a0818, rings: 0xff4fa0 }, rain: { sky: 0x08121c, fog: 0x0c1824, rings: 0x9fd8ff } };
+  const W_R = 30, W_TILE = 2 * Math.PI * W_R / 4, W_H = W_TILE / (1280 / 704), W_HORIZON = -5.5;     // 4 mirrored copies round the circle;
+  // the film's horizon sits under the stage floor, so from the usual view (looking down at the stage) the trees and sky fill the back
+  const worldGrp = new THREE.Group(); worldGrp.visible = false; scene.add(worldGrp);
+  const backMat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false });
+  const back = new THREE.Mesh(new THREE.CylinderGeometry(W_R, W_R, W_H, 128, 1, true), backMat);
+  back.position.y = W_HORIZON - 0.45 * W_H + W_H / 2; back.renderOrder = -10; worldGrp.add(back);
+  // the bottom of the world: closed in the world's ground colour (looking down past the stage you'd see the sky colour otherwise)
+  const underMat = new THREE.MeshBasicMaterial({ fog: false, depthWrite: false, toneMapped: false });
+  const under = new THREE.Mesh(new THREE.CircleGeometry(W_R * 1.01, 96), underMat); under.rotation.x = -Math.PI / 2;
+  under.position.y = back.position.y - W_H / 2 + 0.05; under.renderOrder = -11; worldGrp.add(under);
+  // the ground: the world's own ground colour under the stage, fading out so the film's ground carries on into the distance
+  const gCanvas = document.createElement('canvas'); gCanvas.width = gCanvas.height = 256;
+  const groundTex = new THREE.CanvasTexture(gCanvas); groundTex.colorSpace = THREE.SRGBColorSpace;
+  const groundMat = new THREE.MeshBasicMaterial({ map: groundTex, transparent: true, depthWrite: false, fog: false, toneMapped: false });
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(W_R * 0.98, 96), groundMat); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.01; ground.renderOrder = -9; worldGrp.add(ground);
+  const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+  function paintGround(w) {
+    const x = gCanvas.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+    g.addColorStop(0, hex(w.ground) + 'e6'); g.addColorStop(0.28, hex(w.ground) + 'cc'); g.addColorStop(0.5, hex(w.ground) + '40'); g.addColorStop(0.62, hex(w.ground) + '00'); g.addColorStop(1, hex(w.ground) + '00');
+    x.clearRect(0, 0, 256, 256); x.fillStyle = g; x.fillRect(0, 0, 256, 256); groundTex.needsUpdate = true; underMat.color.set(hex(w.ground)).convertSRGBToLinear();
+  }
+  let worldVideo = null, worldTex = null, worldId = '', worldOk = false;
+  function setWorldTexture(tex) {
+    if (worldTex && worldTex !== tex) worldTex.dispose();
+    worldTex = tex; tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.MirroredRepeatWrapping; tex.repeat.set(4, 1);
+    backMat.map = tex; backMat.needsUpdate = true; worldOk = true;
+  }
+  function loadWorld(id) {
+    const w = WORLDS[id]; if (!w || id === worldId) return; worldId = id; worldOk = false; backMat.map = null; backMat.color.setHex(w.horizon); backMat.needsUpdate = true;
+    if (worldVideo) { worldVideo.pause(); worldVideo.removeAttribute('src'); worldVideo.load(); worldVideo = null; }
+    const still = () => new THREE.TextureLoader().load('/worlds/' + w.file + '.webp', t => { if (worldId === id) { backMat.color.setHex(0xffffff); setWorldTexture(t); } },
+      undefined, () => { if (worldId === id) { const f = gl3d.onWorldMissing || window.worldMissing; if (f) f(id); } });
+    const v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.crossOrigin = 'anonymous'; v.preload = 'auto';
+    v.addEventListener('loadeddata', () => { if (worldId !== id) return; backMat.color.setHex(0xffffff); setWorldTexture(new THREE.VideoTexture(v)); }, { once: true });
+    v.addEventListener('error', () => { if (worldId === id) still(); }, { once: true });
+    v.src = '/worlds/' + w.file + '.mp4'; worldVideo = v; v.play().catch(() => {});
+  }
+  gl3d._world = { ground, back, floor, worldGrp };
+  gl3d.worldState = () => ({ id: worldId, shown: worldGrp.visible, loaded: worldOk, video: !!(worldTex && worldTex.isVideoTexture), playing: !!(worldVideo && !worldVideo.paused) });
+  const BASE = { fog: 0x05070b, amb: 0x6b7a99, ambI: 0.55, key: 0xffe2b0, rings: 0x38bdf8 };
+  function applyLook() {               // the big 3D view (the faceplate globe has its own look, below)
+    const st = gl3d.globeStyle, w = WORLDS[st], look = LOOKS[st];
+    const inWorld = !!w && !gl3d.globe;
+    worldGrp.visible = inWorld; floor.visible = !inWorld;
+    if (w) { loadWorld(st); paintGround(w); }
+    else if (worldVideo) { worldVideo.pause(); }
+    if (worldVideo) { if (w) worldVideo.play().catch(() => {}); }
+    if (w) {
+      scene.background = gl3d.globe ? null : new THREE.Color(w.sky);        // the faceplate globe keeps its own window
+      if (!gl3d.globe) scene.fog = new THREE.FogExp2(w.horizon, 0.012);
+      amb.color.setHex(w.light); amb.intensity = w.amb; key.color.setHex(w.light);
+      ringMat.opacity = 0.14; stars.visible = !gl3d.globe && st === 'campfire';
+    } else {
+      scene.background = look && !gl3d.globe ? new THREE.Color(look.sky) : null;
+      if (!gl3d.globe) scene.fog = new THREE.FogExp2(look ? look.fog : BASE.fog, 0.045);
+      amb.color.setHex(BASE.amb); amb.intensity = BASE.ambI; key.color.setHex(BASE.key); ringMat.opacity = look && look.bright ? 0.5 : 0.22;
+      stars.visible = !gl3d.globe; stars.material.size = look && look.stars ? 0.18 * look.stars : 0.18;
+    }
+    ringMat.color.setHex(look ? look.rings : w ? w.light : (gl3d.themeRing ?? BASE.rings));
+  }
+  gl3d.applyLook = applyLook;
+  document.addEventListener('visibilitychange', () => { if (worldVideo) { if (document.hidden) worldVideo.pause(); else if (worldGrp.visible || gl3d.globe) worldVideo.play().catch(() => {}); } });
 
   // you: a glowing head (headphones in binaural mode) + a 360 sphere
   const you = new THREE.Group(); scene.add(you);
@@ -234,6 +315,34 @@ function init() {
   }
 
   const creatures = new Map();     // slot -> { group, parts, kind, colourKey }
+  // ---------- the cartoon cast: the Umi & Kyo characters as the track creatures (on by default; Alt+Shift+K = classic creatures) ----------
+  // Models from the "3D models" installer part (/models3d/cast_<name>.glb, about 0.5-2 MB each, made from the cartoon on the
+  // tower). This track is always Umi; the others get the cast in order by their slot. Not installed -> the classic creatures.
+  const CAST = ['umi', 'kodri', 'ume', 'baby_capybara', 'mimith', 'splash', 'fox', 'axolotl', 'gecko', 'giraffe', 'llama', 'mama_bear', 'dog_mom',
+                'dog_dad', 'ember', 'fern', 'pebble', 'midnight', 'kitten_orange', 'kitten_calico', 'kitten_grey', 'kitten_cream', 'kitten_black_white'];
+  gl3d.cast = CAST.slice(); gl3d.castOn = true;
+  const castModels = new Map();    // name -> THREE.Object3D (loaded) | 'loading' | 'missing'
+  let castLoader = null, castVer = 0;
+  const castFor = (o) => CAST[o.self ? 0 : (1 + Math.max(0, o.slot || 0)) % CAST.length];
+  function castModel(name) {
+    const m = castModels.get(name); if (m && m !== 'loading' && m !== 'missing') return m; if (m) return null;
+    if (!castLoader) { castLoader = new GLTFLoader(); castLoader.setMeshoptDecoder(MeshoptDecoder); }
+    castModels.set(name, 'loading');
+    castLoader.load('/models3d/cast_' + name + '.glb', g => { castModels.set(name, g.scene); castVer++; },
+      undefined, () => { castModels.set(name, 'missing'); castVer++; });
+    return null;
+  }
+  gl3d.setCast = (on) => { gl3d.castOn = !!on; castVer++; };
+  gl3d.castState = () => ({ on: gl3d.castOn, loaded: [...castModels.entries()].filter(([, v]) => typeof v === 'object').map(([k]) => k),
+    missing: [...castModels.entries()].filter(([, v]) => v === 'missing').map(([k]) => k),
+    shown: [...creatures.values()].filter(c => c.castName).map(c => c.castName) });
+  function dressCast(c, name, model) {          // the character stands where the creature was; the creature's own body is hidden
+    const g = c.group, keep = new Set([c.parts.hit]), proc = new THREE.Group();
+    [...g.children].forEach(ch => { if (!keep.has(ch)) proc.add(ch); }); proc.visible = false; g.add(proc);
+    const ch = model.clone(true); ch.scale.setScalar(0.62); ch.position.y = -0.15; g.add(ch);
+    ch.traverse(n => { if (n.isMesh) n.frustumCulled = true; });
+    c.castName = name;
+  }
   function colourFor(o) {
     if (o.self) return new THREE.Color(0xf5b22b);
     const t = Math.max(0, Math.min(1, Math.log((o.tone || 1000) / 60) / Math.log(8000 / 60)));
@@ -247,9 +356,13 @@ function init() {
       const kind = (o.creature > 0 && CREATURES[o.creature]) ? CREATURES[o.creature] : autoKind(o);
       const col = colourFor(o), colourKey = col.getHexString();
       let c = creatures.get(key);
-      if (!c || c.kind !== kind || c.colourKey !== colourKey) {
+      const castName = gl3d.castOn ? castFor(o) : '', model = castName ? castModel(castName) : null;
+      const castKey = castName + (model ? ':ok' : '');
+      if (!c || c.kind !== kind || c.colourKey !== colourKey || c.castKey !== castKey) {
+        const keepPos = c ? c.pos : null;
         if (c) { scene.remove(c.group); scene.remove(c.parts.shadow); scene.remove(c.parts.heightLine); }
-        const b = build(kind, col); c = { group: b.group, parts: b.parts, kind, colourKey, pos: null };
+        const b = build(kind, col); c = { group: b.group, parts: b.parts, kind, colourKey, pos: keepPos, castKey, castName: '' };
+        if (model) dressCast(c, castName, model);
         scene.add(c.group); scene.add(c.parts.shadow); scene.add(c.parts.heightLine);
         creatures.set(key, c);
       }
@@ -265,7 +378,8 @@ function init() {
     const loud = Math.max(0, Math.min(1, ((o.lufs ?? -40) + 50) / 44));
     const bob = Math.sin(t * 1.3 + (o.slot || 0)) * 0.05;
     c.group.position.copy(c.pos).add(new THREE.Vector3(0, 0.15 + bob, 0));
-    const toYou = new THREE.Vector3(-c.pos.x, 0, -c.pos.z);
+    const toYou = c.castName ? new THREE.Vector3(camera.position.x - c.pos.x, 0, camera.position.z - c.pos.z)   // the cast looks at you (the camera)
+                             : new THREE.Vector3(-c.pos.x, 0, -c.pos.z);
     if (toYou.lengthSq() > 1e-4) c.group.rotation.y = Math.atan2(toYou.x, toYou.z);
     const size = 0.75 + 0.6 * loud, widen = 0.75 + 0.35 * (o.width ?? 1);
     c.group.scale.set(size * widen, size, size);
@@ -538,7 +652,7 @@ function init() {
                           abyssal: [0x2dd4bf, 0x60a5fa], brass: [0xf2b04b, 0xf7e2b0], holo: [0xfbbf24, 0x22d3ee], sunset: [0xff6a1a, 0x3ba9ff] };
   gl3d.setTheme = (id) => {
     const [a, b] = THEME_COLOURS[id] || THEME_COLOURS[''];
-    holoMat.color.setHex(a); holoMat2.color.setHex(b); fillMat.color.setHex(a); specMat.color.setHex(b); goldRingMat.color.setHex(a); ringMat.color.setHex(b);
+    holoMat.color.setHex(a); holoMat2.color.setHex(b); fillMat.color.setHex(a); specMat.color.setHex(b); goldRingMat.color.setHex(a); ringMat.color.setHex(b); gl3d.themeRing = b;
     bars.forEach(x => x.material.color.setHex(a)); if (dome) dome.material.color.setHex(b);
   };
   gl3d.setTheme(document.documentElement.getAttribute('data-theme') || '');
@@ -630,10 +744,10 @@ function init() {
     const sy = Math.sin(t * 0.7); scan.position.y = sy; scan.scale.setScalar(Math.sqrt(Math.max(0, 1 - sy * sy)) * 1.004); scanMat.opacity = 0.25 + 0.4 * (1 - Math.abs(sy));
     orbits.forEach(o => { o.g.rotation.y += dt * 0.05; o.sparks.forEach(m => { const a = t * o.speed + m.userData.ph; m.position.set(Math.cos(a) * m.userData.r, 0, Math.sin(a) * m.userData.r * 0.92); }); });
     sparkA.material.opacity = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 2.3)); sparkB.material.opacity = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 2.3 + Math.PI));
-    shell.material.uniforms.k.value = 0.8 + 0.6 * level; if (gl3d.globeStyle !== 'glass') merMat.opacity = 0.26 + 0.25 * level;
+    shell.material.uniforms.k.value = 0.8 + 0.6 * level; const gsNow = WORLDS[gl3d.globeStyle] ? 'glass' : gl3d.globeStyle; if (gsNow !== 'glass') merMat.opacity = 0.26 + 0.25 * level;
     coreGlow.scale.setScalar(1 + 0.6 * level + 0.08 * Math.sin(t * 4));
     syncGlobeNodes(objs, t);
-    if (gl3d.globeStyle !== 'wire') { updateGlass(t, dt, objs); updateScene(t, dt, gl3d.globeStyle); }
+    if (gsNow !== 'wire') { updateGlass(t, dt, objs); updateScene(t, dt, gsNow); }
     applyGlobeStyle();
   }
   // ---- 'glass' style (the Abyssal look): a water-filled glass sphere, flowing waveform ribbons, creatures swimming inside ----
@@ -729,15 +843,17 @@ function init() {
   const SCENE_WATER = { glass: null, stars: 0x0b1030, fire: 0x2a0c02, lava: 0x1a0610, rain: 0x0c1824 };
   gl3d.globeStyle = 'glass';
   function applyGlobeStyle() {
-    const glass = gl3d.globeStyle !== 'wire';
-    water.material.uniforms.c.value = SCENE_WATER[gl3d.globeStyle] ? new THREE.Color(SCENE_WATER[gl3d.globeStyle]).multiplyScalar(3) : gCol;
-    rays.forEach(r => r.visible = gl3d.globeStyle === 'glass' || gl3d.globeStyle === 'rain');
+    const gs = WORLDS[gl3d.globeStyle] ? 'glass' : gl3d.globeStyle;      // a world: the faceplate globe stays the glass sphere
+    const glass = gs !== 'wire';
+    water.material.uniforms.c.value = SCENE_WATER[gs] ? new THREE.Color(SCENE_WATER[gs]).multiplyScalar(3) : gCol;
+    rays.forEach(r => r.visible = gs === 'glass' || gs === 'rain');
     blobs.forEach(b => b.material.color.copy(gCol).lerp(new THREE.Color(0xff3a10), 0.5)); blobHalo.forEach(h => h.material.color.copy(gCol));
     glassParts.visible = glass; net.visible = scan.visible = gWave.visible = !glass; orbits.forEach(o => o.g.visible = !glass);
     merMat.opacity = glass ? 0.07 : 0.3; parMat.opacity = glass ? 0.06 : 0.34; sparkA.visible = sparkB.visible = !glass;
     for (const n of gNodes.values()) n.dot.visible = n.tether.visible = !glass;
+    applyLook();
   }
-  gl3d.setGlobeStyle = (st) => { gl3d.globeStyle = ['glass', 'wire', 'stars', 'fire', 'lava', 'rain'].includes(st) ? st : 'glass'; applyGlobeStyle(); };
+  gl3d.setGlobeStyle = (st) => { gl3d.globeStyle = ['glass', 'wire', 'stars', 'fire', 'lava', 'rain', ...Object.keys(WORLDS)].includes(st) ? st : 'glass'; applyGlobeStyle(); };
   const gUserQ = new THREE.Quaternion(), gVel = new THREE.Vector2(); let gDragging = false, gUserMoved = false;
   function applyGlobeSpin(dx, dy) {           // screen drag -> rotation about the camera's up and right axes
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -756,6 +872,7 @@ function init() {
     gl3d.globe = !!on; globe.visible = gl3d.globe;
     [env, stars, you, holo, roomLines, pathLine].forEach(o => o.visible = !gl3d.globe);
     if (gl3d.globe) { bloom.strength = 1.15; bloom.radius = 0.55; bloom.threshold = 0.05; scene.fog = null; } else { [bloom.strength, bloom.radius, bloom.threshold] = bloomNormal; scene.fog = new THREE.FogExp2(0x05070b, 0.045); }
+    applyLook();
   };
   gl3d.setGlobeColour = (hex, hex2) => {
     gCol.setHex(hex); gCol2.set(hex2 !== undefined ? hex2 : new THREE.Color(hex).lerp(new THREE.Color(0xffffff), 0.55));

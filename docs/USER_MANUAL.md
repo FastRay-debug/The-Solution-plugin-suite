@@ -245,7 +245,16 @@ Every Solution track appears as a glowing creature on one shared 3D stage. That 
 - **Click the globe** to enlarge it, and click outside it to shrink it back. **Ctrl+Alt+E** keeps it large.
 - **Drag** to spin it in any direction (trackball).
 - **Ctrl+Alt+Y** changes the style and scene: glass sphere, holographic wireframe, starfield, fire, lava lamp, rain. All of them
-  are driven by the audio.
+  are driven by the audio. It changes the big 3D space too (the every-panel view, Ctrl+Alt+B): each look has its own sky there.
+- **Worlds** (after the six looks on Ctrl+Alt+Y, or the look menu > Globe scene > Worlds): Morning clearing, Wildberry glade,
+  Night campfire, Forest canopy, Turquoise riverbank and Sunset meadow. A real-looking place, moving, wraps all the way round the
+  3D space, with the ground under the stage and the lights tinted to match. They come with the installer's **Worlds** part; without
+  it the plug-in says so and keeps the look you had.
+- **The cartoon cast** (on by default; **Alt+Shift+K** or the look menu switches to the classic creatures and back): every track in the
+  3D space is one of the Umi & Kyo characters - this track is always Umi, the others get the cast in order - and they face you. They
+  grow with the track's loudness like the creatures do. They come with the installer's **3D models** part.
+- **◀ FACEPLATE** (top left of the 3D space in the every-panel view) takes you back to the faceplate, same as Ctrl+Alt+B.
+- **Moving a track up and down:** hold **Shift** while you drag it.
 - **Selecting and moving sounds:**
   - **Tab** selects the next sound.
   - Drag to move it; **Shift**+drag changes its height; scroll changes its width.
@@ -1181,6 +1190,7 @@ on, and stays that way until a store is chosen.
 | Alt+T · Alt+Shift+T | Tag mute on / off · mark / unmark the tag here |
 | Alt+V | Beat swap from a full song |
 | Alt+Shift+H | Hum / beatbox search (starts listening) |
+| Alt+Shift+K | 3D space: cartoon cast / classic creatures |
 | Alt+Shift+R | Never miss a take: save the last take |
 | Alt+Shift+B | Blind beat battle |
 | Alt+Shift+C | Artist cue mix |

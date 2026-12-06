@@ -56,7 +56,8 @@ Name: "utility";            Description: "Solution Utility (diagnostics: CPU cor
 Name: "pitwallapp";         Description: "The Pit Wall app: level whole files to -18 / -20, right-click menu on audio files, watch folder"; Types: full custom
 Name: "skins";              Description: "Default skin (more skins + the Skin Editor: separate Skins installer)"; Types: full custom
 Name: "facetrack";          Description: "Webcam head tracking (offline face model, about 23 MB)"; Types: full custom
-Name: "models3d";           Description: "3D models: every unit in real 3D, The Crate's real turntables and mixer, and The Pit Wall's real engines (about 82 MB)"; Types: full custom
+Name: "models3d";           Description: "3D models: every unit in real 3D, The Crate's real turntables and mixer, The Pit Wall's real engines, and the Umi & Kyo cartoon cast as track creatures (about 103 MB)"; Types: full custom
+Name: "worlds";             Description: "Worlds: six real-looking places wrapped round the 3D space - forest, campfire, riverbank, sunset and more (about 30 MB)"; Types: full custom
 Name: "aistems";            Description: "AI stems for The Crate (CLEAN) - small setup; the free AI model downloads when you run it (about 3 GB)"
 Name: "modules";            Description: "Modules";                             Types: full custom
 Name: "modules\bunker"; Description: "The Bunker"; Types: full custom
@@ -238,6 +239,8 @@ Source: "{#Src}\FaceTracking\*"; DestDir: "{commonappdata}\Billet Audio Works\Th
 ; Each unit's real 3D model (off unless ticked), read by the plugins from here
 Source: "{#Src}\3D\*.glb"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\3D"; Components: models3d; Flags: ignoreversion skipifsourcedoesntexist
 Source: "packaging\models3d\*.glb"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Models3D"; Components: models3d; Flags: ignoreversion skipifsourcedoesntexist
+Source: "packaging\worlds\w_*.mp4"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Worlds"; Components: worlds; Flags: ignoreversion skipifsourcedoesntexist
+Source: "packaging\worlds\w_*.webp"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\Worlds"; Components: worlds; Flags: ignoreversion skipifsourcedoesntexist
 ; AI stems (off unless ticked): the setup, its cleanup and the helper script. The model itself is fetched by the setup.
 Source: "packaging\ai-stems\*"; DestDir: "{commonappdata}\Billet Audio Works\The Solution\AI Stems"; Components: aistems; Flags: ignoreversion
 

@@ -522,6 +522,10 @@
 
     /* Smoked-Glass Center Holographic Console */
     .center-col { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+    #backToPlate { display: none; position: absolute; top: 8px; left: 8px; z-index: 30; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+      font: 700 11px/1 system-ui, sans-serif; letter-spacing: .08em; color: #fff; background: rgba(10, 14, 22, .78); border: 1px solid rgba(255, 170, 60, .8); }
+    #backToPlate:hover { background: rgba(255, 140, 30, .85); }
+    html.can-plate:not(.plate-on) #backToPlate { display: block; }
     .viewport {
       flex: 1;
       background: radial-gradient(ellipse at 50% 55%, rgba(10,16,26,0.58) 0%, rgba(5,7,11,0.82) 100%);
@@ -1378,7 +1382,8 @@
     <label><input type="checkbox" data-fx="night"> Night mode <kbd>Ctrl+Alt+N</kbd></label>
     <label><input type="checkbox" data-fx="ticks"> Knob ticks &amp; switch clunks</label>
     <label>Globe scene <select id="sceneSel" onchange="setGlobeScene(this.value)" style="margin-left:auto;font-size:10px;">
-      <option value="glass">Deep ocean</option><option value="wire">Wireframe</option><option value="stars">Starfield</option><option value="fire">Fire</option><option value="lava">Lava lamp</option><option value="rain">Rain</option></select></label>
+      <option value="glass">Deep ocean</option><option value="wire">Wireframe</option><option value="stars">Starfield</option><option value="fire">Fire</option><option value="lava">Lava lamp</option><option value="rain">Rain</option><optgroup label="Worlds (3D space)"><option value="morning">Morning clearing</option><option value="berries">Wildberry glade</option><option value="campfire">Night campfire</option><option value="forest">Forest canopy</option><option value="river">Turquoise riverbank</option><option value="sunset">Sunset meadow</option></optgroup></select></label>
+    <label><input type="checkbox" id="castChk" checked onchange="setCast(this.checked)"> Cartoon cast as the track creatures <kbd>Alt+Shift+K</kbd></label>
     <label>View <select id="viewSel" onchange="if (this.value === '3d') toggleUnit3d(true); else { toggleUnit3d(false); setIsoView(this.value); }" style="margin-left:auto;font-size:10px;"><option value="left">From the left</option><option value="front">Straight on</option><option value="right">From the right</option><option value="3d">◆ 3D model (drag to turn)</option></select></label>
     <label>Room <select id="envSel" onchange="setEnv(this.value)" style="margin-left:auto;font-size:10px;"><option value="studio">Studio desk at night</option><option value="garage">Midnight garage</option><option value="showroom">Showroom</option><option value="void">Dark-glass void</option><option value="none">None</option></select></label>
     <label><input type="checkbox" data-viz="underglow" checked> Underglow breathes with the kick</label>
@@ -1728,6 +1733,7 @@
 
     <div class="center-col">
       <div class="viewport" id="vp" data-panel="stage">
+        <button id="backToPlate" type="button" onclick="togglePlateFit(true)" data-tip="Back to the faceplate (Ctrl+Alt+B)">◀ FACEPLATE</button>
         <div id="pitFace" data-tip="The Pit Wall: automatic gain staging. It only ever moves one plain fader - no compressor, no limiter, nothing coloured.">
           <div class="pw-head">
             <b class="pwt pw-brand">THE PIT WALL</b><span class="pwt pw-sub">AUTOMATIC GAIN STAGING</span>
@@ -3958,7 +3964,8 @@
         const on = !!b && (b.classList.contains('active') || /: ON/.test(b.textContent)); t.classList.toggle('on', on); });
     }
     function refreshPlate() {
-      const want = plateFit && !!plateFor() && (!document.documentElement.hasAttribute('data-theme') || !!(plateFor() || {}).iso);
+      const can = !!plateFor() && (!document.documentElement.hasAttribute('data-theme') || !!(plateFor() || {}).iso), want = plateFit && can;
+      document.documentElement.classList.toggle('can-plate', can && !plateFit);      // every-panel view of a faceplate unit: show ◀ FACEPLATE
       if (plateOn) exitPlate();
       if (want) enterPlate(plateFor());
     }
@@ -4551,9 +4558,19 @@
     requestAnimationFrame(fxFrame);
 
     // globe scenes
-    const SCENES = ['glass', 'wire', 'stars', 'fire', 'lava', 'rain'], SCENE_NAMES = { glass: 'Deep ocean', wire: 'Wireframe', stars: 'Starfield', fire: 'Fire', lava: 'Lava lamp', rain: 'Rain' };
+    const SCENES = ['glass', 'wire', 'stars', 'fire', 'lava', 'rain', 'morning', 'berries', 'campfire', 'forest', 'river', 'sunset'],
+          SCENE_NAMES = { glass: 'Deep ocean', wire: 'Wireframe', stars: 'Starfield', fire: 'Fire', lava: 'Lava lamp', rain: 'Rain',
+                          morning: 'World: Morning clearing', berries: 'World: Wildberry glade', campfire: 'World: Night campfire', forest: 'World: Forest canopy',
+                          river: 'World: Turquoise riverbank', sunset: 'World: Sunset meadow' };
+    const WORLD_IDS = ['morning', 'berries', 'campfire', 'forest', 'river', 'sunset'];
+    // the cartoon cast as the track creatures in the 3D space (default on; saved with the session)
+    let castOn = true;
+    function setCast(on, silent) { castOn = !!on; const c = document.getElementById('castChk'); if (c) c.checked = castOn; if (window.gl3d && window.gl3d.setCast) window.gl3d.setCast(castOn);
+      if (!silent) { emit('setUiProp', { key: 'castOn', value: castOn ? '1' : '0' }); flashHint(castOn ? 'Track creatures: the cartoon cast (Alt+Shift+K)' : 'Track creatures: classic (Alt+Shift+K)'); } }
+    window.worldMissing = () => flashHint('That world isn\'t installed - run the installer and tick "Worlds"');
     function setGlobeScene(sc, silent) { globeStyle = SCENES.includes(sc) ? sc : 'glass'; applyGlobeLook(); const ss = document.getElementById('sceneSel'); if (ss) ss.value = globeStyle;
-      if (!silent) { emit('setUiProp', { key: 'globeStyle', value: globeStyle }); flashHint('Globe: ' + SCENE_NAMES[globeStyle] + ' (Ctrl+Alt+Y)'); } }
+      if (!silent) { emit('setUiProp', { key: 'globeStyle', value: globeStyle });
+        flashHint((WORLD_IDS.includes(globeStyle) ? '' : 'Look: ') + SCENE_NAMES[globeStyle] + (WORLD_IDS.includes(globeStyle) && plateOn ? ' - shows in the 3D space (Ctrl+Alt+B)' : '') + ' (Ctrl+Alt+Y)'); } }
 
     // session snapshot card (1080x1080 PNG: the globe with every track, names, date)
     function snapshotCard() {
@@ -4917,6 +4934,7 @@
       if (unit3dOn && !mod && !e.altKey && !e.shiftKey && !typing && keyLetter(e) === 'c') { e.preventDefault(); toggleUnit3dControls(); return; }
       if (unit3dOn && !mod && !e.altKey && !typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); window.unit3d.turn(e.key === 'ArrowLeft' ? 30 : -30); return; }
       if (!typing && e.ctrlKey && e.altKey && e.shiftKey && newKeys4Dec(e)) return;   // Ctrl+Alt+Shift combos first (headset link, speaker sets)
+      if (!typing && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyK') { e.preventDefault(); setCast(!castOn); return; }   // cartoon cast / classic creatures
       if (typeof crKey === 'function' && crKey(e)) return;
       if (typeof pwKey === 'function' && pwKey(e)) return;              // The Pit Wall's own keys (only in The Pit Wall)
       if (!typing && newKeys4Dec(e)) return;                             // Send to Atmos, speaker sets, updates / crash reports / licence
@@ -5589,6 +5607,7 @@
         ['A', 'B'].forEach(k => { if (m.ui && m.ui['basicSnap' + k]) { try { bxSnaps[k] = JSON.parse(m.ui['basicSnap' + k]); } catch (e) {} } });
         if (m.ui && m.ui.gfx && m.ui.gfx !== gfxMode) setGfx(m.ui.gfx, true);
         if (m.ui && m.ui.globeStyle && m.ui.globeStyle !== globeStyle) setGlobeScene(m.ui.globeStyle, true);
+        if (m.ui && m.ui.castOn !== undefined && (m.ui.castOn !== '0') !== castOn) setCast(m.ui.castOn !== '0', true);
         if (m.ui && m.ui.plateFx) { try { const f = JSON.parse(m.ui.plateFx); Object.keys(plateFx).forEach(k => { if (typeof f[k] === 'boolean' && f[k] !== plateFx[k]) setFx(k, f[k], true); }); } catch (e) {} }
         if (m.ui && m.ui.console3d !== undefined) toggleConsole3d(m.ui.console3d === '1', true);
         if (m.ui && m.ui.face) isoFace = m.ui.face !== 'skin';
@@ -6667,7 +6686,8 @@
       ['basic', 'Ctrl+Alt+0', 'Basic view (2D knobs & sliders, no graphics)', () => setLookMode(lookMode === 'vanilla' ? 'custom' : 'vanilla')],
       ['night', 'Ctrl+Alt+N', 'Night / day faceplate', () => { setFx('night', !plateFx.night); }],
       ['snapshot', 'Ctrl+Alt+J', 'Snapshot card (save a picture of the plugin)', () => snapshotCard()],
-      ['globeScene', 'Ctrl+Alt+Y', 'Globe: next style / scene', () => cycleGlobeStyle()],
+      ['globeScene', 'Ctrl+Alt+Y', 'Look / world: next (the globe and the 3D space; the worlds wrap real places round the 3D space)', () => cycleGlobeStyle()],
+      ['castToggle', 'Alt+Shift+K', 'Track creatures in the 3D space: the cartoon cast / classic', () => setCast(!castOn)],
       ['globePin', 'Ctrl+Alt+E', 'Globe: pin it large', () => toggleGlobePin()],
       ['plateFit', 'Ctrl+Alt+B', 'Faceplate: fit / fill the window', () => togglePlateFit()],
       ['console3d', 'Ctrl+Alt+3', 'Floating 3D console look', () => toggleConsole3d()],

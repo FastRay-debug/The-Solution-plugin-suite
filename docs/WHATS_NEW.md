@@ -24,6 +24,13 @@ Billet Audio Works. Everything new is **off until you switch it on**, unless it 
   and (if you allow it) **play / stop** from the headset. Home network only, code-protected. No sound goes to the headset.
 - Licence, update checker and crash reports are built in but **switched off**.
 
+## The 3D space
+- **Worlds:** six real-looking places wrap all the way round the 3D space: a morning clearing, a wildberry glade, a night campfire,
+  a forest canopy, a turquoise riverbank and a sunset meadow. Pick them with **Ctrl+Alt+Y** or the look menu (installer part **Worlds**).
+- **The Umi & Kyo cast** are your tracks in the 3D space (on by default; **Alt+Shift+K** = the classic creatures).
+- **Ctrl+Alt+Y** now changes the big 3D space too, not just the faceplate globe.
+- **◀ FACEPLATE** button to get back from the every-panel view. Shift + drag moves a track up and down.
+
 ## The Crate
 - New **'64 Impala SS** faceplate (the GTO is still in the skin menu).
 - Hook check, A/B lock on a spot, practice mode, **send to DAW**, phone preview link (home Wi-Fi), **Flip**, tag mute,
