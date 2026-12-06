@@ -130,7 +130,7 @@ jobs:
           Copy-Item "packaging/skins.json" "$out/Skins" -Force
           $n = (Get-ChildItem "$out/VST3" -Directory).Count
           Write-Host "Collected $n VST3 plugins"
-          if ($n -ne 14) { throw "Expected 14 VST3 plugins, found $n" }
+          if ($n -ne 15) { throw "Expected 15 VST3 plugins (14 + The Pit Wall), found $n" }
 
       - name: Webcam head tracking files (offline face model)
         shell: bash
@@ -212,7 +212,7 @@ jobs:
             -exec codesign --force --deep --sign - {} \;
           n=$(ls -d "$out"/AU/*.component | wc -l | tr -d ' ')
           echo "Collected $n AU plugins"
-          [ "$n" -eq 14 ] || { echo "Expected 14 AU plugins, found $n"; exit 1; }
+          [ "$n" -eq 15 ] || { echo "Expected 15 AU plugins (14 + The Pit Wall), found $n"; exit 1; }
 
       - name: Validate plugins (auval + pluginval, report only)
         continue-on-error: true

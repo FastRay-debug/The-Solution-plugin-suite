@@ -480,6 +480,11 @@ function(add_solution_module TARGET_NAME PLUGIN_CODE PRODUCT_NAME CLAP_ID)
         CLAP_ID "${CLAP_ID}"
         CLAP_FEATURES "audio-effect" "spatial" "mixing"
     )
+    # ARA builds: JUCE puts the ARA library (ARAPlug.cpp ...) only into the VST3 / AU wrappers, but the shared code of an ARA
+    # plug-in uses it in every format - so the CLAP wrapper needs it too, or it can't link (MSVC: unresolved ARA::PlugIn::...).
+    if(_ara AND TARGET ${TARGET_NAME}_CLAP)
+        target_sources(${TARGET_NAME}_CLAP PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Source/AraLibraryForClap.cpp")
+    endif()
 
     target_sources(${TARGET_NAME}
         PRIVATE

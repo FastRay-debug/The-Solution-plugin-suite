@@ -5546,10 +5546,12 @@ static void testXrTransport()
     EXPECT (st["route"].toString() == "none" && st["why"].toString().contains ("ARA slot") && st["last"].toString().contains ("Nothing here can start"), "no way to play yet: the page says why (%s)", st["last"].toString().toRawUTF8());
 
     // the host's play head is the truth the button shows
-    ph.playing = true; ph.ppq = 17.0; runBlocks (a, 0.0f, 1); tick(); a.xrScene();   // the page reads what the last xrTick published
-    st = state();
+    // "known" means the DAW ran audio through us in the last 1.5 s, so read the page right after a block (a slow test machine
+    // can take longer than that over the ticks in between - in a DAW blocks never stop while it plays)
+    ph.playing = true; ph.ppq = 17.0; tick();
+    for (int tries = 0; tries < 5; ++tries) { runBlocks (a, 0.0f, 1); st = state(); if ((bool) st["known"]) break; }
     EXPECT ((bool) st["known"] && (bool) st["playing"] && (int) st["bar"] == 5 && (int) st["beat"] == 2 && st["source"].toString() == "daw", "playing, bar 5 beat 2 - from the host's play head (%s)", juce::JSON::toString (st, true).toRawUTF8());
-    ph.playing = false; runBlocks (a, 0.0f, 1); tick();
+    ph.playing = false; tick(); runBlocks (a, 0.0f, 1);
     EXPECT (! (bool) state()["playing"], "stopped: the button follows the DAW");
 
     // The Crate on its own clock (A/B lock, DAW stopped): STOP holds it, PLAY runs it, START goes back - through the board
