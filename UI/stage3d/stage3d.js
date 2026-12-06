@@ -320,26 +320,49 @@ function init() {
   // tower). This track is always Umi; the others get the cast in order by their slot. Not installed -> the classic creatures.
   const CAST = ['umi', 'kodri', 'ume', 'baby_capybara', 'mimith', 'splash', 'fox', 'axolotl', 'gecko', 'giraffe', 'llama', 'mama_bear', 'dog_mom',
                 'dog_dad', 'ember', 'fern', 'pebble', 'midnight', 'kitten_orange', 'kitten_calico', 'kitten_grey', 'kitten_cream', 'kitten_black_white'];
-  gl3d.cast = CAST.slice(); gl3d.castOn = true;
-  const castModels = new Map();    // name -> THREE.Object3D (loaded) | 'loading' | 'missing'
+  // ---------- engine parts theme: The Pit Wall's real engine parts as the track creatures, one part per kind of track ----------
+  // drums = the drag blower, bass / 808 = the rotary's rotor, vocals = a turbo, keys / pads = the intake plenum, guitar = headers,
+  // strings / FX = the intercooler, the mix / a bus = the V8 block; by the track's name or module, else by its tone.
+  const ENGINE = [[/kick|snare|drum|hat|perc|clap|tom|cymbal|loop/i, 'pw_drag_blower'], [/bass|808|sub/i, 'pw_rot_rotor'],
+                  [/vox|vocal|voice|lead|adlib|hook|verse|rap|sing|choir|bgv/i, 'pw_v8_turbo'], [/key|piano|pad|synth|organ|rhodes|chord/i, 'pw_v8_plenum'],
+                  [/guitar|gtr/i, 'pw_v8_headers'], [/string|violin|cello|fx|riser|sweep|ambien/i, 'pw_v8_intercooler'], [/mix|master|bus|stem|beat/i, 'pw_v8_block']];
+  function engineFor(o) {
+    const txt = (o.name || '') + ' ' + (o.module || '');
+    for (const [re, part] of ENGINE) if (re.test(txt)) return part;
+    const t = o.tone || 1000;
+    return t < 160 ? 'pw_rot_rotor' : t < 400 ? 'pw_drag_blower' : t < 1200 ? 'pw_v8_plenum' : t < 3000 ? 'pw_v8_turbo' : 'pw_rot_turbo';
+  }
+  gl3d.engineFor = engineFor;
+  gl3d.cast = CAST.slice(); gl3d.creatureTheme = 'cast'; gl3d.castOn = true;     // 'cast' | 'engine' | 'classic'
+  const castModels = new Map();    // file -> THREE.Object3D (loaded) | 'loading' | 'missing'
   let castLoader = null, castVer = 0;
-  const castFor = (o) => CAST[o.self ? 0 : (1 + Math.max(0, o.slot || 0)) % CAST.length];
-  function castModel(name) {
-    const m = castModels.get(name); if (m && m !== 'loading' && m !== 'missing') return m; if (m) return null;
+  const castFor = (o) => gl3d.creatureTheme === 'engine' ? engineFor(o) : gl3d.creatureTheme === 'cast' ? 'cast_' + CAST[o.self ? 0 : (1 + Math.max(0, o.slot || 0)) % CAST.length] : '';
+  function castModel(file) {
+    const m = castModels.get(file); if (m && m !== 'loading' && m !== 'missing') return m; if (m) return null;
     if (!castLoader) { castLoader = new GLTFLoader(); castLoader.setMeshoptDecoder(MeshoptDecoder); }
-    castModels.set(name, 'loading');
-    castLoader.load('/models3d/cast_' + name + '.glb', g => { castModels.set(name, g.scene); castVer++; },
-      undefined, () => { castModels.set(name, 'missing'); castVer++; });
+    castModels.set(file, 'loading');
+    castLoader.load('/models3d/' + file + '.glb', g => {
+      const root = g.scene;
+      if (file.startsWith('pw_')) {          // engine parts keep their real size: fit each into the creature's space, centred
+        const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+        const k = 1 / Math.max(1e-6, size.x, size.y, size.z), wrap = new THREE.Group(); root.position.sub(mid).multiplyScalar(1); wrap.add(root);
+        wrap.scale.setScalar(k); wrap.userData.engine = true; castModels.set(file, wrap);
+      } else castModels.set(file, root);
+      castVer++; }, undefined, () => { castModels.set(file, 'missing'); castVer++; });
     return null;
   }
-  gl3d.setCast = (on) => { gl3d.castOn = !!on; castVer++; };
+  gl3d.setCreatureTheme = (th) => { gl3d.creatureTheme = ['cast', 'engine', 'classic'].includes(th) ? th : 'cast'; gl3d.castOn = gl3d.creatureTheme === 'cast'; castVer++; };
+  gl3d.setCast = (on) => gl3d.setCreatureTheme(on ? 'cast' : 'classic');
   gl3d.castState = () => ({ on: gl3d.castOn, loaded: [...castModels.entries()].filter(([, v]) => typeof v === 'object').map(([k]) => k),
     missing: [...castModels.entries()].filter(([, v]) => v === 'missing').map(([k]) => k),
-    shown: [...creatures.values()].filter(c => c.castName).map(c => c.castName) });
+    shown: [...creatures.values()].filter(c => c.castName && c.castName.startsWith('cast_')).map(c => c.castName.slice(5)),
+    engine: [...creatures.values()].filter(c => c.castName && c.castName.startsWith('pw_')).map(c => c.castName), theme: gl3d.creatureTheme });
   function dressCast(c, name, model) {          // the character stands where the creature was; the creature's own body is hidden
     const g = c.group, keep = new Set([c.parts.hit]), proc = new THREE.Group();
     [...g.children].forEach(ch => { if (!keep.has(ch)) proc.add(ch); }); proc.visible = false; g.add(proc);
-    const ch = model.clone(true); ch.scale.setScalar(0.62); ch.position.y = -0.15; g.add(ch);
+    const ch = model.clone(true);
+    if (model.userData.engine) { ch.scale.multiplyScalar(0.75); ch.position.y = 0.12; ch.userData.spin = true; } else { ch.scale.setScalar(0.62); ch.position.y = -0.15; }
+    g.add(ch); c.parts.castObj = ch;
     ch.traverse(n => { if (n.isMesh) n.frustumCulled = true; });
     c.castName = name;
   }
@@ -356,7 +379,7 @@ function init() {
       const kind = (o.creature > 0 && CREATURES[o.creature]) ? CREATURES[o.creature] : autoKind(o);
       const col = colourFor(o), colourKey = col.getHexString();
       let c = creatures.get(key);
-      const castName = gl3d.castOn ? castFor(o) : '', model = castName ? castModel(castName) : null;
+      const castName = castFor(o), model = castName ? castModel(castName) : null;
       const castKey = castName + (model ? ':ok' : '');
       if (!c || c.kind !== kind || c.colourKey !== colourKey || c.castKey !== castKey) {
         const keepPos = c ? c.pos : null;
@@ -378,6 +401,7 @@ function init() {
     const loud = Math.max(0, Math.min(1, ((o.lufs ?? -40) + 50) / 44));
     const bob = Math.sin(t * 1.3 + (o.slot || 0)) * 0.05;
     c.group.position.copy(c.pos).add(new THREE.Vector3(0, 0.15 + bob, 0));
+    if (p.castObj && p.castObj.userData.spin) p.castObj.rotation.y += dt * (0.25 + 1.2 * Math.max(0, Math.min(1, ((o.lufs ?? -40) + 50) / 44)));   // engine parts turn, faster when loud
     const toYou = c.castName ? new THREE.Vector3(camera.position.x - c.pos.x, 0, camera.position.z - c.pos.z)   // the cast looks at you (the camera)
                              : new THREE.Vector3(-c.pos.x, 0, -c.pos.z);
     if (toYou.lengthSq() > 1e-4) c.group.rotation.y = Math.atan2(toYou.x, toYou.z);

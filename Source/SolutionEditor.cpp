@@ -13,7 +13,7 @@ namespace
     {
         static const juce::StringArray k { "isoView", "face", "skin", "faceSpace", "crateLayout", "uiScaleUser", "env", "globeStyle",
                                            "console3d", "plateFx", "engrave", "vizFx", "gfx", "lookMode", "theme", "accent", "bezel", "knob", "paint", "crateView",
-                                           "crateName", "viewLevel", "castOn" };
+                                           "crateName", "viewLevel", "creatureTheme" };
         return k;
     }
     juce::File lookDefaultsFile() { return SolutionVendor::userFolder ("Settings").getChildFile ("look_defaults.json"); }

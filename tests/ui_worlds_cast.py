@@ -2,7 +2,7 @@
 """Worlds round the 3D space and the cartoon cast as the track creatures (part of the UI test routine).
 
 - The Bunker, every-panel view (Ctrl+Alt+B): the ◀ FACEPLATE button shows and takes you back to the faceplate
-- the tracks are the cartoon cast by default (this track = Umi); Alt+Shift+K = classic creatures and back
+- the tracks are the cartoon cast by default (this track = Umi); Alt+Shift+K = engine parts (one part per kind of track), classic, back
 - Ctrl+Alt+Y / the look menu change what the 3D space shows (the bug: it only changed the hidden globe)
 - a world: the film plays round the stage (a stand-in film here: the test browser has no H.264), the still picture when the film
   won't play, and a hint about the installer when the world isn't installed
@@ -47,6 +47,7 @@ async def main():
         async with async_playwright() as p:
             b = await p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"])
             pg = await b.new_page(viewport={'width': 1242, 'height': 736}); await pg.add_init_script(MOCK)
+            pg.on('pageerror', lambda e: fails.append(f'page error: {e}'))
             mode = {'film': 'stand-in'}          # stand-in | none (film fails -> still) | missing (nothing installed)
             async def models(route, request):
                 f = os.path.join(MODELS, request.url.rsplit('/', 1)[-1])
@@ -131,9 +132,19 @@ async def main():
             # classic creatures and back (Alt+Shift+K), saved
             mode['film'] = 'stand-in'
             await pg.evaluate("(() => { const s = document.getElementById('sceneSel'); s.value = 'river'; s.dispatchEvent(new Event('change')); })()"); await pg.wait_for_timeout(1500)
+            await pg.keyboard.press("Alt+Shift+k"); await pg.wait_for_timeout(300)
+            for _ in range(80):
+                es = await pg.evaluate("gl3d.castState()")
+                if len(es['engine']) >= 4: break
+                await pg.wait_for_timeout(250)
+            want = sorted(['pw_v8_block', 'pw_v8_turbo', 'pw_v8_plenum', 'pw_drag_blower'])     # Beat = block, Lead vocal = turbo, Keys = plenum, Hats = blower
+            if es['theme'] != 'engine' or sorted(es['engine']) != want: fails.append(f"Alt+Shift+K: engine parts theme, one part per kind of track ({es})")
+            if not await pg.evaluate("__sent.some(x => x[0] === 'setUiProp' && x[1].key === 'creatureTheme' && x[1].value === 'engine')"): fails.append("the creature theme isn't saved with the session")
+            await pg.wait_for_timeout(600)
+            if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, "worlds_river_engine.png"))
             await pg.keyboard.press("Alt+Shift+k"); await pg.wait_for_timeout(500)
-            if (await pg.evaluate("gl3d.castState()"))['shown']: fails.append("Alt+Shift+K didn't bring back the classic creatures")
-            if not await pg.evaluate("__sent.some(x => x[0] === 'setUiProp' && x[1].key === 'castOn' && x[1].value === '0')"): fails.append("the cast switch isn't saved with the session")
+            es = await pg.evaluate("gl3d.castState()")
+            if es['shown'] or es['engine'] or es['theme'] != 'classic': fails.append(f"Alt+Shift+K didn't go on to the classic creatures ({es})")
             if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, "worlds_river_classic.png"))
             await pg.keyboard.press("Alt+Shift+k"); await pg.wait_for_timeout(800)
             if len((await pg.evaluate("gl3d.castState()"))['shown']) < 4: fails.append("Alt+Shift+K didn't bring the cast back")
@@ -148,9 +159,9 @@ async def main():
             pg2 = await b.new_page(viewport={'width': 1242, 'height': 736}); await pg2.add_init_script(MOCK)
             await pg2.route("**/models3d/*.glb", models); await pg2.route("**/worlds/*", worlds)
             await pg2.goto("http://localhost:8771/index.html?module=The%20Bunker&skins=1"); await pg2.wait_for_timeout(1200)
-            await pg2.evaluate("__push('paramState', {ui:{castOn: '0', globeStyle: 'berries'}, values:{}})"); await pg2.wait_for_timeout(800)
-            st = await pg2.evaluate("[gl3d.castOn, gl3d.globeStyle, document.getElementById('castChk').checked]")
-            if st != [False, 'berries', False]: fails.append(f"saved session not restored (cast off, Wildberry glade): {st}")
+            await pg2.evaluate("__push('paramState', {ui:{creatureTheme: 'engine', globeStyle: 'berries'}, values:{}})"); await pg2.wait_for_timeout(800)
+            st = await pg2.evaluate("[gl3d.creatureTheme, gl3d.globeStyle, document.getElementById('castSel').value]")
+            if st != ['engine', 'berries', 'engine']: fails.append(f"saved session not restored (engine parts, Wildberry glade): {st}")
             await b.close()
     finally:
         srv.kill()

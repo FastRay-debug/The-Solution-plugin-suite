@@ -1383,7 +1383,7 @@
     <label><input type="checkbox" data-fx="ticks"> Knob ticks &amp; switch clunks</label>
     <label>Globe scene <select id="sceneSel" onchange="setGlobeScene(this.value)" style="margin-left:auto;font-size:10px;">
       <option value="glass">Deep ocean</option><option value="wire">Wireframe</option><option value="stars">Starfield</option><option value="fire">Fire</option><option value="lava">Lava lamp</option><option value="rain">Rain</option><optgroup label="Worlds (3D space)"><option value="morning">Morning clearing</option><option value="berries">Wildberry glade</option><option value="campfire">Night campfire</option><option value="forest">Forest canopy</option><option value="river">Turquoise riverbank</option><option value="sunset">Sunset meadow</option></optgroup></select></label>
-    <label><input type="checkbox" id="castChk" checked onchange="setCast(this.checked)"> Cartoon cast as the track creatures <kbd>Alt+Shift+K</kbd></label>
+    <label>Track creatures <kbd>Alt+Shift+K</kbd> <select id="castSel" onchange="setCreatureTheme(this.value)" style="margin-left:auto;font-size:10px;"><option value="cast">Cartoon cast (Umi &amp; Kyo)</option><option value="engine">Engine parts</option><option value="classic">Classic creatures</option></select></label>
     <label>View <select id="viewSel" onchange="if (this.value === '3d') toggleUnit3d(true); else { toggleUnit3d(false); setIsoView(this.value); }" style="margin-left:auto;font-size:10px;"><option value="left">From the left</option><option value="front">Straight on</option><option value="right">From the right</option><option value="3d">◆ 3D model (drag to turn)</option></select></label>
     <label>Room <select id="envSel" onchange="setEnv(this.value)" style="margin-left:auto;font-size:10px;"><option value="studio">Studio desk at night</option><option value="garage">Midnight garage</option><option value="showroom">Showroom</option><option value="void">Dark-glass void</option><option value="none">None</option></select></label>
     <label><input type="checkbox" data-viz="underglow" checked> Underglow breathes with the kick</label>
@@ -4564,9 +4564,13 @@
                           river: 'World: Turquoise riverbank', sunset: 'World: Sunset meadow' };
     const WORLD_IDS = ['morning', 'berries', 'campfire', 'forest', 'river', 'sunset'];
     // the cartoon cast as the track creatures in the 3D space (default on; saved with the session)
-    let castOn = true;
-    function setCast(on, silent) { castOn = !!on; const c = document.getElementById('castChk'); if (c) c.checked = castOn; if (window.gl3d && window.gl3d.setCast) window.gl3d.setCast(castOn);
-      if (!silent) { emit('setUiProp', { key: 'castOn', value: castOn ? '1' : '0' }); flashHint(castOn ? 'Track creatures: the cartoon cast (Alt+Shift+K)' : 'Track creatures: classic (Alt+Shift+K)'); } }
+    // track creatures in the 3D space: the Umi & Kyo cast (default), The Pit Wall's engine parts (drums = blower, bass = rotor ...), or classic
+    const CREATURE_THEMES = ['cast', 'engine', 'classic'], CREATURE_THEME_NAMES = { cast: 'the cartoon cast', engine: 'engine parts (drums = blower, bass = rotor, vocals = turbo, keys = plenum)', classic: 'classic creatures' };
+    let creatureTheme = 'cast';
+    function setCreatureTheme(th, silent) { creatureTheme = CREATURE_THEMES.includes(th) ? th : 'cast'; const c = document.getElementById('castSel'); if (c) c.value = creatureTheme;
+      if (window.gl3d && window.gl3d.setCreatureTheme) window.gl3d.setCreatureTheme(creatureTheme);
+      if (!silent) { emit('setUiProp', { key: 'creatureTheme', value: creatureTheme }); flashHint('Track creatures: ' + CREATURE_THEME_NAMES[creatureTheme] + ' (Alt+Shift+K)'); } }
+    const setCast = (on, silent) => setCreatureTheme(on ? 'cast' : 'classic', silent);
     window.worldMissing = () => flashHint('That world isn\'t installed - run the installer and tick "Worlds"');
     function setGlobeScene(sc, silent) { globeStyle = SCENES.includes(sc) ? sc : 'glass'; applyGlobeLook(); const ss = document.getElementById('sceneSel'); if (ss) ss.value = globeStyle;
       if (!silent) { emit('setUiProp', { key: 'globeStyle', value: globeStyle });
@@ -4934,7 +4938,7 @@
       if (unit3dOn && !mod && !e.altKey && !e.shiftKey && !typing && keyLetter(e) === 'c') { e.preventDefault(); toggleUnit3dControls(); return; }
       if (unit3dOn && !mod && !e.altKey && !typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); window.unit3d.turn(e.key === 'ArrowLeft' ? 30 : -30); return; }
       if (!typing && e.ctrlKey && e.altKey && e.shiftKey && newKeys4Dec(e)) return;   // Ctrl+Alt+Shift combos first (headset link, speaker sets)
-      if (!typing && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyK') { e.preventDefault(); setCast(!castOn); return; }   // cartoon cast / classic creatures
+      if (!typing && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyK') { e.preventDefault(); setCreatureTheme(CREATURE_THEMES[(CREATURE_THEMES.indexOf(creatureTheme) + 1) % CREATURE_THEMES.length]); return; }   // cartoon cast / classic creatures
       if (typeof crKey === 'function' && crKey(e)) return;
       if (typeof pwKey === 'function' && pwKey(e)) return;              // The Pit Wall's own keys (only in The Pit Wall)
       if (!typing && newKeys4Dec(e)) return;                             // Send to Atmos, speaker sets, updates / crash reports / licence
@@ -5607,7 +5611,7 @@
         ['A', 'B'].forEach(k => { if (m.ui && m.ui['basicSnap' + k]) { try { bxSnaps[k] = JSON.parse(m.ui['basicSnap' + k]); } catch (e) {} } });
         if (m.ui && m.ui.gfx && m.ui.gfx !== gfxMode) setGfx(m.ui.gfx, true);
         if (m.ui && m.ui.globeStyle && m.ui.globeStyle !== globeStyle) setGlobeScene(m.ui.globeStyle, true);
-        if (m.ui && m.ui.castOn !== undefined && (m.ui.castOn !== '0') !== castOn) setCast(m.ui.castOn !== '0', true);
+        if (m.ui && m.ui.creatureTheme && m.ui.creatureTheme !== creatureTheme) setCreatureTheme(m.ui.creatureTheme, true);
         if (m.ui && m.ui.plateFx) { try { const f = JSON.parse(m.ui.plateFx); Object.keys(plateFx).forEach(k => { if (typeof f[k] === 'boolean' && f[k] !== plateFx[k]) setFx(k, f[k], true); }); } catch (e) {} }
         if (m.ui && m.ui.console3d !== undefined) toggleConsole3d(m.ui.console3d === '1', true);
         if (m.ui && m.ui.face) isoFace = m.ui.face !== 'skin';
@@ -6687,7 +6691,7 @@
       ['night', 'Ctrl+Alt+N', 'Night / day faceplate', () => { setFx('night', !plateFx.night); }],
       ['snapshot', 'Ctrl+Alt+J', 'Snapshot card (save a picture of the plugin)', () => snapshotCard()],
       ['globeScene', 'Ctrl+Alt+Y', 'Look / world: next (the globe and the 3D space; the worlds wrap real places round the 3D space)', () => cycleGlobeStyle()],
-      ['castToggle', 'Alt+Shift+K', 'Track creatures in the 3D space: the cartoon cast / classic', () => setCast(!castOn)],
+      ['castToggle', 'Alt+Shift+K', 'Track creatures in the 3D space: cartoon cast / engine parts / classic', () => setCreatureTheme(CREATURE_THEMES[(CREATURE_THEMES.indexOf(creatureTheme) + 1) % CREATURE_THEMES.length])],
       ['globePin', 'Ctrl+Alt+E', 'Globe: pin it large', () => toggleGlobePin()],
       ['plateFit', 'Ctrl+Alt+B', 'Faceplate: fit / fill the window', () => togglePlateFit()],
       ['console3d', 'Ctrl+Alt+3', 'Floating 3D console look', () => toggleConsole3d()],

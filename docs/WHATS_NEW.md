@@ -27,7 +27,8 @@ Billet Audio Works. Everything new is **off until you switch it on**, unless it 
 ## The 3D space
 - **Worlds:** six real-looking places wrap all the way round the 3D space: a morning clearing, a wildberry glade, a night campfire,
   a forest canopy, a turquoise riverbank and a sunset meadow. Pick them with **Ctrl+Alt+Y** or the look menu (installer part **Worlds**).
-- **The Umi & Kyo cast** are your tracks in the 3D space (on by default; **Alt+Shift+K** = the classic creatures).
+- **The Umi & Kyo cast** are your tracks in the 3D space (on by default), or **engine parts** - drums = blower, bass = rotor, vocals =
+  turbo, keys = plenum - or the classic creatures (**Alt+Shift+K**).
 - **Ctrl+Alt+Y** now changes the big 3D space too, not just the faceplate globe.
 - **◀ FACEPLATE** button to get back from the every-panel view. Shift + drag moves a track up and down.
 
