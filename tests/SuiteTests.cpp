@@ -3228,19 +3228,19 @@ static void testUnit3D()
                                            if (f.loadFileAsData (mb) && mb.getSize() > 100000 && std::memcmp (mb.getData(), "glTF", 4) == 0) ++ok; }
         EXPECT (ok == 15, "3D: all 15 unit models are in packaging/3d/models (%d)", ok);
     }
-    // The Pit Wall's look-inside engines: 19 real parts (+ the V8's intake plenum when it is remade), shipped in the same
+    // The Pit Wall's look-inside engines: 20 real parts (the V8's intake plenum included), shipped in the same
     // "3D models" part, served at /models3d/<part>.glb; light (meshopt + 1024 px WebP, under 2.5 MB each)
     const auto parts = juce::File (__FILE__).getParentDirectory().getParentDirectory().getChildFile ("packaging/models3d");
     if (parts.isDirectory())
     {
         const char* ids[] = { "pw_v8_block", "pw_v8_turbo", "pw_v8_intercooler", "pw_v8_headers", "pw_rot_housing", "pw_rot_rotor", "pw_rot_turbo", "pw_rot_intake",
                               "pw_rot_oilcooler", "pw_ev_motor", "pw_ev_inverter", "pw_ev_battery", "pw_ev_gearbox", "pw_ev_radiator", "pw_drag_block", "pw_drag_blower",
-                              "pw_drag_headers", "pw_drag_fuelpump", "pw_drag_pulley" };
+                              "pw_drag_headers", "pw_drag_fuelpump", "pw_drag_pulley", "pw_v8_plenum" };
         int ok = 0; juce::int64 total = 0;
         for (auto id : ids) { auto f = parts.getChildFile (juce::String (id) + ".glb"); juce::MemoryBlock mb;
                               if (f.loadFileAsData (mb) && mb.getSize() > 100000 && mb.getSize() < 2500000 && std::memcmp (mb.getData(), "glTF", 4) == 0
                                   && juce::String::fromUTF8 (static_cast<const char*> (mb.getData()) + 20, 2000).contains ("EXT_meshopt_compression")) { ++ok; total += (juce::int64) mb.getSize(); } }
-        EXPECT (ok == 19, "3D: all 19 Pit Wall engine parts are in packaging/models3d, meshopt, under 2.5 MB each (%d, %.1f MB)", ok, (double) total / 1.0e6);
+        EXPECT (ok == 20, "3D: all 20 Pit Wall engine parts are in packaging/models3d, meshopt, under 2.5 MB each (%d, %.1f MB)", ok, (double) total / 1.0e6);
         const auto iss = juce::File (__FILE__).getParentDirectory().getParentDirectory().getChildFile ("TheSolutionInstaller.iss").loadFileAsString();
         EXPECT (iss.contains ("Source: \"packaging\\models3d\\*.glb\"") && iss.contains ("Components: models3d"), "3D: the installer's 3D models part ships them");
     }

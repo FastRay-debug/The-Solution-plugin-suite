@@ -954,7 +954,7 @@ brings the unit back. Each copy remembers its face and its side.
 **Look inside (E).** Under the faceplate there is a racing engine, built from real, photo-real 3D parts. **E** (or **⚙ LOOK INSIDE**)
 takes the faceplate off - it swings up behind the unit - and blows the engine apart, every part named and flying out along its own
 line. Pick the engine at the top:
-- **TWIN-TURBO V8**: engine block, two turbos, a header bank each side, intercooler (and the intake plenum on top, once it is added),
+- **TWIN-TURBO V8**: engine block, two turbos, a header bank each side, intercooler and the intake plenum on top,
 - **ROTARY**: rotor housings, rotor + eccentric shaft, intake manifold, turbo, oil cooler,
 - **ELECTRIC**: battery pack, inverter, drive motor, reduction gearbox, radiator + fan,
 - **SUPERCHARGED DRAG**: big-block, blower + injector hat, zoomie headers, fuel pump, blower belt drive,

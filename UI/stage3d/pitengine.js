@@ -173,12 +173,12 @@ export function buildEngine(kind) {
 // (level, centred, on the floor); here it is turned (rot, degrees, XYZ), scaled to fit inside `fit` (w x h x d, one scale for
 // all three, so nothing is stretched), its floor put at at[1] and its middle at at[0], at[2]. dir = where it flies when exploded.
 // copy = a second one of the same part (the other turbo, the other header bank), mirror = mirrored left / right.
-// optional = the engine is fine without it (the V8's intake plenum is still being remade: when pw_v8_plenum.glb turns up in
-// Models3D it sits on the block with no code change).
+// optional = the engine is fine without that part (loads it when the file is in Models3D, works without it).
+
 export const REAL = {
   v8: [
     { id: 'pw_v8_block', label: 'ENGINE BLOCK', at: [0, -0.04, -0.03], fit: [0.4, 0.34, 0.46], dir: [0, -0.07, -0.16] },
-    { id: 'pw_v8_plenum', label: 'INTAKE PLENUM', optional: true, at: [0, 0.2, -0.03], fit: [0.22, 0.14, 0.38], dir: [0, 0.34, 0.02] },
+    { id: 'pw_v8_plenum', label: 'INTAKE PLENUM', optional: true, at: [0, 0.2, -0.03], fit: [0.22, 0.14, 0.38], dir: [0, 0.14, 0.12] },
     { id: 'pw_v8_headers', label: 'EXHAUST HEADERS (LEFT)', rot: [0, 0, -90], at: [-0.27, -0.03, -0.05], fit: [0.1, 0.3, 0.4], dir: [-0.3, 0.08, -0.04] },
     { id: 'pw_v8_headers', label: 'EXHAUST HEADERS (RIGHT)', copy: true, mirror: true, rot: [0, 0, -90], at: [0.27, -0.03, -0.05], fit: [0.1, 0.3, 0.4], dir: [0.3, 0.08, -0.04] },
     { id: 'pw_v8_turbo', label: 'TURBO (LEFT)', at: [-0.37, 0.0, 0.25], fit: [0.2, 0.2, 0.2], dir: [-0.16, 0.22, 0.16] },
