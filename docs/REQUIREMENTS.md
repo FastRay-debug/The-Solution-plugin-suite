@@ -101,7 +101,7 @@ Nothing is removed from this list; items only move from ☐ to ✅. Build order 
 - [x] Worlds round the 3D space (Ctrl+Alt+Y / Globe scene): 13 looping films from Fast Ray's renders (morning clearing, wildberry glade,
       night campfire, forest canopy, turquoise riverbank, sunset meadow), mirrored round the stage with no seam, ground and lights matched;
       still picture if the film won't play; installer part "Worlds" (packaging/worlds); hint when not installed. Test: tests/ui_worlds_cast.py.
-- [x] The Umi & Kyo cartoon cast (23 characters, packaging/models3d/cast_*.glb via packaging/3d/prepare_cast.mjs) as the track creatures,
+- [x] The Umi & Kyo cartoon cast (25 characters incl. Kyo and Kyoken, packaging/models3d/cast_*.glb via packaging/3d/prepare_cast.mjs) as the track creatures,
       on by default, saved per session; this track = Umi. Engine parts theme (The Pit Wall's parts, one per kind of track: drums =
       blower, bass = rotor, vocals = turbo, keys = plenum, guitar = headers, FX = intercooler, mix = block; spin with loudness).
       Alt+Shift+K / look menu: cast -> engine parts -> classic.

@@ -324,8 +324,8 @@ function init() {
   const creatures = new Map();     // slot -> { group, parts, kind, colourKey }
   // ---------- the cartoon cast: the Umi & Kyo characters as the track creatures (on by default; Alt+Shift+K = classic creatures) ----------
   // Models from the "3D models" installer part (/models3d/cast_<name>.glb, about 0.5-2 MB each, made from the cartoon on the
-  // tower). This track is always Umi; the others get the cast in order by their slot. Not installed -> the classic creatures.
-  const CAST = ['umi', 'kodri', 'ume', 'baby_capybara', 'mimith', 'splash', 'fox', 'axolotl', 'gecko', 'giraffe', 'llama', 'mama_bear', 'dog_mom',
+  // tower). This track is always Umi; the others get the cast in order by their slot: Kyo, Kyoken, Kodri, Ume ... Not installed -> the classic creatures.
+  const CAST = ['umi', 'kyo', 'kyoken', 'kodri', 'ume', 'baby_capybara', 'mimith', 'splash', 'fox', 'axolotl', 'gecko', 'giraffe', 'llama', 'mama_bear', 'dog_mom',
                 'dog_dad', 'ember', 'fern', 'pebble', 'midnight', 'kitten_orange', 'kitten_calico', 'kitten_grey', 'kitten_cream', 'kitten_black_white'];
   // ---------- engine parts theme: The Pit Wall's real engine parts as the track creatures, one part per kind of track ----------
   // drums = the drag blower, bass / 808 = the rotary's rotor, vocals = a turbo, keys / pads = the intake plenum, guitar = headers,
@@ -343,7 +343,7 @@ function init() {
   gl3d.cast = CAST.slice(); gl3d.creatureTheme = 'cast'; gl3d.castOn = true;     // 'cast' | 'engine' | 'classic'
   const castModels = new Map();    // file -> THREE.Object3D (loaded) | 'loading' | 'missing'
   let castLoader = null, castVer = 0;
-  const castFor = (o) => gl3d.creatureTheme === 'engine' ? engineFor(o) : gl3d.creatureTheme === 'cast' ? 'cast_' + CAST[o.self ? 0 : (1 + Math.max(0, o.slot || 0)) % CAST.length] : '';
+  const castFor = (o) => gl3d.creatureTheme === 'engine' ? engineFor(o) : gl3d.creatureTheme === 'cast' ? 'cast_' + CAST[o.self ? 0 : 1 + (Math.max(1, o.slot || 1) - 1) % (CAST.length - 1)] : '';   // this track = Umi, then Kyo, Kyoken ...
   function castModel(file) {
     const m = castModels.get(file); if (m && m !== 'loading' && m !== 'missing') return m; if (m) return null;
     if (!castLoader) { castLoader = new GLTFLoader(); castLoader.setMeshoptDecoder(MeshoptDecoder); }

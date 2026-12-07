@@ -80,7 +80,7 @@ async def main():
                 if len(cs['shown']) >= 4: break
                 await pg.wait_for_timeout(250)
             if not cs['on']: fails.append("the cartoon cast isn't on by default")
-            if sorted(cs['shown']) != sorted(['umi', 'ume', 'baby_capybara', 'mimith']): fails.append(f"the tracks aren't the cast in order (this track = Umi): {cs}")
+            if sorted(cs['shown']) != sorted(['umi', 'kyo', 'kyoken', 'kodri']): fails.append(f"the tracks aren't the cast in order (this track = Umi): {cs}")
             await pg.wait_for_timeout(400)
             look0 = await pg.locator('#glCanvas').screenshot()
             if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, "worlds_cast_deep_ocean.png"))

@@ -252,8 +252,8 @@ Every Solution track appears as a glowing creature on one shared 3D stage. That 
   3D space, with the ground under the stage and the lights tinted to match. They come with the installer's **Worlds** part; without
   it the plug-in says so and keeps the look you had.
 - **Track creatures** (look menu > Track creatures, or **Alt+Shift+K** to step through):
-  - **Cartoon cast** (the default): every track is one of the Umi & Kyo characters - this track is always Umi, the others get the
-    cast in order - and they face you.
+  - **Cartoon cast** (the default): every track is one of the Umi & Kyo characters - this track is always Umi, then Kyo, Kyoken and the
+    rest of the cast in order - and they face you.
   - **Engine parts**: The Pit Wall's real engine parts, one per kind of track, so you can tell them apart at a glance - drums = the
     blower, bass / 808 = the rotor, vocals = a turbo, keys / pads = the intake plenum, guitar = headers, strings / FX = the
     intercooler, the mix / a bus = the V8 block (by the track's name, else by its tone). They turn, faster when the track is loud.

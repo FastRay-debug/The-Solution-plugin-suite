@@ -56,7 +56,7 @@ Name: "utility";            Description: "Solution Utility (diagnostics: CPU cor
 Name: "pitwallapp";         Description: "The Pit Wall app: level whole files to -18 / -20, right-click menu on audio files, watch folder"; Types: full custom
 Name: "skins";              Description: "Default skin (more skins + the Skin Editor: separate Skins installer)"; Types: full custom
 Name: "facetrack";          Description: "Webcam head tracking (offline face model, about 23 MB)"; Types: full custom
-Name: "models3d";           Description: "3D models: every unit in real 3D, The Crate's real turntables and mixer, The Pit Wall's real engines, and the Umi & Kyo cartoon cast as track creatures (about 103 MB)"; Types: full custom
+Name: "models3d";           Description: "3D models: every unit in real 3D, The Crate's real turntables and mixer, The Pit Wall's real engines, and the Umi & Kyo cartoon cast as track creatures (about 105 MB)"; Types: full custom
 Name: "worlds";             Description: "Worlds: 13 real-looking places wrapped round the 3D space - forest, campfire, riverbank, waterfall, crystal cave and more (about 52 MB)"; Types: full custom
 Name: "aistems";            Description: "AI stems for The Crate (CLEAN) - small setup; the free AI model downloads when you run it (about 3 GB)"
 Name: "modules";            Description: "Modules";                             Types: full custom
