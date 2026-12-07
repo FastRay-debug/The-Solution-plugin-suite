@@ -1382,7 +1382,7 @@
     <label><input type="checkbox" data-fx="night"> Night mode <kbd>Ctrl+Alt+N</kbd></label>
     <label><input type="checkbox" data-fx="ticks"> Knob ticks &amp; switch clunks</label>
     <label>Globe scene <select id="sceneSel" onchange="setGlobeScene(this.value)" style="margin-left:auto;font-size:10px;">
-      <option value="glass">Deep ocean</option><option value="wire">Wireframe</option><option value="stars">Starfield</option><option value="fire">Fire</option><option value="lava">Lava lamp</option><option value="rain">Rain</option><optgroup label="Worlds (3D space)"><option value="morning">Morning clearing</option><option value="berries">Wildberry glade</option><option value="campfire">Night campfire</option><option value="forest">Forest canopy</option><option value="river">Turquoise riverbank</option><option value="sunset">Sunset meadow</option></optgroup></select></label>
+      <option value="glass">Deep ocean</option><option value="wire">Wireframe</option><option value="stars">Starfield</option><option value="fire">Fire</option><option value="lava">Lava lamp</option><option value="rain">Rain</option><optgroup label="Worlds (3D space)"><option value="morning">Morning clearing</option><option value="berries">Wildberry glade</option><option value="campfire">Night campfire</option><option value="forest">Forest canopy</option><option value="river">Turquoise riverbank</option><option value="sunset">Sunset meadow</option><option value="glow">Glow stream</option><option value="waterfall">Mossy waterfall</option><option value="alcove">Crystal alcove</option><option value="bakery">Woodland bakery</option><option value="picnic">Wildflower picnic</option><option value="cave">Crystal cave party</option><option value="summit">Granite summit</option></optgroup></select></label>
     <label>Track creatures <kbd>Alt+Shift+K</kbd> <select id="castSel" onchange="setCreatureTheme(this.value)" style="margin-left:auto;font-size:10px;"><option value="cast">Cartoon cast (Umi &amp; Kyo)</option><option value="engine">Engine parts</option><option value="classic">Classic creatures</option></select></label>
     <label>View <select id="viewSel" onchange="if (this.value === '3d') toggleUnit3d(true); else { toggleUnit3d(false); setIsoView(this.value); }" style="margin-left:auto;font-size:10px;"><option value="left">From the left</option><option value="front">Straight on</option><option value="right">From the right</option><option value="3d">◆ 3D model (drag to turn)</option></select></label>
     <label>Room <select id="envSel" onchange="setEnv(this.value)" style="margin-left:auto;font-size:10px;"><option value="studio">Studio desk at night</option><option value="garage">Midnight garage</option><option value="showroom">Showroom</option><option value="void">Dark-glass void</option><option value="none">None</option></select></label>
@@ -4558,11 +4558,12 @@
     requestAnimationFrame(fxFrame);
 
     // globe scenes
-    const SCENES = ['glass', 'wire', 'stars', 'fire', 'lava', 'rain', 'morning', 'berries', 'campfire', 'forest', 'river', 'sunset'],
+    const SCENES = ['glass', 'wire', 'stars', 'fire', 'lava', 'rain', 'morning', 'berries', 'campfire', 'forest', 'river', 'sunset', 'glow', 'waterfall', 'alcove', 'bakery', 'picnic', 'cave', 'summit'],
           SCENE_NAMES = { glass: 'Deep ocean', wire: 'Wireframe', stars: 'Starfield', fire: 'Fire', lava: 'Lava lamp', rain: 'Rain',
                           morning: 'World: Morning clearing', berries: 'World: Wildberry glade', campfire: 'World: Night campfire', forest: 'World: Forest canopy',
-                          river: 'World: Turquoise riverbank', sunset: 'World: Sunset meadow' };
-    const WORLD_IDS = ['morning', 'berries', 'campfire', 'forest', 'river', 'sunset'];
+                          river: 'World: Turquoise riverbank', sunset: 'World: Sunset meadow', glow: 'World: Glow stream', waterfall: 'World: Mossy waterfall',
+                          alcove: 'World: Crystal alcove', bakery: 'World: Woodland bakery', picnic: 'World: Wildflower picnic', cave: 'World: Crystal cave party', summit: 'World: Granite summit' };
+    const WORLD_IDS = ['morning', 'berries', 'campfire', 'forest', 'river', 'sunset', 'glow', 'waterfall', 'alcove', 'bakery', 'picnic', 'cave', 'summit'];
     // the cartoon cast as the track creatures in the 3D space (default on; saved with the session)
     // track creatures in the 3D space: the Umi & Kyo cast (default), The Pit Wall's engine parts (drums = blower, bass = rotor ...), or classic
     const CREATURE_THEMES = ['cast', 'engine', 'classic'], CREATURE_THEME_NAMES = { cast: 'the cartoon cast', engine: 'engine parts (drums = blower, bass = rotor, vocals = turbo, keys = plenum)', classic: 'classic creatures' };

@@ -247,7 +247,8 @@ Every Solution track appears as a glowing creature on one shared 3D stage. That 
 - **Ctrl+Alt+Y** changes the style and scene: glass sphere, holographic wireframe, starfield, fire, lava lamp, rain. All of them
   are driven by the audio. It changes the big 3D space too (the every-panel view, Ctrl+Alt+B): each look has its own sky there.
 - **Worlds** (after the six looks on Ctrl+Alt+Y, or the look menu > Globe scene > Worlds): Morning clearing, Wildberry glade,
-  Night campfire, Forest canopy, Turquoise riverbank and Sunset meadow. A real-looking place, moving, wraps all the way round the
+  Night campfire, Forest canopy, Turquoise riverbank, Sunset meadow, Glow stream, Mossy waterfall, Crystal alcove, Woodland bakery,
+  Wildflower picnic, Crystal cave party and Granite summit. A real-looking place, moving, wraps all the way round the
   3D space, with the ground under the stage and the lights tinted to match. They come with the installer's **Worlds** part; without
   it the plug-in says so and keeps the look you had.
 - **Track creatures** (look menu > Track creatures, or **Alt+Shift+K** to step through):

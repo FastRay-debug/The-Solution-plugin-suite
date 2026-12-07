@@ -86,6 +86,13 @@ function init() {
     forest:   { file: 'w_04_forest_canopy',        sky: 0x5e473a, horizon: 0x74604f, ground: 0x211c07, light: 0xffd9a0, amb: 0.7 },
     river:    { file: 'w_05_turquoise_riverbank',  sky: 0xb9bebb, horizon: 0x908065, ground: 0x57615c, light: 0xfff4e0, amb: 1.0 },
     sunset:   { file: 'w_06_sunset_meadow',        sky: 0xf6e1d7, horizon: 0xb49263, ground: 0x231205, light: 0xffb070, amb: 0.85 },
+    glow:     { file: 'w_07_glow_stream',          sky: 0xb0806d, horizon: 0xb87643, ground: 0x5b4c3f, light: 0xffb878, amb: 0.85 },
+    waterfall:{ file: 'w_08_mossy_waterfall',      sky: 0x574329, horizon: 0x5b452a, ground: 0x6f5436, light: 0xfff0d0, amb: 0.75 },
+    alcove:   { file: 'w_09_crystal_alcove',       sky: 0x775740, horizon: 0x6e5551, ground: 0x9c928d, light: 0xd8c8ff, amb: 0.8 },
+    bakery:   { file: 'w_10_woodland_bakery',      sky: 0x452611, horizon: 0x5a351b, ground: 0x7c5639, light: 0xffc890, amb: 0.75 },
+    picnic:   { file: 'w_11_wildflower_picnic',    sky: 0xf0ede3, horizon: 0xa7916e, ground: 0x432f12, light: 0xfff4e0, amb: 1.0 },
+    cave:     { file: 'w_12_crystal_cave_party',   sky: 0x441d1d, horizon: 0x6e3a2e, ground: 0x431b18, light: 0xff9ad0, amb: 0.6 },
+    summit:   { file: 'w_13_granite_summit',       sky: 0xb2abbb, horizon: 0xc1a286, ground: 0x33282b, light: 0xffe0c0, amb: 0.9 },
   };
   gl3d.worldIds = Object.keys(WORLDS);
   // the other looks in the big 3D view: their own sky / haze colours, so Ctrl+Alt+Y changes what you see here too
